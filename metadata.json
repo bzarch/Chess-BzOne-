@@ -1,0 +1,6 @@
+{
+  "name": "BZONE CHESS",
+  "description": "Offline Strategy Arena — Premium Liquid Glass Chess with 2D/3D boards, offline AI, variants, BZONE Arena modes, puzzles, and match analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
