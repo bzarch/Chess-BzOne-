@@ -2,6 +2,7 @@ package com.example
 
 import com.example.ai.BzoneAiEngine
 import com.example.ai.OpeningBook
+import com.example.ai.ZobristHash
 import com.example.core.model.AiDifficulty
 import com.example.core.model.AiPersonality
 import com.example.core.model.BoardTheme
@@ -18,8 +19,10 @@ import com.example.engine.PgnCodec
 import com.example.puzzle.PuzzleCatalog
 import com.example.renderer2d.paletteFor
 import com.example.renderer2d.pieceStyleFor
+import com.example.storage.EloCalculator
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -241,5 +244,64 @@ class ChessEngineTest {
                 assertTrue(ps.glShininess > 0f)
             }
         }
+    }
+
+    @Test
+    fun zobristHash_isDeterministicAndSensitiveToPosition() {
+        val start1 = ChessEngine.newGame(GameMode.STANDARD)
+        val start2 = ChessEngine.newGame(GameMode.STANDARD)
+        assertEquals(ZobristHash.compute(start1), ZobristHash.compute(start2))
+
+        val e4 = ChessEngine.generateLegalMoves(start1).first { it.toUci() == "e2e4" }
+        val afterE4 = ChessEngine.makeMove(start1, e4)
+        assertNotEquals(ZobristHash.compute(start1), ZobristHash.compute(afterE4))
+
+        val blitzStart = ChessEngine.newGame(GameMode.BLITZ)
+        assertNotEquals(ZobristHash.compute(start1), ZobristHash.compute(blitzStart))
+    }
+
+    @Test
+    fun allMateIn3Puzzles_reachCheckmate() {
+        val mate3Ids = listOf("puz_m3_01", "puz_m3_02")
+        for (id in mate3Ids) {
+            val p = PuzzleCatalog.ALL_PUZZLES.first { it.id == id }
+            var st = FenCodec.fromFen(p.fen, GameMode.STANDARD)
+            for (uci in p.solutionUci) {
+                val mv = ChessEngine.generateLegalMoves(st).firstOrNull {
+                    it.toUci() == uci || it.toUci().take(4) == uci.take(4)
+                }
+                assertNotNull("Puzzle $id move $uci must be legal", mv)
+                st = ChessEngine.makeMove(st, mv!!)
+            }
+            assertTrue("Puzzle $id should end in Checkmate, got ${st.status}", st.status is GameStatus.Checkmate)
+        }
+    }
+
+    @Test
+    fun allEndgameTrainerPuzzles_haveLegalLines() {
+        val ids = listOf("puz_end_kp_01", "puz_end_lucena", "puz_end_philidor")
+        for (id in ids) {
+            val p = PuzzleCatalog.ALL_PUZZLES.first { it.id == id }
+            var st = FenCodec.fromFen(p.fen, GameMode.STANDARD)
+            for (uci in p.solutionUci) {
+                val mv = ChessEngine.generateLegalMoves(st).firstOrNull {
+                    it.toUci() == uci || it.toUci().take(4) == uci.take(4)
+                }
+                assertNotNull("Endgame puzzle $id move $uci must be legal", mv)
+                st = ChessEngine.makeMove(st, mv!!)
+            }
+        }
+    }
+
+    @Test
+    fun eloCalculator_updatesCorrectlyWithinBounds() {
+        val winRating = EloCalculator.computeNewElo(1000, 1200, 1.0)
+        assertTrue("Winning against higher rated opponent should gain Elo", winRating > 1000)
+
+        val lossRating = EloCalculator.computeNewElo(1000, 700, 0.0)
+        assertTrue("Losing against lower rated opponent should lose Elo", lossRating < 1000)
+
+        assertEquals(100, EloCalculator.computeNewElo(100, 1800, 0.0))
+        assertEquals(3200, EloCalculator.computeNewElo(3200, 700, 1.0))
     }
 }

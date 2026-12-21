@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -22,6 +21,7 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,8 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.core.model.PieceColor
 import com.example.core.model.PlayerSettings
@@ -46,17 +44,19 @@ import com.example.renderer2d.ChessBoard2D
 import com.example.ui.PuzzleUiState
 import com.example.ui.theme.AmberWarn
 import com.example.ui.theme.CrimsonCheck
-import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldWin
-import com.example.ui.theme.PearlWhite
-import com.example.ui.theme.RoyalViolet
-import com.example.ui.theme.SoftSilver
+import com.example.ui.theme.GrandmasterAccent
+import com.example.ui.theme.GrandmasterBg
+import com.example.ui.theme.GrandmasterDivider
+import com.example.ui.theme.GrandmasterTextPrimary
+import com.example.ui.theme.GrandmasterTextSecondary
 
 @Composable
 fun PuzzleScreen(
     uiState: PuzzleUiState,
     settings: PlayerSettings,
     solvedIds: List<String>,
+    missedIds: List<String> = emptyList(),
     puzzleStreak: Int,
     onSelectCategory: (String) -> Unit,
     onSelectPuzzle: (PuzzleItem) -> Unit,
@@ -67,34 +67,66 @@ fun PuzzleScreen(
     modifier: Modifier = Modifier
 ) {
     val s = LocalBzoneStrings.current
-    val filtered = remember(uiState.selectedCategory) {
-        if (uiState.selectedCategory == "All") PuzzleCatalog.ALL_PUZZLES
-        else PuzzleCatalog.ALL_PUZZLES.filter { it.category == uiState.selectedCategory }
+    val filtered = remember(uiState.selectedCategory, missedIds) {
+        when (uiState.selectedCategory) {
+            "All" -> PuzzleCatalog.ALL_PUZZLES
+            "Retry" -> PuzzleCatalog.ALL_PUZZLES.filter { it.id in missedIds }
+            else -> PuzzleCatalog.ALL_PUZZLES.filter { it.category == uiState.selectedCategory }
+        }
     }
     val active = uiState.activePuzzle
+    val dailyId = remember { PuzzleCatalog.getDailyPuzzle().id }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 108.dp)
+            .padding(top = 8.dp, bottom = 104.dp)
     ) {
         GlassNavigationBar(
-            title = "Puzzle Arena",
-            subtitle = "${solvedIds.size}/${PuzzleCatalog.ALL_PUZZLES.size} solved • Streak: $puzzleStreak",
+            title = s.navPuzzle,
+            subtitle = "${solvedIds.size}/${PuzzleCatalog.ALL_PUZZLES.size} selesai  •  Streak $puzzleStreak",
             trailing = {
-                GlassBadge(text = "+${active.xpReward} XP", color = AmberWarn)
+                GlassBadge(text = "+${active.xpReward} XP", color = GrandmasterAccent)
             }
         )
+        HorizontalDivider(color = GrandmasterDivider, modifier = Modifier.padding(horizontal = 16.dp))
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         // Category Filter Row
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = 16.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            if (missedIds.isNotEmpty()) {
+                val selRetry = uiState.selectedCategory == "Retry"
+                FilterChip(
+                    selected = selRetry,
+                    onClick = { onSelectCategory("Retry") },
+                    label = {
+                        Text(
+                            if (s.isIndonesian) "Ulangi (${missedIds.size})" else "Retry (${missedIds.size})",
+                            maxLines = 1
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = CrimsonCheck.copy(alpha = 0.2f),
+                        selectedLabelColor = GrandmasterTextPrimary,
+                        containerColor = GrandmasterBg,
+                        labelColor = CrimsonCheck
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = selRetry,
+                        borderColor = CrimsonCheck.copy(alpha = 0.4f),
+                        selectedBorderColor = CrimsonCheck
+                    )
+                )
+            }
             PuzzleCatalog.CATEGORIES.forEach { cat ->
                 val sel = uiState.selectedCategory == cat
                 FilterChip(
@@ -102,16 +134,22 @@ fun PuzzleScreen(
                     onClick = { onSelectCategory(cat) },
                     label = { Text(cat, maxLines = 1) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = RoyalViolet.copy(alpha = 0.28f),
-                        selectedLabelColor = PearlWhite,
-                        containerColor = Color(0x6613223B),
-                        labelColor = SoftSilver
+                        selectedContainerColor = GrandmasterAccent.copy(alpha = 0.2f),
+                        selectedLabelColor = GrandmasterTextPrimary,
+                        containerColor = GrandmasterBg,
+                        labelColor = GrandmasterTextSecondary
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = sel,
+                        borderColor = GrandmasterDivider,
+                        selectedBorderColor = GrandmasterAccent.copy(alpha = 0.65f)
                     )
                 )
             }
         }
 
-        // Active Puzzle Selector Pills
+        // Puzzle Selector Pills
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -119,7 +157,6 @@ fun PuzzleScreen(
                 .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            val dailyId = remember { PuzzleCatalog.getDailyPuzzle().id }
             filtered.forEachIndexed { idx, p ->
                 val solved = p.id in solvedIds
                 val isCurrent = p.id == active.id
@@ -130,14 +167,20 @@ fun PuzzleScreen(
                     leadingIcon = if (solved) {
                         { Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = EmeraldWin) }
                     } else if (isDailyItem) {
-                        { Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = AmberWarn) }
+                        { Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = GrandmasterAccent) }
                     } else null,
                     label = { Text(if (isDailyItem) s.puzzleDaily else "#${idx + 1} ${p.category}") },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = ElectricCyan.copy(alpha = 0.24f),
-                        selectedLabelColor = PearlWhite,
-                        containerColor = Color(0x5513223B),
-                        labelColor = SoftSilver
+                        selectedContainerColor = GrandmasterAccent.copy(alpha = 0.18f),
+                        selectedLabelColor = GrandmasterTextPrimary,
+                        containerColor = GrandmasterBg,
+                        labelColor = GrandmasterTextSecondary
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isCurrent,
+                        borderColor = GrandmasterDivider,
+                        selectedBorderColor = GrandmasterAccent.copy(alpha = 0.65f)
                     )
                 )
             }
@@ -145,13 +188,13 @@ fun PuzzleScreen(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Puzzle Header Info
+        // Active Puzzle Info Card
         LiquidGlassCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
-            accentBorder = active.isDaily,
-            accentColor = AmberWarn,
+            accentBorder = active.isDaily || active.id == dailyId,
+            accentColor = GrandmasterAccent,
             contentPadding = PaddingValues(14.dp)
         ) {
             Row(
@@ -163,24 +206,25 @@ fun PuzzleScreen(
                     Text(
                         text = if (s.isIndonesian) active.titleId else active.titleEn,
                         style = MaterialTheme.typography.titleLarge,
-                        color = PearlWhite
+                        color = GrandmasterTextPrimary
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "${active.category} • ★${"★".repeat((active.difficulty - 1).coerceAtLeast(0))} • ${s.puzzleSolve}",
+                        text = "${active.category}  •  Level ${active.difficulty}  •  ${s.puzzleSolve}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = ElectricCyan
+                        color = GrandmasterTextSecondary
                     )
                 }
                 GlassBadge(
                     text = if (uiState.gameState.sideToMove == PieceColor.WHITE) s.white else s.black,
-                    color = ElectricCyan
+                    color = GrandmasterAccent
                 )
             }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Interactive Puzzle Board
+        // Interactive Board
         Box(modifier = Modifier.padding(horizontal = 16.dp)) {
             ChessBoard2D(
                 state = uiState.gameState,
@@ -197,7 +241,7 @@ fun PuzzleScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Feedback / Hint / Explanation Panel
+        // Feedback / Explanation Panel
         when (uiState.feedback) {
             "correct" -> LiquidGlassCard(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -210,19 +254,19 @@ fun PuzzleScreen(
                 Text(
                     if (s.isIndonesian) active.explanationId else active.explanationEn,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = PearlWhite
+                    color = GrandmasterTextPrimary
                 )
             }
             "continue" -> LiquidGlassCard(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 accentBorder = true,
-                accentColor = ElectricCyan,
+                accentColor = GrandmasterAccent,
                 contentPadding = PaddingValues(14.dp)
             ) {
                 Text(
-                    if (s.isIndonesian) "Bagus! Lanjutkan langkah berikutnya..." else "Great move! Find the next winning move!",
+                    if (s.isIndonesian) "Bagus. Lanjutkan langkah berikutnya." else "Good move. Find the next winning move.",
                     style = MaterialTheme.typography.titleMedium,
-                    color = ElectricCyan
+                    color = GrandmasterAccent
                 )
             }
             "wrong" -> LiquidGlassCard(
@@ -243,7 +287,7 @@ fun PuzzleScreen(
                     Text(
                         if (s.isIndonesian) active.hintId else active.hintEn,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = PearlWhite
+                        color = GrandmasterTextPrimary
                     )
                 }
             }

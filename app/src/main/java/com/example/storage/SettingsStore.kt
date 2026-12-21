@@ -48,14 +48,15 @@ class SettingsStore(private val context: Context) {
         val LARGE_TEXT = booleanPreferencesKey("large_text")
         val LANGUAGE = stringPreferencesKey("language")
         val BATTERY_SAVER = booleanPreferencesKey("battery_saver")
+        val SHOW_EVAL_BAR = booleanPreferencesKey("show_eval_bar")
     }
 
     val settingsFlow: Flow<PlayerSettings> = context.dataStore.data.map { p ->
         PlayerSettings(
             renderMode = enumOrDefault(p[Keys.RENDER_MODE], RenderMode.MODE_3D),
             quality = enumOrDefault(p[Keys.QUALITY], GraphicsQuality.MEDIUM),
-            boardTheme = BoardTheme.entries.firstOrNull { it.id == p[Keys.BOARD_THEME] } ?: BoardTheme.OBSIDIAN,
-            pieceTheme = PieceTheme.entries.firstOrNull { it.id == p[Keys.PIECE_THEME] } ?: PieceTheme.NEO_GLASS,
+            boardTheme = BoardTheme.entries.firstOrNull { it.id == p[Keys.BOARD_THEME] } ?: BoardTheme.CLASSIC_WOOD,
+            pieceTheme = PieceTheme.entries.firstOrNull { it.id == p[Keys.PIECE_THEME] } ?: PieceTheme.CLASSIC_STAUNTON,
             shadowsEnabled = p[Keys.SHADOWS] ?: true,
             lightingEffects = p[Keys.LIGHTING] ?: true,
             animationIntensity = p[Keys.ANIM_INTENSITY] ?: 0.85f,
@@ -75,7 +76,8 @@ class SettingsStore(private val context: Context) {
             highContrast = p[Keys.HIGH_CONTRAST] ?: false,
             largeText = p[Keys.LARGE_TEXT] ?: false,
             language = AppLanguage.entries.firstOrNull { it.code == p[Keys.LANGUAGE] } ?: AppLanguage.ID,
-            batterySaver = p[Keys.BATTERY_SAVER] ?: false
+            batterySaver = p[Keys.BATTERY_SAVER] ?: false,
+            showEvalBar = p[Keys.SHOW_EVAL_BAR] ?: true
         )
     }
 
@@ -105,6 +107,7 @@ class SettingsStore(private val context: Context) {
             p[Keys.LARGE_TEXT] = s.largeText
             p[Keys.LANGUAGE] = s.language.code
             p[Keys.BATTERY_SAVER] = s.batterySaver
+            p[Keys.SHOW_EVAL_BAR] = s.showEvalBar
         }
     }
 

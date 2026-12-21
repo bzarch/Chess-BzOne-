@@ -478,6 +478,7 @@ data class PlayerSettings(
     val largeText: Boolean = false,
     val language: AppLanguage = AppLanguage.ID,
     val batterySaver: Boolean = false,
+    val showEvalBar: Boolean = true,
     val playerName: String = "Commander",
     val avatarIndex: Int = 0
 )

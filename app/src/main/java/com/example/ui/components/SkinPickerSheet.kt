@@ -36,10 +36,11 @@ import com.example.core.ui.GlassBottomSheet
 import com.example.core.ui.LocalBzoneStrings
 import com.example.renderer2d.MiniBoardPreview
 import com.example.renderer2d.MiniPiecePreview
-import com.example.ui.theme.ElectricCyan
-import com.example.ui.theme.PearlWhite
-import com.example.ui.theme.RoyalViolet
-import com.example.ui.theme.SoftSilver
+import com.example.ui.theme.GrandmasterAccent
+import com.example.ui.theme.GrandmasterBg
+import com.example.ui.theme.GrandmasterDivider
+import com.example.ui.theme.GrandmasterTextPrimary
+import com.example.ui.theme.GrandmasterTextSecondary
 
 @Composable
 fun BoardSkinCarousel(
@@ -58,7 +59,7 @@ fun BoardSkinCarousel(
             val selected = selectedTheme == theme
             val shape = RoundedCornerShape(16.dp)
             Surface(
-                color = if (selected) ElectricCyan.copy(alpha = 0.16f) else Color(0x55122038),
+                color = if (selected) GrandmasterAccent.copy(alpha = 0.14f) else GrandmasterBg,
                 shape = shape,
                 modifier = Modifier
                     .width(90.dp)
@@ -66,7 +67,7 @@ fun BoardSkinCarousel(
                     .clip(shape)
                     .border(
                         width = if (selected) 1.5.dp else 1.dp,
-                        color = if (selected) ElectricCyan else Color(0x33FFFFFF),
+                        color = if (selected) GrandmasterAccent else GrandmasterDivider,
                         shape = shape
                     )
                     .clickable { onSelect(theme) }
@@ -78,7 +79,7 @@ fun BoardSkinCarousel(
                     MiniBoardPreview(
                         theme = theme,
                         pieceTheme = pieceTheme,
-                        accent = if (selected) ElectricCyan else Color(0x44FFFFFF),
+                        accent = if (selected) GrandmasterAccent else GrandmasterDivider,
                         modifier = Modifier.size(68.dp)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
@@ -90,16 +91,16 @@ fun BoardSkinCarousel(
                             Icon(
                                 imageVector = Icons.Rounded.CheckCircle,
                                 contentDescription = null,
-                                tint = ElectricCyan,
+                                tint = GrandmasterAccent,
                                 modifier = Modifier.size(13.dp)
                             )
                         }
                         Text(
                             text = theme.title,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                             ),
-                            color = if (selected) PearlWhite else SoftSilver,
+                            color = if (selected) GrandmasterTextPrimary else GrandmasterTextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -127,7 +128,7 @@ fun PieceSkinCarousel(
             val selected = selectedPieceTheme == pt
             val shape = RoundedCornerShape(16.dp)
             Surface(
-                color = if (selected) RoyalViolet.copy(alpha = 0.20f) else Color(0x55122038),
+                color = if (selected) GrandmasterAccent.copy(alpha = 0.14f) else GrandmasterBg,
                 shape = shape,
                 modifier = Modifier
                     .width(96.dp)
@@ -135,7 +136,7 @@ fun PieceSkinCarousel(
                     .clip(shape)
                     .border(
                         width = if (selected) 1.5.dp else 1.dp,
-                        color = if (selected) RoyalViolet else Color(0x33FFFFFF),
+                        color = if (selected) GrandmasterAccent else GrandmasterDivider,
                         shape = shape
                     )
                     .clickable { onSelect(pt) }
@@ -147,7 +148,7 @@ fun PieceSkinCarousel(
                     MiniPiecePreview(
                         boardTheme = boardTheme,
                         pieceTheme = pt,
-                        accent = if (selected) RoyalViolet else Color(0x44FFFFFF),
+                        accent = if (selected) GrandmasterAccent else GrandmasterDivider,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
@@ -161,16 +162,16 @@ fun PieceSkinCarousel(
                             Icon(
                                 imageVector = Icons.Rounded.CheckCircle,
                                 contentDescription = null,
-                                tint = RoyalViolet,
+                                tint = GrandmasterAccent,
                                 modifier = Modifier.size(13.dp)
                             )
                         }
                         Text(
                             text = pt.title,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                             ),
-                            color = if (selected) PearlWhite else SoftSilver,
+                            color = if (selected) GrandmasterTextPrimary else GrandmasterTextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -198,23 +199,23 @@ fun SkinPickerSheet(
             Icon(
                 imageVector = Icons.Rounded.Palette,
                 contentDescription = null,
-                tint = ElectricCyan,
-                modifier = Modifier.size(26.dp)
+                tint = GrandmasterAccent,
+                modifier = Modifier.size(24.dp)
             )
             Column {
                 Text(
-                    text = if (s.isIndonesian) "Pilih Skin Catur" else "Chess Skins",
+                    text = if (s.isIndonesian) "Material & Model Bidak" else "Board & Piece Skins",
                     style = MaterialTheme.typography.headlineMedium,
-                    color = PearlWhite
+                    color = GrandmasterTextPrimary
                 )
                 Text(
                     text = if (s.isIndonesian) {
-                        "${BoardTheme.entries.size} papan • ${PieceTheme.entries.size} gaya bidak (2D & 3D)"
+                        "${BoardTheme.entries.size} papan  •  ${PieceTheme.entries.size} set bidak (2D & 3D)"
                     } else {
-                        "${BoardTheme.entries.size} boards • ${PieceTheme.entries.size} piece sets (2D & 3D)"
+                        "${BoardTheme.entries.size} boards  •  ${PieceTheme.entries.size} piece sets (2D & 3D)"
                     },
                     style = MaterialTheme.typography.labelMedium,
-                    color = SoftSilver
+                    color = GrandmasterTextSecondary
                 )
             }
         }
@@ -222,7 +223,7 @@ fun SkinPickerSheet(
         Text(
             text = s.boardTheme,
             style = MaterialTheme.typography.labelLarge,
-            color = ElectricCyan
+            color = GrandmasterAccent
         )
         Spacer(modifier = Modifier.height(8.dp))
         BoardSkinCarousel(
@@ -234,7 +235,7 @@ fun SkinPickerSheet(
         Text(
             text = s.pieceTheme,
             style = MaterialTheme.typography.labelLarge,
-            color = RoyalViolet
+            color = GrandmasterAccent
         )
         Spacer(modifier = Modifier.height(8.dp))
         PieceSkinCarousel(

@@ -30,6 +30,7 @@ import com.example.engine.PgnCodec
 import com.example.puzzle.PuzzleCatalog
 import com.example.storage.BzoneDatabase
 import com.example.storage.BzoneRepository
+import com.example.storage.EloCalculator
 import com.example.storage.MatchRecordEntity
 import com.example.storage.PlayerProfileEntity
 import com.example.storage.SavedGameEntity
@@ -75,7 +76,12 @@ data class MatchUiState(
     val topDown3D: Boolean = false,
     val redoStack: List<ChessMove> = emptyList(),
     val lastXpEarned: Int = 0,
-    val matchRecorded: Boolean = false
+    val lastEloDelta: Int? = null,
+    val matchRecorded: Boolean = false,
+    val evalCentipawns: Int = 0,
+    val premoveFrom: Square? = null,
+    val premoveTo: Square? = null,
+    val drawOfferMessage: String? = null
 )
 
 data class PuzzleUiState(
@@ -291,10 +297,27 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
     fun onSquareTap(square: Square) {
         val m = _match.value
         val gs = m.gameState
-        if (m.isPaused || gs.status.isTerminal || m.isAiThinking || gs.mode.isAiVsAi) return
+        if (m.isPaused || gs.status.isTerminal || gs.mode.isAiVsAi) return
 
-        // Restrict turn to player when playing against AI
-        if (!gs.mode.isLocalPvp && gs.sideToMove != m.playerSide) return
+        // Premove queueing while playing vs AI and waiting for AI's move
+        if (!gs.mode.isLocalPvp && (m.isAiThinking || gs.sideToMove != m.playerSide)) {
+            val tappedPiece = gs.pieceAt(square)
+            val from = m.premoveFrom
+            if (from == null) {
+                if (tappedPiece != null && tappedPiece.color == m.playerSide) {
+                    audio.playClick()
+                    _match.update { it.copy(premoveFrom = square, premoveTo = null) }
+                }
+            } else if (square == from) {
+                _match.update { it.copy(premoveFrom = null, premoveTo = null) }
+            } else if (tappedPiece != null && tappedPiece.color == m.playerSide && m.premoveTo != null) {
+                _match.update { it.copy(premoveFrom = square, premoveTo = null) }
+            } else {
+                audio.playClick()
+                _match.update { it.copy(premoveTo = square) }
+            }
+            return
+        }
 
         // Handle Crazyhouse pocket drop mode
         val dropType = m.pendingDropPiece
@@ -407,7 +430,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun executeMove(move: ChessMove) {
+    private fun executeMove(move: ChessMove, fromAi: Boolean = false) {
         val m = _match.value
         val gs = m.gameState
         val next = ChessEngine.makeMove(gs, move)
@@ -422,27 +445,125 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
                 pendingDropPiece = null,
                 pendingPromotion = null,
                 hint = null,
+                drawOfferMessage = null,
                 whiteTimeSec = newWhiteTime,
                 blackTimeSec = newBlackTime,
-                redoStack = emptyList()
+                redoStack = emptyList(),
+                premoveFrom = if (fromAi) it.premoveFrom else null,
+                premoveTo = if (fromAi) it.premoveTo else null
             )
         }
-        afterStateChanged(next, isCapture = move.isCapture)
+        afterStateChanged(
+            next = next,
+            isCapture = move.isCapture,
+            isCastle = move.isCastleKingSide || move.isCastleQueenSide,
+            justFinishedAi = fromAi
+        )
     }
 
-    private fun afterStateChanged(next: GameState, isCapture: Boolean) {
+    private fun afterStateChanged(
+        next: GameState,
+        isCapture: Boolean,
+        isCastle: Boolean = false,
+        justFinishedAi: Boolean = false
+    ) {
         when (next.status) {
             is GameStatus.Checkmate, is GameStatus.VariantWin -> audio.playCheckmate()
             is GameStatus.Check -> audio.playCheck()
-            else -> if (isCapture) audio.playCapture() else audio.playMove()
+            else -> when {
+                isCastle -> audio.playCastle()
+                isCapture -> audio.playCapture()
+                else -> audio.playMove()
+            }
+        }
+        if (settings.value.showEvalBar && !next.mode.isAiVsAi) {
+            viewModelScope.launch {
+                val cp = aiEngine.evaluateWhitePerspective(next)
+                _match.update { it.copy(evalCentipawns = cp) }
+            }
         }
         if (next.status.isTerminal) {
             clockJob?.cancel()
+            _match.update { it.copy(premoveFrom = null, premoveTo = null) }
             onMatchFinished(next)
-        } else {
-            saveCurrentMatchSnapshot()
-            maybeTriggerAiMove()
+            return
         }
+        // Auto-execute queued premove if still legal after AI replies
+        if (justFinishedAi) {
+            val m = _match.value
+            val pFrom = m.premoveFrom
+            val pTo = m.premoveTo
+            if (pFrom != null && pTo != null && next.sideToMove == m.playerSide) {
+                _match.update { it.copy(premoveFrom = null, premoveTo = null) }
+                val legalPremove = ChessEngine.legalMovesFrom(next, pFrom)
+                    .firstOrNull { it.to == pTo && (it.promotion == null || it.promotion == PieceType.QUEEN) }
+                if (legalPremove != null) {
+                    executeMove(legalPremove, fromAi = false)
+                    return
+                }
+            }
+        }
+        saveCurrentMatchSnapshot()
+        maybeTriggerAiMove()
+    }
+
+    fun resignMatch() {
+        val m = _match.value
+        if (m.gameState.status.isTerminal) return
+        aiJob?.cancel()
+        clockJob?.cancel()
+        val resigned = m.gameState.copy(status = GameStatus.Resigned(m.playerSide.opposite()))
+        _match.update {
+            it.copy(
+                gameState = resigned,
+                isAiThinking = false,
+                selectedSquare = null,
+                legalMovesForSelected = emptyList(),
+                premoveFrom = null,
+                premoveTo = null,
+                drawOfferMessage = null
+            )
+        }
+        onMatchFinished(resigned)
+    }
+
+    fun offerDraw() {
+        val m = _match.value
+        val gs = m.gameState
+        if (gs.status.isTerminal || gs.mode.isAiVsAi) return
+        if (gs.mode.isLocalPvp) {
+            val drawn = gs.copy(status = GameStatus.Draw("Remis disepakati"))
+            clockJob?.cancel()
+            _match.update { it.copy(gameState = drawn, drawOfferMessage = null) }
+            onMatchFinished(drawn)
+            return
+        }
+        viewModelScope.launch {
+            val evalW = aiEngine.evaluateWhitePerspective(gs)
+            val aiEval = if (m.playerSide == PieceColor.WHITE) -evalW else evalW
+            val accept = gs.history.size >= 16 && aiEval <= 40
+            if (accept) {
+                aiJob?.cancel()
+                clockJob?.cancel()
+                val drawn = gs.copy(status = GameStatus.Draw("AI menyetujui remis"))
+                _match.update { it.copy(gameState = drawn, isAiThinking = false, drawOfferMessage = null) }
+                onMatchFinished(drawn)
+            } else {
+                audio.playError()
+                val msg = if (settings.value.language == com.example.core.ui.AppLanguage.ID) {
+                    "AI menolak tawaran remis."
+                } else {
+                    "AI declined the draw offer."
+                }
+                _match.update { it.copy(drawOfferMessage = msg) }
+                delay(2800L)
+                _match.update { if (it.drawOfferMessage == msg) it.copy(drawOfferMessage = null) else it }
+            }
+        }
+    }
+
+    fun dismissDrawOfferMessage() {
+        _match.update { it.copy(drawOfferMessage = null) }
     }
 
     private fun maybeTriggerAiMove() {
@@ -465,7 +586,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
             )
             _match.update { it.copy(isAiThinking = false) }
             if (best != null && !_match.value.isPaused && !_match.value.gameState.status.isTerminal) {
-                executeMove(best)
+                executeMove(best, fromAi = !gs.mode.isAiVsAi)
             }
         }
     }
@@ -514,7 +635,16 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
             "DRAW" -> 25
             else -> 12
         }
-        _match.update { it.copy(showSummary = true, lastXpEarned = xp, matchRecorded = true) }
+        val opponentElo = if (!finalState.mode.isLocalPvp && !finalState.mode.isAiVsAi) {
+            EloCalculator.opponentRatingForLevel(m.aiDifficulty.level)
+        } else null
+        val curElo = profile.value?.eloRating ?: 1000
+        val eloDelta = if (opponentElo != null) {
+            val sc = if (result == "WIN") 1.0 else if (result == "DRAW") 0.5 else 0.0
+            EloCalculator.computeNewElo(curElo, opponentElo, sc) - curElo
+        } else null
+
+        _match.update { it.copy(showSummary = true, lastXpEarned = xp, lastEloDelta = eloDelta, matchRecorded = true) }
 
         val pgn = PgnCodec.exportPgn(
             finalState,
@@ -538,6 +668,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
                 xpEarned = xp,
                 isVariant = finalState.mode.category == com.example.core.model.GameCategory.VARIANTS,
                 isBzoneArena = finalState.mode.category == com.example.core.model.GameCategory.BZONE_ARENA,
+                opponentElo = opponentElo,
                 nextBossStage = if (result == "WIN" && finalState.mode == GameMode.BOSS_RUSH) (finalState.bossStage + 1).coerceAtMost(4) else null,
                 nextSurvivalWave = if (result == "WIN" && finalState.mode == GameMode.SURVIVAL) finalState.survivalWave + 1 else null
             )
@@ -770,7 +901,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
                 _puzzle.update {
                     it.copy(selectedSquare = null, legalMoves = emptyList(), feedback = "wrong")
                 }
-                viewModelScope.launch { repository.resetPuzzleStreak() }
+                viewModelScope.launch { repository.recordPuzzleMissed(p.activePuzzle.id) }
             }
             return
         }

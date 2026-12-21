@@ -22,6 +22,7 @@ import com.example.core.model.ChessMove
 import com.example.core.model.GameMode
 import com.example.core.model.GameState
 import com.example.core.model.GameStatus
+import com.example.core.model.GraphicsQuality
 import com.example.core.model.PieceColor
 import com.example.core.model.PieceTheme
 import com.example.core.model.PieceType
@@ -61,13 +62,15 @@ fun ChessBoard3D(
     selectedSquare: Square?,
     legalMoves: List<ChessMove>,
     theme: BoardTheme,
-    pieceTheme: PieceTheme = PieceTheme.NEO_GLASS,
+    pieceTheme: PieceTheme = PieceTheme.CLASSIC_STAUNTON,
     flipped: Boolean,
     showLegalHints: Boolean,
     viewerColor: PieceColor = PieceColor.WHITE,
     autoOrbit: Boolean = false,
     shadowsEnabled: Boolean = true,
+    quality: GraphicsQuality = GraphicsQuality.MEDIUM,
     cameraController: Camera3DController? = null,
+    onFallback2D: (() -> Unit)? = null,
     onSquareTap: ((Square) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -82,7 +85,8 @@ fun ChessBoard3D(
             showLegalHints = showLegalHints,
             viewerColor = viewerColor,
             autoOrbit = autoOrbit,
-            shadowsEnabled = shadowsEnabled
+            shadowsEnabled = shadowsEnabled,
+            quality = quality
         )
     }
     holder.state = state
@@ -95,6 +99,8 @@ fun ChessBoard3D(
     holder.viewerColor = viewerColor
     holder.autoOrbit = autoOrbit
     holder.shadowsEnabled = shadowsEnabled
+    holder.quality = quality
+    holder.onFallback2D = onFallback2D
     holder.onSquareTap = onSquareTap
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -133,6 +139,8 @@ private class SceneStateHolder(
     @Volatile var viewerColor: PieceColor,
     @Volatile var autoOrbit: Boolean,
     @Volatile var shadowsEnabled: Boolean,
+    @Volatile var quality: GraphicsQuality = GraphicsQuality.MEDIUM,
+    @Volatile var onFallback2D: (() -> Unit)? = null,
     @Volatile var onSquareTap: ((Square) -> Unit)? = null
 )
 
@@ -201,18 +209,24 @@ private class ChessTextureView(
         val startTask = Runnable {
             pendingStart = null
             if (!isAvailable || surfaceTexture !== surface) return@Runnable
+            val baseInterval = when (holder.quality) {
+                GraphicsQuality.LOW -> 33L
+                GraphicsQuality.MEDIUM -> 22L
+                GraphicsQuality.HIGH -> 16L
+            }
             val thread = GLRenderThread(
                 surfaceTexture = surface,
                 initialWidth = width,
                 initialHeight = height,
                 renderer = renderer,
-                frameIntervalMs = if (holder.autoOrbit) 28L else 16L
+                frameIntervalMs = if (holder.autoOrbit) baseInterval.coerceAtLeast(24L) else baseInterval,
+                onInitFailed = { post { holder.onFallback2D?.invoke() } }
             )
             glThread = thread
             thread.start()
         }
         pendingStart = startTask
-        val delayMs = if (holder.autoOrbit) 220L else 60L
+        val delayMs = if (holder.autoOrbit) 200L else 60L
         postDelayed(startTask, delayMs)
     }
 
@@ -304,7 +318,8 @@ private class GLRenderThread(
     initialWidth: Int,
     initialHeight: Int,
     private val renderer: Chess3DRenderer,
-    private val frameIntervalMs: Long = 16L
+    private val frameIntervalMs: Long = 22L,
+    private val onInitFailed: (() -> Unit)? = null
 ) : Thread("BzoneGL3DThread") {
 
     private val queue = ConcurrentLinkedQueue<Runnable>()
@@ -349,9 +364,15 @@ private class GLRenderThread(
         var surface: EGLSurface = EGL10.EGL_NO_SURFACE
         try {
             display = egl.eglGetDisplay(EGL10.EGL_DEFAULT_DISPLAY)
-            if (display === EGL10.EGL_NO_DISPLAY) return
+            if (display === EGL10.EGL_NO_DISPLAY) {
+                onInitFailed?.invoke()
+                return
+            }
             val version = IntArray(2)
-            if (!egl.eglInitialize(display, version)) return
+            if (!egl.eglInitialize(display, version)) {
+                onInitFailed?.invoke()
+                return
+            }
 
             val configSpec = intArrayOf(
                 EGL10.EGL_RENDERABLE_TYPE, 4, // EGL_OPENGL_ES2_BIT
@@ -366,17 +387,27 @@ private class GLRenderThread(
             val configs = arrayOfNulls<EGLConfig>(1)
             val numConfig = IntArray(1)
             if (!egl.eglChooseConfig(display, configSpec, configs, 1, numConfig) || numConfig[0] == null) {
+                onInitFailed?.invoke()
                 return
             }
             val config = configs[0]!!
             val attribList = intArrayOf(0x3098 /* EGL_CONTEXT_CLIENT_VERSION */, 2, EGL10.EGL_NONE)
             context = egl.eglCreateContext(display, config, EGL10.EGL_NO_CONTEXT, attribList)
-            if (context === EGL10.EGL_NO_CONTEXT) return
+            if (context === EGL10.EGL_NO_CONTEXT) {
+                onInitFailed?.invoke()
+                return
+            }
 
             surface = egl.eglCreateWindowSurface(display, config, surfaceTexture, null)
-            if (surface === EGL10.EGL_NO_SURFACE) return
+            if (surface === EGL10.EGL_NO_SURFACE) {
+                onInitFailed?.invoke()
+                return
+            }
 
-            if (!egl.eglMakeCurrent(display, surface, surface, context)) return
+            if (!egl.eglMakeCurrent(display, surface, surface, context)) {
+                onInitFailed?.invoke()
+                return
+            }
 
             renderer.onSurfaceCreated()
 
@@ -461,12 +492,12 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
     private val mvpMat = FloatArray(16)
     private val invVpMat = FloatArray(16)
 
-    // Reusable color arrays to avoid per-frame allocations
-    private val checkColor = floatArrayOf(0.95f, 0.25f, 0.38f)
-    private val kothColor = floatArrayOf(0.98f, 0.75f, 0.14f)
-    private val fogColor = floatArrayOf(0.03f, 0.06f, 0.12f)
-    private val mysteryColor = floatArrayOf(0.55f, 0.35f, 0.92f)
-    private val shadowColor = floatArrayOf(0.01f, 0.02f, 0.04f)
+    // Reusable color arrays to avoid per-frame allocations (V3 studio tones)
+    private val checkColor = floatArrayOf(0.79f, 0.41f, 0.38f)
+    private val kothColor = floatArrayOf(0.85f, 0.76f, 0.61f)
+    private val fogColor = floatArrayOf(0.11f, 0.11f, 0.10f)
+    private val mysteryColor = floatArrayOf(0.55f, 0.49f, 0.40f)
+    private val shadowColor = floatArrayOf(0.05f, 0.04f, 0.03f)
     private val scratchBlend = FloatArray(3)
 
     private var cachedBoardTheme: BoardTheme? = null
@@ -474,17 +505,36 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
     private var cachedPieceTheme: PieceTheme? = null
     private var cachedPieceStyle: PieceStyle? = null
 
+    // Smooth 3D move slide animation & capture burst FX state
+    private var lastObservedHistorySize = -1
+    private var animFrom: Square? = null
+    private var animTo: Square? = null
+    private var animStartNs = 0L
+    private val moveAnimDurationNs = 220_000_000L
+    private var burstSq: Square? = null
+    private var burstStartNs = 0L
+    private val burstDurationNs = 380_000_000L
+    private val burstColor = floatArrayOf(0.85f, 0.76f, 0.61f)
+    private val tickColor = floatArrayOf(0.76f, 0.67f, 0.49f)
+
     @Volatile private var yawDeg = 0f
     @Volatile private var pitchDeg = 46f
-    @Volatile private var distance = 11.4f
+    @Volatile private var distance = 12.2f
+    @Volatile private var targetYawDeg = 0f
+    @Volatile private var targetPitchDeg = 46f
+    @Volatile private var targetDistance = 12.2f
+    @Volatile private var animatingCamera = false
+    private var viewportAspect = 1f
     private var lastFrameNs = System.nanoTime()
 
     private lateinit var boxMesh: Mesh
     private lateinit var discMesh: Mesh
+    private lateinit var ringMesh: Mesh
     private lateinit var pieceMeshes: Map<PieceType, Mesh>
 
     fun onSurfaceCreated() {
-        GLES20.glClearColor(0.025f, 0.048f, 0.095f, 1.0f)
+        // Match V3 Grandmaster studio background #171715
+        GLES20.glClearColor(0.090f, 0.090f, 0.082f, 1.0f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
@@ -508,64 +558,95 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         uLightDir = GLES20.glGetUniformLocation(program, "uLightDir")
         uEyePos = GLES20.glGetUniformLocation(program, "uEyePos")
 
+        val segs = when (holder.quality) {
+            GraphicsQuality.LOW -> 10
+            GraphicsQuality.MEDIUM -> 14
+            GraphicsQuality.HIGH -> 20
+        }
+        val discSegs = when (holder.quality) {
+            GraphicsQuality.LOW -> 12
+            GraphicsQuality.MEDIUM -> 16
+            GraphicsQuality.HIGH -> 24
+        }
         boxMesh = MeshBuilder.createBox()
-        discMesh = MeshBuilder.createDisc(18)
+        discMesh = MeshBuilder.createDisc(discSegs)
+        ringMesh = MeshBuilder.createRing(discSegs, innerRadius = 0.72f, outerRadius = 1.0f)
         pieceMeshes = mapOf(
             PieceType.PAWN to MeshBuilder.createLathe(
-                listOf(0.0f to 0.30f, 0.09f to 0.30f, 0.14f to 0.22f, 0.42f to 0.11f, 0.50f to 0.17f, 0.62f to 0.17f, 0.72f to 0.11f, 0.78f to 0.02f)
+                listOf(0.0f to 0.30f, 0.09f to 0.30f, 0.14f to 0.22f, 0.42f to 0.11f, 0.50f to 0.17f, 0.62f to 0.17f, 0.72f to 0.11f, 0.78f to 0.02f),
+                segs
             ),
             PieceType.ROOK to MeshBuilder.createLathe(
-                listOf(0.0f to 0.34f, 0.11f to 0.34f, 0.18f to 0.24f, 0.64f to 0.21f, 0.72f to 0.30f, 0.90f to 0.30f, 0.94f to 0.22f, 0.85f to 0.20f)
+                listOf(0.0f to 0.34f, 0.11f to 0.34f, 0.18f to 0.24f, 0.64f to 0.21f, 0.72f to 0.30f, 0.90f to 0.30f, 0.94f to 0.22f, 0.85f to 0.20f),
+                segs
             ),
-            PieceType.KNIGHT to MeshBuilder.createKnight(),
+            PieceType.KNIGHT to MeshBuilder.createKnight(segs),
             PieceType.BISHOP to MeshBuilder.createLathe(
-                listOf(0.0f to 0.33f, 0.11f to 0.33f, 0.18f to 0.21f, 0.52f to 0.15f, 0.68f to 0.23f, 0.88f to 0.16f, 0.98f to 0.06f, 1.05f to 0.02f)
+                listOf(0.0f to 0.33f, 0.11f to 0.33f, 0.18f to 0.21f, 0.52f to 0.15f, 0.68f to 0.23f, 0.88f to 0.16f, 0.98f to 0.06f, 1.05f to 0.02f),
+                segs
             ),
-            PieceType.QUEEN to MeshBuilder.createLathe(
-                listOf(0.0f to 0.36f, 0.12f to 0.36f, 0.20f to 0.23f, 0.66f to 0.16f, 0.78f to 0.26f, 0.96f to 0.30f, 1.06f to 0.18f, 1.18f to 0.08f, 1.24f to 0.02f)
-            ),
-            PieceType.KING to MeshBuilder.createKing(),
+            PieceType.QUEEN to MeshBuilder.createQueen(segs),
+            PieceType.KING to MeshBuilder.createKing(segs),
             PieceType.ARCHBISHOP to MeshBuilder.createLathe(
-                listOf(0.0f to 0.35f, 0.11f to 0.35f, 0.18f to 0.22f, 0.60f to 0.16f, 0.76f to 0.26f, 0.96f to 0.14f, 1.14f to 0.04f)
+                listOf(0.0f to 0.35f, 0.11f to 0.35f, 0.18f to 0.22f, 0.60f to 0.16f, 0.76f to 0.26f, 0.96f to 0.14f, 1.14f to 0.04f),
+                segs
             ),
             PieceType.CHANCELLOR to MeshBuilder.createLathe(
-                listOf(0.0f to 0.36f, 0.12f to 0.36f, 0.20f to 0.25f, 0.68f to 0.22f, 0.80f to 0.31f, 1.02f to 0.28f, 1.12f to 0.08f)
+                listOf(0.0f to 0.36f, 0.12f to 0.36f, 0.20f to 0.25f, 0.68f to 0.22f, 0.80f to 0.31f, 1.02f to 0.28f, 1.12f to 0.08f),
+                segs
             )
         )
         if (holder.autoOrbit) {
             yawDeg = 28f
-            pitchDeg = 34f
-            distance = 10.6f
+            pitchDeg = 35f
+            distance = 12.6f
         } else if (holder.flipped) {
             yawDeg = 180f
         }
+        targetYawDeg = yawDeg
+        targetPitchDeg = pitchDeg
+        targetDistance = distance
+        lastObservedHistorySize = holder.state.history.size
         lastFrameNs = System.nanoTime()
     }
 
     fun onSurfaceChanged(width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height)
-        val aspect = width.toFloat() / height.coerceAtLeast(1).toFloat()
-        Matrix.perspectiveM(projMat, 0, 42f, aspect, 1.0f, 60f)
+        viewportAspect = width.toFloat() / height.coerceAtLeast(1).toFloat()
+        // Slightly widen FOV on narrow portrait viewports so the full 8x8 frame stays unclipped
+        val fov = if (viewportAspect < 1.0f) 46f else 42f
+        Matrix.perspectiveM(projMat, 0, fov, viewportAspect, 1.0f, 65f)
     }
 
     fun orbitBy(dx: Float, dy: Float) {
+        animatingCamera = false
         yawDeg += dx
         pitchDeg = (pitchDeg + dy).coerceIn(18f, 84f)
+        targetYawDeg = yawDeg
+        targetPitchDeg = pitchDeg
     }
 
     fun zoomBy(scaleFactor: Float) {
-        distance = (distance / scaleFactor).coerceIn(6.5f, 18.0f)
+        animatingCamera = false
+        distance = (distance / scaleFactor).coerceIn(7.0f, 19.0f)
+        targetDistance = distance
     }
 
     fun resetCamera(flipped: Boolean) {
-        yawDeg = if (flipped) 180f else 0f
-        pitchDeg = 46f
-        distance = 11.4f
+        targetYawDeg = if (flipped) 180f else 0f
+        targetPitchDeg = 46f
+        targetDistance = if (viewportAspect < 1.0f) 13.4f else 12.0f
+        animatingCamera = true
     }
 
     fun setTopDown(topDown: Boolean) {
-        pitchDeg = if (topDown) 83f else 46f
-        distance = if (topDown) 12.2f else 11.4f
+        targetPitchDeg = if (topDown) 83f else 46f
+        targetDistance = if (topDown) {
+            if (viewportAspect < 1.0f) 13.6f else 12.4f
+        } else {
+            if (viewportAspect < 1.0f) 13.4f else 12.0f
+        }
+        animatingCamera = true
     }
 
     private fun resolvePalette(theme: BoardTheme): BoardPalette {
@@ -595,10 +676,63 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         val pStyle = resolvePieceStyle(holder.pieceTheme, pal)
 
         if (holder.autoOrbit) {
-            yawDeg += dt * 11f
+            yawDeg += dt * 7.5f
+            targetYawDeg = yawDeg
         } else if (gs.status is GameStatus.Checkmate) {
-            yawDeg += dt * 16f
+            yawDeg += dt * 12f
+            targetYawDeg = yawDeg
+        } else if (animatingCamera) {
+            val k = (dt * 8.5f).coerceIn(0f, 1f)
+            var dYaw = (targetYawDeg - yawDeg) % 360f
+            if (dYaw > 180f) dYaw -= 360f
+            if (dYaw < -180f) dYaw += 360f
+            yawDeg += dYaw * k
+            pitchDeg += (targetPitchDeg - pitchDeg) * k
+            distance += (targetDistance - distance) * k
+            if (abs(dYaw) < 0.2f && abs(targetPitchDeg - pitchDeg) < 0.15f && abs(targetDistance - distance) < 0.03f) {
+                yawDeg = targetYawDeg
+                pitchDeg = targetPitchDeg
+                distance = targetDistance
+                animatingCamera = false
+            }
         }
+
+        // Trigger smooth 3D piece slide & capture burst FX when a single new move lands
+        val histSize = gs.history.size
+        if (histSize != lastObservedHistorySize) {
+            val lm = gs.lastMove()
+            if (lastObservedHistorySize >= 0 && histSize == lastObservedHistorySize + 1 && lm != null) {
+                animFrom = lm.from
+                animTo = lm.to
+                animStartNs = now
+                if (lm.isCapture) {
+                    burstSq = lm.to
+                    burstStartNs = now
+                }
+            } else {
+                animFrom = null
+                animTo = null
+                burstSq = null
+            }
+            lastObservedHistorySize = histSize
+        }
+        val animT = if (animFrom != null && animTo != null) {
+            val raw = ((now - animStartNs).toFloat() / moveAnimDurationNs.toFloat()).coerceIn(0f, 1f)
+            if (raw >= 1f) {
+                animFrom = null
+                animTo = null
+                1f
+            } else {
+                1f - (1f - raw) * (1f - raw) * (1f - raw)
+            }
+        } else 1f
+        val burstT = if (burstSq != null) {
+            val raw = ((now - burstStartNs).toFloat() / burstDurationNs.toFloat()).coerceIn(0f, 1f)
+            if (raw >= 1f) {
+                burstSq = null
+                1f
+            } else raw
+        } else 1f
 
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glUseProgram(program)
@@ -632,8 +766,21 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
 
         // 1. Beveled Board Frame Base
         drawMesh(boxMesh, 0f, -0.26f, 0f, bw + 0.68f, 0.36f, bh + 0.68f, pal.glFrameRgb, 1f)
-        // Thin glowing accent trim rim
+        // Thin champagne/accent trim rim
         drawMesh(boxMesh, 0f, -0.07f, 0f, bw + 0.16f, 0.06f, bh + 0.16f, pal.glAccentRgb, 0.78f)
+        // Minimal brass coordinate inlay ticks along the walnut frame edges
+        val frameEdgeZ = halfH + 0.68f
+        val frameEdgeX = halfW + 0.68f
+        for (f in 0 until gs.width) {
+            val wx = f - halfW
+            drawMesh(boxMesh, wx, -0.075f, frameEdgeZ, 0.24f, 0.025f, 0.07f, tickColor, 0.72f)
+            drawMesh(boxMesh, wx, -0.075f, -frameEdgeZ, 0.24f, 0.025f, 0.07f, tickColor, 0.72f)
+        }
+        for (r in 0 until gs.height) {
+            val wz = halfH - r
+            drawMesh(boxMesh, -frameEdgeX, -0.075f, wz, 0.07f, 0.025f, 0.24f, tickColor, 0.72f)
+            drawMesh(boxMesh, frameEdgeX, -0.075f, wz, 0.07f, 0.025f, 0.24f, tickColor, 0.72f)
+        }
 
         val lastMove = gs.lastMove()
         val selected = holder.selectedSquare
@@ -666,8 +813,11 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
 
                 if (showHints && sq in legalTargets) {
                     val hasEnemy = gs.board[sq] != null
-                    val rHint = if (hasEnemy) 0.44f else 0.19f
-                    drawMesh(discMesh, wx, 0.015f, wz, rHint, 0.03f, rHint, pal.glAccentRgb, 0.85f)
+                    if (hasEnemy) {
+                        drawMesh(ringMesh, wx, 0.018f, wz, 0.46f, 0.03f, 0.46f, pal.glAccentRgb, 0.88f)
+                    } else {
+                        drawMesh(discMesh, wx, 0.016f, wz, 0.16f, 0.03f, 0.16f, pal.glAccentRgb, 0.84f)
+                    }
                 }
                 if (visSquares != null && sq !in visSquares) {
                     drawMesh(boxMesh, wx, 0.12f, wz, 0.99f, 0.26f, 0.99f, fogColor, 0.82f)
@@ -675,17 +825,38 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
             }
         }
 
+        // Capture burst expanding champagne ring FX
+        val bSq = burstSq
+        if (bSq != null && burstT < 1f) {
+            val ease = 1f - (1f - burstT) * (1f - burstT)
+            val radius = 0.28f + ease * 0.62f
+            val alpha = (1f - burstT) * 0.65f
+            val bx = bSq.file - halfW
+            val bz = halfH - bSq.rank
+            drawMesh(ringMesh, bx, 0.04f + ease * 0.08f, bz, radius, 0.02f, radius, burstColor, alpha)
+        }
+
         // 3. 3D Chess Pieces styled by active PieceTheme
         GLES20.glUniform1f(uShininess, pStyle.glShininess)
         GLES20.glUniform1f(uMetallic, if (pStyle.isMetallic) 1f else 0f)
         GLES20.glUniform1f(uTextureMode, 0f)
 
-        val shadows = holder.shadowsEnabled
+        val shadows = holder.shadowsEnabled && holder.quality != GraphicsQuality.LOW
         val viewerColor = holder.viewerColor
         for ((sq, piece) in gs.board) {
             if (visSquares != null && sq !in visSquares) continue
-            val wx = sq.file - halfW
-            val wz = halfH - sq.rank
+            var wx = sq.file - halfW
+            var wz = halfH - sq.rank
+            var hopLift = 0f
+            val af = animFrom
+            val at = animTo
+            if (af != null && at != null && sq == at && animT < 1f) {
+                val fx = af.file - halfW
+                val fz = halfH - af.rank
+                wx = fx + (wx - fx) * animT
+                wz = fz + (wz - fz) * animT
+                hopLift = sin(animT * PI).toFloat() * 0.28f
+            }
             val isDisguised = gs.mode == GameMode.MYSTERY_CHESS &&
                 piece.color != viewerColor && !piece.revealed
             val mesh = pieceMeshes[if (isDisguised) PieceType.PAWN else piece.type] ?: continue
@@ -699,16 +870,16 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
                 piece.color == PieceColor.WHITE -> pStyle.glWhiteAlpha
                 else -> pStyle.glBlackAlpha
             }
-            val lift = if (sq == selected) 0.22f else 0.0f
+            val lift = (if (sq == selected) 0.20f else 0.0f) + hopLift
             if (shadows) {
-                drawMesh(discMesh, wx + 0.03f, 0.008f, wz + 0.03f, 0.39f, 0.01f, 0.39f, shadowColor, 0.48f)
+                drawMesh(discMesh, wx + 0.04f, 0.008f, wz + 0.04f, 0.40f, 0.01f, 0.40f, shadowColor, 0.46f)
             }
             val rotY = if (piece.type == PieceType.KNIGHT) {
                 if (piece.color == PieceColor.WHITE) 0f else 180f
             } else 0f
             drawMesh(mesh, wx, 0.005f + lift, wz, 1.0f, 1.0f, 1.0f, color, alpha, rotY)
             if (piece.type == PieceType.KING || piece.type == PieceType.QUEEN || piece.type == PieceType.ARCHBISHOP || piece.type == PieceType.CHANCELLOR || piece.isEvolved) {
-                drawMesh(discMesh, wx, 0.055f + lift, wz, 0.40f, 0.04f, 0.40f, pal.glAccentRgb, 0.78f)
+                drawMesh(discMesh, wx, 0.055f + lift, wz, 0.40f, 0.035f, 0.40f, pal.glAccentRgb, 0.65f)
             }
         }
     }
@@ -818,29 +989,33 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
             varying vec3 vWorldPos;
             void main() {
                 vec3 N = normalize(vNorm);
-                vec3 L = normalize(uLightDir);
+                vec3 Lkey = normalize(uLightDir);
+                vec3 Lfill = normalize(vec3(-0.65, 0.42, -0.55));
                 vec3 V = normalize(uEyePos - vWorldPos);
-                vec3 H = normalize(L + V);
-                float diff = max(dot(N, L), 0.0);
-                float spec = pow(max(dot(N, H), 0.0), uShininess);
-                float rim = pow(1.0 - max(dot(N, V), 0.0), 2.8) * (0.34 + uMetallic * 0.16);
-                float hemi = mix(0.28, 0.44, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+                vec3 Hkey = normalize(Lkey + V);
+                float diffKey = max(dot(N, Lkey), 0.0);
+                float diffFill = max(dot(N, Lfill), 0.0) * 0.28;
+                float spec = pow(max(dot(N, Hkey), 0.0), uShininess);
+                float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * (0.20 + uMetallic * 0.14);
+                float hemi = mix(0.24, 0.42, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
                 float grain = 0.0;
                 if (uTextureMode > 0.5 && uTextureMode < 1.5) {
-                    grain = sin(vWorldPos.z * 26.0 + sin(vWorldPos.x * 6.0) * 1.8) * 0.045;
+                    grain = sin(vWorldPos.z * 24.0 + sin(vWorldPos.x * 5.0) * 1.6) * 0.036;
                 } else if (uTextureMode >= 1.5 && uTextureMode < 2.5) {
-                    float gx = step(0.94, abs(fract(vWorldPos.x) * 2.0 - 1.0));
-                    float gz = step(0.94, abs(fract(vWorldPos.z) * 2.0 - 1.0));
-                    grain = max(gx, gz) * 0.11;
+                    float gx = step(0.95, abs(fract(vWorldPos.x) * 2.0 - 1.0));
+                    float gz = step(0.95, abs(fract(vWorldPos.z) * 2.0 - 1.0));
+                    grain = max(gx, gz) * 0.06;
                 } else if (uTextureMode >= 2.5) {
-                    grain = sin(vWorldPos.x * 38.0) * sin(vWorldPos.z * 34.0) * 0.04;
+                    grain = sin(vWorldPos.x * 34.0) * sin(vWorldPos.z * 30.0) * 0.028;
                 } else {
-                    grain = sin(vWorldPos.x * 14.0 + sin(vWorldPos.z * 9.0) * 1.4) * 0.032;
+                    grain = sin(vWorldPos.x * 12.0 + sin(vWorldPos.z * 8.0) * 1.2) * 0.022;
                 }
-                float topSheen = smoothstep(0.5, 1.0, N.y) * 0.055;
+                float topSheen = smoothstep(0.55, 1.0, N.y) * 0.04;
                 vec3 baseCol = clamp(uColor + vec3(grain + topSheen), 0.0, 1.0);
-                vec3 specTint = mix(vec3(0.88, 0.96, 1.0), baseCol * 1.15 + vec3(0.22), uMetallic * 0.7);
-                vec3 col = baseCol * (hemi + 0.72 * diff) + specTint * (spec * (0.58 + uMetallic * 0.25) + rim);
+                vec3 keyTint = vec3(1.0, 0.96, 0.89);
+                vec3 fillTint = vec3(0.84, 0.88, 0.94);
+                vec3 specTint = mix(vec3(0.98, 0.94, 0.86), baseCol * 1.12 + vec3(0.18), uMetallic * 0.65);
+                vec3 col = baseCol * (hemi + 0.66 * diffKey * keyTint + diffFill * fillTint) + specTint * (spec * (0.42 + uMetallic * 0.25) + rim);
                 gl_FragColor = vec4(col, uAlpha);
             }
         """
@@ -897,6 +1072,28 @@ private object MeshBuilder {
         return toMesh(v, n)
     }
 
+    fun createRing(segments: Int, innerRadius: Float, outerRadius: Float): Mesh {
+        val v = FloatArray(segments * 18)
+        val n = FloatArray(segments * 18)
+        var idx = 0
+        for (i in 0 until segments) {
+            val a0 = 2.0 * PI * i / segments
+            val a1 = 2.0 * PI * (i + 1) / segments
+            val c0 = cos(a0).toFloat(); val s0 = sin(a0).toFloat()
+            val c1 = cos(a1).toFloat(); val s1 = sin(a1).toFloat()
+
+            v[idx] = innerRadius * c0; v[idx + 1] = 0f; v[idx + 2] = innerRadius * s0
+            v[idx + 3] = outerRadius * c0; v[idx + 4] = 0f; v[idx + 5] = outerRadius * s0
+            v[idx + 6] = outerRadius * c1; v[idx + 7] = 0f; v[idx + 8] = outerRadius * s1
+            v[idx + 9] = innerRadius * c0; v[idx + 10] = 0f; v[idx + 11] = innerRadius * s0
+            v[idx + 12] = outerRadius * c1; v[idx + 13] = 0f; v[idx + 14] = outerRadius * s1
+            v[idx + 15] = innerRadius * c1; v[idx + 16] = 0f; v[idx + 17] = innerRadius * s1
+            for (k in 0 until 6) n[idx + k * 3 + 1] = 1f
+            idx += 18
+        }
+        return toMesh(v, n)
+    }
+
     private fun buildLatheArrays(profile: List<Pair<Float, Float>>, segments: Int): Pair<MutableList<Float>, MutableList<Float>> {
         val v = mutableListOf<Float>()
         val n = mutableListOf<Float>()
@@ -935,38 +1132,71 @@ private object MeshBuilder {
         v: MutableList<Float>,
         n: MutableList<Float>,
         cx: Float, cy: Float, cz: Float,
-        sx: Float, sy: Float, sz: Float
+        sx: Float, sy: Float, sz: Float,
+        rotXDeg: Float = 0f
     ) {
+        val rad = rotXDeg * PI / 180.0
+        val rxCos = cos(rad).toFloat()
+        val rxSin = sin(rad).toFloat()
         var i = 0
         while (i < unitBoxVertices.size) {
-            v.add(cx + unitBoxVertices[i] * sx)
-            v.add(cy + unitBoxVertices[i + 1] * sy)
-            v.add(cz + unitBoxVertices[i + 2] * sz)
-            n.add(unitBoxNormals[i])
-            n.add(unitBoxNormals[i + 1])
-            n.add(unitBoxNormals[i + 2])
+            val lx = unitBoxVertices[i] * sx
+            val ly = unitBoxVertices[i + 1] * sy
+            val lz = unitBoxVertices[i + 2] * sz
+            v.add(cx + lx)
+            v.add(cy + ly * rxCos - lz * rxSin)
+            v.add(cz + ly * rxSin + lz * rxCos)
+            val nx = unitBoxNormals[i]
+            val ny = unitBoxNormals[i + 1]
+            val nz = unitBoxNormals[i + 2]
+            n.add(nx)
+            n.add(ny * rxCos - nz * rxSin)
+            n.add(ny * rxSin + nz * rxCos)
             i += 3
         }
     }
 
-    fun createKing(): Mesh {
+    fun createKing(segments: Int = 14): Mesh {
         val (v, n) = buildLatheArrays(
             listOf(0.0f to 0.38f, 0.12f to 0.38f, 0.22f to 0.24f, 0.72f to 0.18f, 0.86f to 0.28f, 1.04f to 0.24f, 1.15f to 0.16f, 1.24f to 0.08f),
-            16
+            segments
         )
         appendBox(v, n, 0f, 1.38f, 0f, 0.08f, 0.30f, 0.08f)
         appendBox(v, n, 0f, 1.42f, 0f, 0.22f, 0.075f, 0.08f)
         return toMesh(v.toFloatArray(), n.toFloatArray())
     }
 
-    fun createKnight(): Mesh {
+    fun createQueen(segments: Int = 14): Mesh {
         val (v, n) = buildLatheArrays(
-            listOf(0f to 0.34f, 0.12f to 0.34f, 0.24f to 0.24f),
-            14
+            listOf(
+                0.0f to 0.36f, 0.12f to 0.36f, 0.21f to 0.23f,
+                0.66f to 0.16f, 0.78f to 0.27f, 0.88f to 0.24f,
+                1.00f to 0.31f, 1.06f to 0.22f, 1.15f to 0.12f, 1.21f to 0.04f
+            ),
+            segments
         )
-        appendBox(v, n, 0f, 0.48f, 0.05f, 0.30f, 0.48f, 0.34f)
-        appendBox(v, n, 0f, 0.72f, -0.10f, 0.28f, 0.24f, 0.48f)
-        appendBox(v, n, 0f, 0.88f, 0.06f, 0.26f, 0.16f, 0.22f)
+        for (i in 0 until 6) {
+            val ang = 2.0 * PI * i / 6.0
+            val fx = (cos(ang) * 0.27).toFloat()
+            val fz = (sin(ang) * 0.27).toFloat()
+            appendBox(v, n, fx, 1.09f, fz, 0.065f, 0.11f, 0.065f)
+        }
+        appendBox(v, n, 0f, 1.26f, 0f, 0.10f, 0.10f, 0.10f)
+        return toMesh(v.toFloatArray(), n.toFloatArray())
+    }
+
+    fun createKnight(segments: Int = 12): Mesh {
+        val (v, n) = buildLatheArrays(
+            listOf(0f to 0.35f, 0.10f to 0.35f, 0.18f to 0.28f, 0.26f to 0.22f),
+            segments
+        )
+        appendBox(v, n, 0f, 0.42f, 0.06f, 0.28f, 0.38f, 0.30f, rotXDeg = -18f)
+        appendBox(v, n, 0f, 0.66f, 0.04f, 0.24f, 0.32f, 0.26f, rotXDeg = 22f)
+        appendBox(v, n, 0f, 0.62f, 0.16f, 0.12f, 0.46f, 0.12f, rotXDeg = 14f)
+        appendBox(v, n, 0f, 0.78f, -0.11f, 0.22f, 0.20f, 0.34f, rotXDeg = -16f)
+        appendBox(v, n, 0f, 0.70f, -0.27f, 0.16f, 0.14f, 0.20f, rotXDeg = -28f)
+        appendBox(v, n, -0.075f, 0.94f, 0.05f, 0.055f, 0.16f, 0.075f, rotXDeg = 12f)
+        appendBox(v, n, 0.075f, 0.94f, 0.05f, 0.055f, 0.16f, 0.075f, rotXDeg = 12f)
         return toMesh(v.toFloatArray(), n.toFloatArray())
     }
 

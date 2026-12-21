@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -27,17 +26,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.SportsEsports
-import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,11 +42,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.core.model.GameMode
 import com.example.core.ui.DockNavItem
 import com.example.core.ui.FloatingGlassDock
 import com.example.core.ui.GlassModal
@@ -69,10 +66,9 @@ import com.example.ui.screens.PuzzleScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StatsScreen
 import com.example.ui.theme.BzoneChessTheme
-import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.GlassVisualConfig
-import com.example.ui.theme.PearlWhite
-import com.example.ui.theme.SoftSilver
+import com.example.ui.theme.GrandmasterAccent
+import com.example.ui.theme.GrandmasterTextPrimary
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -110,23 +106,22 @@ fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
         largeText = settings.largeText
     )
 
+    // V3 4-tab bottom navigation: Home, Mode, Puzzle, Profil
     val dockItems = listOf(
         DockNavItem("home", strings.navHome, Icons.Outlined.Home, Icons.Rounded.Home, "dock_home"),
-        DockNavItem("play", strings.navPlay, Icons.Outlined.SportsEsports, Icons.Rounded.SportsEsports, "dock_play"),
+        DockNavItem("play", strings.navPlay, Icons.Outlined.GridView, Icons.Rounded.GridView, "dock_play"),
         DockNavItem("puzzle", strings.navPuzzle, Icons.Outlined.Extension, Icons.Rounded.Extension, "dock_puzzle"),
-        DockNavItem("stats", strings.navStats, Icons.Outlined.BarChart, Icons.Rounded.BarChart, "dock_stats"),
-        DockNavItem("settings", strings.navSettings, Icons.Outlined.Settings, Icons.Rounded.Settings, "dock_settings")
+        DockNavItem("stats", strings.navStats, Icons.Outlined.Person, Icons.Rounded.Person, "dock_stats")
     )
     val tabIndex = when (route) {
         AppRoute.HOME -> 0
         AppRoute.PLAY -> 1
         AppRoute.PUZZLE -> 2
         AppRoute.STATS -> 3
-        AppRoute.SETTINGS -> 4
         else -> 0
     }
     val showDock = route in listOf(
-        AppRoute.HOME, AppRoute.PLAY, AppRoute.PUZZLE, AppRoute.STATS, AppRoute.SETTINGS
+        AppRoute.HOME, AppRoute.PLAY, AppRoute.PUZZLE, AppRoute.STATS
     )
 
     if (route != AppRoute.HOME) {
@@ -135,7 +130,7 @@ fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
 
     BzoneChessTheme(glassConfig = glassConfig) {
         CompositionLocalProvider(LocalBzoneStrings provides strings) {
-            LiquidGlassBackground(showArtwork = route != AppRoute.MATCH) {
+            LiquidGlassBackground {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -143,21 +138,20 @@ fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
                 ) {
                     Crossfade(
                         targetState = route,
-                        animationSpec = tween(if (settings.reduceAnimations) 0 else 220),
+                        animationSpec = tween(if (settings.reduceAnimations) 0 else 200),
                         label = "routeCrossfade"
                     ) { current ->
                         when (current) {
                             AppRoute.HOME -> HomeScreen(
-                                profile = profile,
                                 settings = settings,
                                 savedGame = savedGame,
-                                onQuickPlay = {
-                                    vm.startNewMatch(settings.defaultMode)
+                                onStartClassic = { twoPlayers ->
+                                    vm.startNewMatch(
+                                        mode = if (twoPlayers) GameMode.LOCAL_MULTIPLAYER else GameMode.STANDARD
+                                    )
                                 },
                                 onResumeGame = { vm.resumeSavedMatch() },
-                                onSelectMode = { mode -> vm.startNewMatch(mode) },
-                                onOpenSettings = { vm.navigate(AppRoute.SETTINGS) },
-                                onOpenStats = { vm.navigate(AppRoute.STATS) }
+                                onOpenSettings = { vm.navigate(AppRoute.SETTINGS) }
                             )
                             AppRoute.PLAY -> PlayHubScreen(
                                 settings = settings,
@@ -176,12 +170,17 @@ fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
                                 },
                                 onOpenCustomArena = { vm.navigate(AppRoute.CUSTOM_ARENA) },
                                 onOpenPuzzles = { vm.navigate(AppRoute.PUZZLE) },
-                                onOpenOpeningTrainer = { vm.openOpeningTrainer() }
+                                onOpenOpeningTrainer = { vm.openOpeningTrainer() },
+                                onSetRenderMode = { rm -> vm.updateSettings { it.copy(renderMode = rm) } }
                             )
                             AppRoute.PUZZLE -> PuzzleScreen(
                                 uiState = puzzleState,
                                 settings = settings,
                                 solvedIds = solvedPuzzles,
+                                missedIds = profile?.missedPuzzleIdsCsv
+                                    ?.split(',')
+                                    ?.filter { it.isNotBlank() }
+                                    ?: emptyList(),
                                 puzzleStreak = profile?.puzzleStreak ?: 0,
                                 onSelectCategory = vm::selectPuzzleCategory,
                                 onSelectPuzzle = vm::loadPuzzle,
@@ -196,13 +195,15 @@ fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
                                 onEditProfile = vm::updateProfile,
                                 onAnalyzeMatch = vm::openAnalysisFromHistory,
                                 onExportPgn = vm::showPgnExport,
-                                onImportPgnOrFen = vm::importPgnOrFen
+                                onImportPgnOrFen = vm::importPgnOrFen,
+                                onOpenSettings = { vm.navigate(AppRoute.SETTINGS) }
                             )
                             AppRoute.SETTINGS -> SettingsScreen(
                                 settings = settings,
                                 onUpdate = vm::updateSettings,
                                 onExportAllPgn = vm::exportAllHistoryPgn,
-                                onResetSettings = vm::resetSettings
+                                onResetSettings = vm::resetSettings,
+                                onBack = { vm.navigateBackToTab() }
                             )
                             AppRoute.MATCH -> MatchScreen(
                                 uiState = matchState,
@@ -228,7 +229,10 @@ fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
                                 onSetAiVsAiSpeed = vm::setAiVsAiSpeed,
                                 onAdvanceStage = vm::advanceNextStage,
                                 onSelectBoardTheme = { theme -> vm.updateSettings { it.copy(boardTheme = theme) } },
-                                onSelectPieceTheme = { pt -> vm.updateSettings { it.copy(pieceTheme = pt) } }
+                                onSelectPieceTheme = { pt -> vm.updateSettings { it.copy(pieceTheme = pt) } },
+                                onResign = vm::resignMatch,
+                                onOfferDraw = vm::offerDraw,
+                                onDismissDrawMessage = vm::dismissDrawOfferMessage
                             )
                             AppRoute.CUSTOM_ARENA -> CustomArenaScreen(
                                 uiState = customArenaState,
@@ -267,8 +271,7 @@ fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
                                         0 -> AppRoute.HOME
                                         1 -> AppRoute.PLAY
                                         2 -> AppRoute.PUZZLE
-                                        3 -> AppRoute.STATS
-                                        else -> AppRoute.SETTINGS
+                                        else -> AppRoute.STATS
                                     }
                                 )
                             },
@@ -282,7 +285,7 @@ fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
             pgnExport?.let { pgnText ->
                 val ctx = LocalContext.current
                 GlassModal(onDismiss = vm::dismissPgnExport) {
-                    Text("PGN Export", style = MaterialTheme.typography.headlineMedium, color = ElectricCyan)
+                    Text("PGN Export", style = MaterialTheme.typography.headlineMedium, color = GrandmasterAccent)
                     Spacer(modifier = Modifier.height(10.dp))
                     SelectionContainer(
                         modifier = Modifier
@@ -290,7 +293,7 @@ fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
                             .heightIn(max = 260.dp)
                             .verticalScroll(rememberScrollState())
                     ) {
-                        Text(pgnText, style = MaterialTheme.typography.labelMedium, color = PearlWhite)
+                        Text(pgnText, style = MaterialTheme.typography.labelMedium, color = GrandmasterTextPrimary)
                     }
                     Spacer(modifier = Modifier.height(14.dp))
                     Row {

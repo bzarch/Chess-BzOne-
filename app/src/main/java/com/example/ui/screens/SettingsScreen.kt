@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,10 +45,11 @@ import com.example.core.ui.LocalBzoneStrings
 import com.example.ui.components.BoardSkinCarousel
 import com.example.ui.components.PieceSkinCarousel
 import com.example.ui.theme.CrimsonCheck
-import com.example.ui.theme.ElectricCyan
-import com.example.ui.theme.PearlWhite
-import com.example.ui.theme.RoyalViolet
-import com.example.ui.theme.SoftSilver
+import com.example.ui.theme.GrandmasterAccent
+import com.example.ui.theme.GrandmasterBg
+import com.example.ui.theme.GrandmasterDivider
+import com.example.ui.theme.GrandmasterTextPrimary
+import com.example.ui.theme.GrandmasterTextSecondary
 
 @Composable
 fun SettingsScreen(
@@ -54,6 +57,7 @@ fun SettingsScreen(
     onUpdate: ((PlayerSettings) -> PlayerSettings) -> Unit,
     onExportAllPgn: () -> Unit,
     onResetSettings: () -> Unit,
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val s = LocalBzoneStrings.current
@@ -62,12 +66,16 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 108.dp)
+            .padding(top = 8.dp, bottom = 40.dp)
     ) {
         GlassNavigationBar(
             title = s.settingsTitle,
-            subtitle = "BZONE CHESS • Offline Strategy Arena"
+            subtitle = "BZONE CHESS  •  V3 Grandmaster",
+            onBack = onBack,
+            backIcon = if (onBack != null) Icons.AutoMirrored.Rounded.ArrowBack else null
         )
+        HorizontalDivider(color = GrandmasterDivider, modifier = Modifier.padding(horizontal = 16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         Column(
             modifier = Modifier
@@ -77,9 +85,9 @@ fun SettingsScreen(
         ) {
             // 1. GRAPHICS
             LiquidGlassCard {
-                SectionHeader(s.secGraphics, ElectricCyan)
+                SectionHeader(s.secGraphics, GrandmasterAccent)
                 Spacer(modifier = Modifier.height(10.dp))
-                Text(s.renderMode, style = MaterialTheme.typography.labelLarge, color = SoftSilver)
+                Text(s.renderMode, style = MaterialTheme.typography.labelLarge, color = GrandmasterTextSecondary)
                 Spacer(modifier = Modifier.height(6.dp))
                 GlassSegmentedControl(
                     options = listOf("2D Vector", "3D OpenGL"),
@@ -88,7 +96,7 @@ fun SettingsScreen(
                     testTagPrefix = "settings_render"
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(s.quality, style = MaterialTheme.typography.labelLarge, color = SoftSilver)
+                Text(s.quality, style = MaterialTheme.typography.labelLarge, color = GrandmasterTextSecondary)
                 Spacer(modifier = Modifier.height(6.dp))
                 GlassSegmentedControl(
                     options = GraphicsQuality.entries.map { it.title },
@@ -99,7 +107,7 @@ fun SettingsScreen(
                 Text(
                     "${s.boardTheme} (${BoardTheme.entries.size})",
                     style = MaterialTheme.typography.labelLarge,
-                    color = SoftSilver
+                    color = GrandmasterTextSecondary
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 BoardSkinCarousel(
@@ -111,7 +119,7 @@ fun SettingsScreen(
                 Text(
                     "${s.pieceTheme} (${PieceTheme.entries.size})",
                     style = MaterialTheme.typography.labelLarge,
-                    color = SoftSilver
+                    color = GrandmasterTextSecondary
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 PieceSkinCarousel(
@@ -137,43 +145,74 @@ fun SettingsScreen(
 
             // 2. GAMEPLAY
             LiquidGlassCard {
-                SectionHeader(s.secGameplay, RoyalViolet)
+                SectionHeader(s.secGameplay, GrandmasterAccent)
                 Spacer(modifier = Modifier.height(10.dp))
-                Text(s.aiDifficulty, style = MaterialTheme.typography.labelLarge, color = SoftSilver)
+                Text(s.aiDifficulty, style = MaterialTheme.typography.labelLarge, color = GrandmasterTextSecondary)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     AiDifficulty.entries.forEach { d ->
+                        val sel = settings.aiDifficulty == d
                         FilterChip(
-                            selected = settings.aiDifficulty == d,
+                            selected = sel,
                             onClick = { onUpdate { it.copy(aiDifficulty = d) } },
-                            label = { Text(d.title) }
+                            label = { Text(d.title) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = GrandmasterAccent.copy(alpha = 0.2f),
+                                selectedLabelColor = GrandmasterTextPrimary,
+                                containerColor = GrandmasterBg,
+                                labelColor = GrandmasterTextSecondary
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = sel,
+                                borderColor = GrandmasterDivider,
+                                selectedBorderColor = GrandmasterAccent.copy(alpha = 0.65f)
+                            )
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
-                Text(s.aiPersonality, style = MaterialTheme.typography.labelLarge, color = SoftSilver)
+                Text(s.aiPersonality, style = MaterialTheme.typography.labelLarge, color = GrandmasterTextSecondary)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     AiPersonality.entries.forEach { p ->
+                        val sel = settings.aiPersonality == p
                         FilterChip(
-                            selected = settings.aiPersonality == p,
+                            selected = sel,
                             onClick = { onUpdate { it.copy(aiPersonality = p) } },
-                            label = { Text(p.title) }
+                            label = { Text(p.title) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = GrandmasterAccent.copy(alpha = 0.2f),
+                                selectedLabelColor = GrandmasterTextPrimary,
+                                containerColor = GrandmasterBg,
+                                labelColor = GrandmasterTextSecondary
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = sel,
+                                borderColor = GrandmasterDivider,
+                                selectedBorderColor = GrandmasterAccent.copy(alpha = 0.65f)
+                            )
                         )
                     }
                 }
                 GlassToggle(s.legalHints, settings.showLegalHints, { v -> onUpdate { it.copy(showLegalHints = v) } })
+                GlassToggle(
+                    if (s.isIndonesian) "Bar Evaluasi Langsung" else "Live Evaluation Bar",
+                    settings.showEvalBar,
+                    { v -> onUpdate { it.copy(showEvalBar = v) } }
+                )
                 GlassToggle(s.autoRotate, settings.autoRotateBoard, { v -> onUpdate { it.copy(autoRotateBoard = v) } })
                 GlassToggle(s.confirmMove, settings.confirmMove, { v -> onUpdate { it.copy(confirmMove = v) } })
             }
 
             // 3. AUDIO
             LiquidGlassCard {
-                SectionHeader(s.secAudio, ElectricCyan)
+                SectionHeader(s.secAudio, GrandmasterAccent)
                 Spacer(modifier = Modifier.height(8.dp))
                 GlassSlider(
                     s.masterVolume, settings.masterVolume,
@@ -195,7 +234,7 @@ fun SettingsScreen(
 
             // 4. ACCESSIBILITY
             LiquidGlassCard {
-                SectionHeader(s.secAccessibility, RoyalViolet)
+                SectionHeader(s.secAccessibility, GrandmasterAccent)
                 Spacer(modifier = Modifier.height(6.dp))
                 GlassToggle(s.reduceAnim, settings.reduceAnimations, { v -> onUpdate { it.copy(reduceAnimations = v) } })
                 GlassToggle(s.reduceTrans, settings.reduceTransparency, { v -> onUpdate { it.copy(reduceTransparency = v) } })
@@ -205,9 +244,9 @@ fun SettingsScreen(
 
             // 5. GENERAL
             LiquidGlassCard {
-                SectionHeader(s.secGeneral, ElectricCyan)
+                SectionHeader(s.secGeneral, GrandmasterAccent)
                 Spacer(modifier = Modifier.height(10.dp))
-                Text(s.language, style = MaterialTheme.typography.labelLarge, color = SoftSilver)
+                Text(s.language, style = MaterialTheme.typography.labelLarge, color = GrandmasterTextSecondary)
                 Spacer(modifier = Modifier.height(6.dp))
                 GlassSegmentedControl(
                     options = listOf("Indonesia", "English"),

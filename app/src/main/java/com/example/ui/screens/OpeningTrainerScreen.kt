@@ -102,10 +102,16 @@ fun OpeningTrainerScreen(
                     onClick = { onSelectOpening(item) },
                     label = { Text("${item.eco} ${item.name}", maxLines = 1) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = ElectricCyan.copy(alpha = 0.26f),
+                        selectedContainerColor = ElectricCyan.copy(alpha = 0.2f),
                         selectedLabelColor = PearlWhite,
-                        containerColor = Color(0x6613223B),
+                        containerColor = Color(0xFF171715),
                         labelColor = SoftSilver
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = sel,
+                        borderColor = Color(0xFF3A3730),
+                        selectedBorderColor = ElectricCyan.copy(alpha = 0.65f)
                     )
                 )
             }

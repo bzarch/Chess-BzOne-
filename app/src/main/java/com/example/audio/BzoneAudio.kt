@@ -80,13 +80,34 @@ class BzoneAudio(private val context: Context) {
     }
 
     fun playMove() {
-        playToneSequence(listOf(Tone(520.0, 0.055, 0.55)))
+        playWoodKnockSequence(listOf(Knock(freqHz = 290.0, durationSec = 0.055, gain = 0.72, noiseAmount = 0.35)))
         vibrate(14)
     }
 
     fun playCapture() {
-        playToneSequence(listOf(Tone(280.0, 0.08, 0.8), Tone(410.0, 0.06, 0.55)))
+        playWoodKnockSequence(
+            listOf(
+                Knock(freqHz = 195.0, durationSec = 0.075, gain = 0.92, noiseAmount = 0.55),
+                Knock(freqHz = 380.0, durationSec = 0.045, gain = 0.5, noiseAmount = 0.25)
+            )
+        )
         vibrate(28)
+    }
+
+    fun playCastle() {
+        playWoodKnockSequence(
+            listOf(
+                Knock(freqHz = 260.0, durationSec = 0.055, gain = 0.75, noiseAmount = 0.35),
+                Knock(freqHz = 0.0, durationSec = 0.055, gain = 0.0, noiseAmount = 0.0),
+                Knock(freqHz = 330.0, durationSec = 0.06, gain = 0.75, noiseAmount = 0.35)
+            )
+        )
+        vibrate(22)
+    }
+
+    fun playClick() {
+        playWoodKnockSequence(listOf(Knock(freqHz = 620.0, durationSec = 0.025, gain = 0.32, noiseAmount = 0.15)))
+        vibrate(8)
     }
 
     fun playCheck() {
@@ -117,6 +138,64 @@ class BzoneAudio(private val context: Context) {
     }
 
     private data class Tone(val freqHz: Double, val durationSec: Double, val gain: Double)
+    private data class Knock(val freqHz: Double, val durationSec: Double, val gain: Double, val noiseAmount: Double)
+
+    private fun playWoodKnockSequence(knocks: List<Knock>) {
+        val vol = (masterVolume * sfxVolume).coerceIn(0f, 1f)
+        if (vol < 0.02f) return
+        scope.launch {
+            try {
+                val sampleRate = 22050
+                val totalSamples = knocks.sumOf { (it.durationSec * sampleRate).toInt() }
+                val buffer = ShortArray(totalSamples)
+                var offset = 0
+                var lcg = 0x5A17C3L
+                for (k in knocks) {
+                    val count = (k.durationSec * sampleRate).toInt()
+                    for (i in 0 until count) {
+                        if (k.gain > 0.0) {
+                            val time = i.toDouble() / sampleRate
+                            val bodyEnv = exp(-time * 58.0)
+                            val clickEnv = exp(-time * 240.0)
+                            val pitchDrop = k.freqHz * (1.0 + 0.65 * exp(-time * 120.0))
+                            lcg = (lcg * 6364136223846793005L + 1L)
+                            val noise = (((lcg ushr 33).toInt() and 0xFFFF) / 32768.0) - 1.0
+                            val body = sin(2.0 * PI * pitchDrop * time) +
+                                0.32 * sin(2.0 * PI * (pitchDrop * 2.15) * time)
+                            val wave = (body * bodyEnv + noise * clickEnv * k.noiseAmount)
+                            val sample = (wave * k.gain * vol * 14500.0).toInt()
+                                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                            buffer[offset + i] = sample.toShort()
+                        }
+                    }
+                    offset += count
+                }
+                val track = AudioTrack.Builder()
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_GAME)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(sampleRate)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build()
+                    )
+                    .setBufferSizeInBytes(buffer.size * 2)
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .build()
+                track.write(buffer, 0, buffer.size)
+                track.play()
+                Thread.sleep((totalSamples * 1000L / sampleRate) + 40L)
+                track.release()
+            } catch (_: Exception) {
+                // Gracefully ignore on headless JVM / audio unavailable
+            }
+        }
+    }
 
     private fun playToneSequence(tones: List<Tone>) {
         val vol = (masterVolume * sfxVolume).coerceIn(0f, 1f)

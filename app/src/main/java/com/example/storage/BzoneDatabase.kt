@@ -10,7 +10,11 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 @Entity(tableName = "match_history")
 data class MatchRecordEntity(
@@ -60,7 +64,10 @@ data class PlayerProfileEntity(
     val favoriteMode: String = "STANDARD",
     val favoriteTheme: String = "obsidian",
     val unlockedAchievementsCsv: String = "",
-    val playedVariantsCsv: String = ""
+    val playedVariantsCsv: String = "",
+    val eloRating: Int = 1000,
+    val eloHistoryCsv: String = "1000",
+    val missedPuzzleIdsCsv: String = ""
 )
 
 @Entity(tableName = "solved_puzzles")
@@ -112,7 +119,7 @@ interface BzoneDao {
         PlayerProfileEntity::class,
         SolvedPuzzleEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class BzoneDatabase : RoomDatabase() {
@@ -122,14 +129,41 @@ abstract class BzoneDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: BzoneDatabase? = null
 
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN eloRating INTEGER NOT NULL DEFAULT 1000")
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN eloHistoryCsv TEXT NOT NULL DEFAULT '1000'")
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN missedPuzzleIdsCsv TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): BzoneDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     BzoneDatabase::class.java,
                     "bzone_chess_offline.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build().also { INSTANCE = it }
             }
+    }
+}
+
+object EloCalculator {
+    fun opponentRatingForLevel(level: Int): Int = when (level) {
+        1 -> 700
+        2 -> 950
+        3 -> 1200
+        4 -> 1500
+        else -> 1800
+    }
+
+    /** Computes updated Elo rating using standard K=24 logistic expectation */
+    fun computeNewElo(currentElo: Int, opponentElo: Int, score: Double, kFactor: Int = 24): Int {
+        val expected = 1.0 / (1.0 + 10.0.pow((opponentElo - currentElo) / 400.0))
+        val delta = (kFactor * (score - expected)).roundToInt()
+        return (currentElo + delta).coerceIn(100, 3200)
     }
 }
 
@@ -168,6 +202,7 @@ class BzoneRepository(private val dao: BzoneDao) {
         xpEarned: Int,
         isVariant: Boolean,
         isBzoneArena: Boolean,
+        opponentElo: Int? = null,
         nextBossStage: Int? = null,
         nextSurvivalWave: Int? = null
     ) {
@@ -199,6 +234,15 @@ class BzoneRepository(private val dao: BzoneDao) {
         if (isWin && isBzoneArena) ach.add("bzone_hero")
         if (newTotal >= 10) ach.add("veteran_10")
 
+        val score = if (isWin) 1.0 else if (isDraw) 0.5 else 0.0
+        val nextElo = if (opponentElo != null) EloCalculator.computeNewElo(p.eloRating, opponentElo, score) else p.eloRating
+        val nextEloHistory = if (opponentElo != null) {
+            val hist = p.eloHistoryCsv.split(',').mapNotNull { it.trim().toIntOrNull() }.toMutableList()
+            if (hist.isEmpty()) hist.add(p.eloRating)
+            hist.add(nextElo)
+            hist.takeLast(20).joinToString(",")
+        } else p.eloHistoryCsv
+
         dao.upsertProfile(
             p.copy(
                 xp = p.xp + xpEarned,
@@ -212,7 +256,9 @@ class BzoneRepository(private val dao: BzoneDao) {
                 highestBossStage = maxOf(p.highestBossStage, nextBossStage ?: p.highestBossStage),
                 highestSurvivalWave = maxOf(p.highestSurvivalWave, nextSurvivalWave ?: p.highestSurvivalWave),
                 playedVariantsCsv = playedSet.joinToString(","),
-                unlockedAchievementsCsv = ach.joinToString(",")
+                unlockedAchievementsCsv = ach.joinToString(","),
+                eloRating = nextElo,
+                eloHistoryCsv = nextEloHistory
             )
         )
     }
@@ -223,14 +269,23 @@ class BzoneRepository(private val dao: BzoneDao) {
         val newSolved = p.puzzlesSolved + 1
         val ach = p.unlockedAchievementsCsv.split(',').filter { it.isNotBlank() }.toMutableSet()
         if (newSolved >= 5) ach.add("puzzle_5")
+        val missed = p.missedPuzzleIdsCsv.split(',').filter { it.isNotBlank() && it != puzzleId }
         dao.upsertProfile(
             p.copy(
                 xp = p.xp + xpReward,
                 puzzlesSolved = newSolved,
                 puzzleStreak = p.puzzleStreak + 1,
-                unlockedAchievementsCsv = ach.joinToString(",")
+                unlockedAchievementsCsv = ach.joinToString(","),
+                missedPuzzleIdsCsv = missed.joinToString(",")
             )
         )
+    }
+
+    suspend fun recordPuzzleMissed(puzzleId: String) {
+        val p = dao.getProfileOnce() ?: PlayerProfileEntity()
+        val missed = p.missedPuzzleIdsCsv.split(',').filter { it.isNotBlank() }.toMutableSet()
+        missed.add(puzzleId)
+        dao.upsertProfile(p.copy(puzzleStreak = 0, missedPuzzleIdsCsv = missed.joinToString(",")))
     }
 
     suspend fun resetPuzzleStreak() {

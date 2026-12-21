@@ -26,14 +26,84 @@ data class CoachHint(
     val reasonEn: String
 )
 
+data class MatchSummary(
+    val best: Int,
+    val good: Int,
+    val inaccuracy: Int,
+    val mistake: Int,
+    val blunder: Int,
+    val avgCpLoss: Int
+)
+
+/** Deterministic 64-bit Zobrist hash generator for fast offline transposition table lookups */
+object ZobristHash {
+    private const val MAX_SQUARES = 80
+    private val pieceKeys: Array<Array<LongArray>>
+    private val sideToMoveKey: Long
+    private val castleKeys = LongArray(4)
+    private val epFileKeys = LongArray(10)
+    private val modeKeys = LongArray(GameMode.entries.size.coerceAtLeast(32))
+    private val whiteChecksKeys = LongArray(4)
+    private val blackChecksKeys = LongArray(4)
+
+    init {
+        val rng = Random(0x00000000B204E31L)
+        pieceKeys = Array(2) {
+            Array(PieceType.entries.size) {
+                LongArray(MAX_SQUARES) { rng.nextLong() }
+            }
+        }
+        sideToMoveKey = rng.nextLong()
+        for (i in castleKeys.indices) castleKeys[i] = rng.nextLong()
+        for (i in epFileKeys.indices) epFileKeys[i] = rng.nextLong()
+        for (i in modeKeys.indices) modeKeys[i] = rng.nextLong()
+        for (i in 0..3) {
+            whiteChecksKeys[i] = rng.nextLong()
+            blackChecksKeys[i] = rng.nextLong()
+        }
+    }
+
+    fun compute(state: GameState): Long {
+        var h = modeKeys[state.mode.ordinal % modeKeys.size]
+        for ((sq, piece) in state.board) {
+            val sqIdx = sq.rank * state.width + sq.file
+            if (sqIdx in 0 until MAX_SQUARES) {
+                val c = if (piece.color == PieceColor.WHITE) 0 else 1
+                h = h xor pieceKeys[c][piece.type.ordinal][sqIdx]
+            }
+        }
+        if (state.sideToMove == PieceColor.BLACK) h = h xor sideToMoveKey
+        val cr = state.castling
+        if (cr.whiteKingSide) h = h xor castleKeys[0]
+        if (cr.whiteQueenSide) h = h xor castleKeys[1]
+        if (cr.blackKingSide) h = h xor castleKeys[2]
+        if (cr.blackQueenSide) h = h xor castleKeys[3]
+        state.enPassantTarget?.let { ep ->
+            if (ep.file in epFileKeys.indices) h = h xor epFileKeys[ep.file]
+        }
+        if (state.mode == GameMode.THREE_CHECK) {
+            h = h xor whiteChecksKeys[state.whiteChecksGiven.coerceIn(0, 3)]
+            h = h xor blackChecksKeys[state.blackChecksGiven.coerceIn(0, 3)]
+        }
+        return h
+    }
+}
+
 class BzoneAiEngine {
 
-    private val transpositionTable = HashMap<String, TTEntry>(8192)
-    private val killerMoves = Array(16) { arrayOfNulls<String>(2) }
+    private val transpositionTable = HashMap<Long, TTEntry>(16384)
+    private var lastTtMode: GameMode? = null
+    private val killerMoves = Array(20) { arrayOfNulls<String>(2) }
     private var deadlineMs = 0L
     private var nodes = 0
 
-    private data class TTEntry(val depth: Int, val score: Int, val bestMoveUci: String?)
+    private data class TTEntry(
+        val key: Long,
+        val depth: Int,
+        val score: Int,
+        val flag: Int,
+        val bestMoveUci: String?
+    )
 
     suspend fun chooseBestMove(
         state: GameState,
@@ -65,17 +135,22 @@ class BzoneAiEngine {
             return@withContext moves.random()
         }
 
-        transpositionTable.clear()
+        if (lastTtMode != state.mode || transpositionTable.size > MAX_TT_ENTRIES) {
+            transpositionTable.clear()
+            lastTtMode = state.mode
+        }
         killerMoves.forEach { it.fill(null) }
         nodes = 0
         deadlineMs = System.currentTimeMillis() + difficulty.thinkTimeMs
 
+        val rootKey = ZobristHash.compute(visibleState)
         var bestMove = moves.first()
+        var preferredRootUci: String? = transpositionTable[rootKey]?.bestMoveUci
         var scoredRoot = emptyList<Pair<ChessMove, Int>>()
 
         for (depth in 1..maxDepth) {
             if (System.currentTimeMillis() >= deadlineMs && depth > 1) break
-            val candidates = orderMoves(visibleState, moves, ply = 0).take(
+            val candidates = orderMoves(visibleState, moves, preferredRootUci, ply = 0).take(
                 if (state.mode == GameMode.CRAZYHOUSE) 28 else 48
             )
             val currentScores = mutableListOf<Pair<ChessMove, Int>>()
@@ -103,6 +178,11 @@ class BzoneAiEngine {
             if (currentScores.isNotEmpty()) {
                 scoredRoot = currentScores
                 bestMove = topMove
+                preferredRootUci = topMove.toUci()
+                if (transpositionTable.size < MAX_TT_ENTRIES) {
+                    transpositionTable[rootKey] = TTEntry(rootKey, depth, topScore, TT_EXACT, preferredRootUci)
+                }
+                if (abs(topScore) >= MATE_SCORE - 50) break
             }
         }
 
@@ -132,8 +212,35 @@ class BzoneAiEngine {
     }
 
     suspend fun evaluateWhitePerspective(state: GameState): Int = withContext(Dispatchers.Default) {
-        val score = evaluate(state, AiPersonality.BALANCED)
-        if (state.sideToMove == PieceColor.WHITE) score else -score
+        val status = state.status
+        when (status) {
+            is GameStatus.Checkmate -> if (status.winner == PieceColor.WHITE) MATE_SCORE else -MATE_SCORE
+            is GameStatus.VariantWin -> if (status.winner == PieceColor.WHITE) MATE_SCORE else -MATE_SCORE
+            is GameStatus.Resigned -> if (status.winner == PieceColor.WHITE) MATE_SCORE else -MATE_SCORE
+            is GameStatus.Timeout -> if (status.winner == PieceColor.WHITE) MATE_SCORE else -MATE_SCORE
+            is GameStatus.Draw, is GameStatus.Stalemate -> 0
+            else -> {
+                val score = evaluate(state, AiPersonality.BALANCED)
+                if (state.sideToMove == PieceColor.WHITE) score else -score
+            }
+        }
+    }
+
+    fun summarizeAnalysis(items: List<MoveAnalysisItem>): MatchSummary {
+        if (items.isEmpty()) return MatchSummary(0, 0, 0, 0, 0, 0)
+        var best = 0; var good = 0; var inaccuracy = 0; var mistake = 0; var blunder = 0
+        var totalCp = 0
+        for (it in items) {
+            totalCp += it.centipawnLoss
+            when (it.label) {
+                "Best" -> best++
+                "Good" -> good++
+                "Inaccuracy" -> inaccuracy++
+                "Mistake" -> mistake++
+                "Blunder" -> blunder++
+            }
+        }
+        return MatchSummary(best, good, inaccuracy, mistake, blunder, totalCp / items.size)
     }
 
     suspend fun analyzeMatch(
@@ -193,7 +300,7 @@ class BzoneAiEngine {
         state: GameState,
         depth: Int,
         alphaInit: Int,
-        beta: Int,
+        betaInit: Int,
         personality: AiPersonality,
         ply: Int
     ): Int {
@@ -207,17 +314,23 @@ class BzoneAiEngine {
             return if (state.mode == GameMode.CRAZYHOUSE || state.mode == GameMode.ATOMIC) {
                 evaluate(state, personality)
             } else {
-                quiescence(state, alphaInit, beta, personality, qDepth = 3)
+                quiescence(state, alphaInit, betaInit, personality, qDepth = 3)
             }
         }
 
-        val key = FenCodec.positionKey(state)
+        var alpha = alphaInit
+        var beta = betaInit
+        val key = ZobristHash.compute(state)
         val cached = transpositionTable[key]
-        if (cached != null && cached.depth >= depth) {
-            return cached.score
+        if (cached != null && cached.key == key && cached.depth >= depth) {
+            when (cached.flag) {
+                TT_EXACT -> return cached.score
+                TT_LOWER -> if (cached.score > alpha) alpha = cached.score
+                TT_UPPER -> if (cached.score < beta) beta = cached.score
+            }
+            if (alpha >= beta) return cached.score
         }
 
-        var alpha = alphaInit
         val rawMoves = ChessEngine.generateLegalMoves(state)
         if (rawMoves.isEmpty()) return 0
 
@@ -225,6 +338,7 @@ class BzoneAiEngine {
             if (state.mode == GameMode.CRAZYHOUSE) 18 else 32
         )
 
+        val alphaOrig = alpha
         var best = -INF
         var bestUci: String? = null
         for (move in moves) {
@@ -243,8 +357,13 @@ class BzoneAiEngine {
                 break
             }
         }
-        if (transpositionTable.size < 16000) {
-            transpositionTable[key] = TTEntry(depth, best, bestUci)
+        if (transpositionTable.size < MAX_TT_ENTRIES) {
+            val flag = when {
+                best <= alphaOrig -> TT_UPPER
+                best >= beta -> TT_LOWER
+                else -> TT_EXACT
+            }
+            transpositionTable[key] = TTEntry(key, depth, best, flag, bestUci)
         }
         return best
     }
@@ -425,5 +544,9 @@ class BzoneAiEngine {
     companion object {
         private const val INF = 1_000_000
         private const val MATE_SCORE = 50_000
+        private const val MAX_TT_ENTRIES = 32_768
+        private const val TT_EXACT = 0
+        private const val TT_LOWER = 1
+        private const val TT_UPPER = 2
     }
 }

@@ -119,9 +119,9 @@ fun CustomArenaScreen(
                     Box(
                         modifier = Modifier
                             .size(48.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (selected) ElectricCyan.copy(alpha = 0.28f) else Color(0x6613223B))
-                            .border(1.dp, if (selected) ElectricCyan else Color(0x33FFFFFF), RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) ElectricCyan.copy(alpha = 0.22f) else Color(0xFF171715))
+                            .border(1.dp, if (selected) ElectricCyan else Color(0xFF3A3730), RoundedCornerShape(10.dp))
                             .clickable { onSelectBrush(uiState.selectedBrushColor, pt) },
                         contentAlignment = Alignment.Center
                     ) {
@@ -135,9 +135,9 @@ fun CustomArenaScreen(
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (uiState.selectedBrushType == null) CrimsonCheck.copy(alpha = 0.3f) else Color(0x6613223B))
-                        .border(1.dp, if (uiState.selectedBrushType == null) CrimsonCheck else Color(0x33FFFFFF), RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (uiState.selectedBrushType == null) CrimsonCheck.copy(alpha = 0.22f) else Color(0xFF171715))
+                        .border(1.dp, if (uiState.selectedBrushType == null) CrimsonCheck else Color(0xFF3A3730), RoundedCornerShape(10.dp))
                         .clickable { onSelectBrush(uiState.selectedBrushColor, null) },
                     contentAlignment = Alignment.Center
                 ) {

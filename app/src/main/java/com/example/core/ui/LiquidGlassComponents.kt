@@ -7,7 +7,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,86 +51,61 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.example.R
-import com.example.ui.theme.CyanDeep
-import com.example.ui.theme.DeepNavy
-import com.example.ui.theme.ElectricCyan
-import com.example.ui.theme.GlassBorderCyan
-import com.example.ui.theme.GlassBorderLight
+import com.example.ui.theme.GrandmasterAccent
+import com.example.ui.theme.GrandmasterAccentDim
+import com.example.ui.theme.GrandmasterBg
+import com.example.ui.theme.GrandmasterDivider
+import com.example.ui.theme.GrandmasterGlassBorder
+import com.example.ui.theme.GrandmasterGlassSurface
+import com.example.ui.theme.GrandmasterSurface
+import com.example.ui.theme.GrandmasterSurfaceSecondary
+import com.example.ui.theme.GrandmasterTextMuted
+import com.example.ui.theme.GrandmasterTextPrimary
+import com.example.ui.theme.GrandmasterTextSecondary
 import com.example.ui.theme.HighContrastBorder
+import com.example.ui.theme.HighContrastSurface
 import com.example.ui.theme.LocalGlassConfig
-import com.example.ui.theme.MidnightNavy
-import com.example.ui.theme.MutedSteel
-import com.example.ui.theme.ObsidianBlack
-import com.example.ui.theme.PearlWhite
-import com.example.ui.theme.RoyalViolet
-import com.example.ui.theme.SoftSilver
 
+/**
+ * Calm matte studio backdrop (#171715). No decorative wallpaper or neon orbs.
+ */
 @Composable
 fun LiquidGlassBackground(
     modifier: Modifier = Modifier,
-    showArtwork: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") showArtwork: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     val config = LocalGlassConfig.current
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(ObsidianBlack, DeepNavy, Color(0xFF070F1E), ObsidianBlack)
-                )
-            )
+            .background(GrandmasterBg)
     ) {
-        if (showArtwork && !config.reduceTransparency) {
-            Image(
-                painter = painterResource(id = R.drawable.img_liquid_bg),
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .alpha(0.55f),
-                contentScale = ContentScale.Crop
-            )
-        }
-        // Subtle ambient caustic light orbs
         if (!config.highContrast) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(ElectricCyan.copy(alpha = 0.09f), Color.Transparent),
-                        center = Offset(size.width * 0.15f, size.height * 0.12f),
-                        radius = size.width * 0.7f
+                        colors = listOf(Color(0xFF23211C), Color.Transparent),
+                        center = Offset(size.width * 0.5f, size.height * 0.16f),
+                        radius = size.width * 0.85f
                     ),
-                    radius = size.width * 0.7f,
-                    center = Offset(size.width * 0.15f, size.height * 0.12f)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(RoyalViolet.copy(alpha = 0.10f), Color.Transparent),
-                        center = Offset(size.width * 0.88f, size.height * 0.62f),
-                        radius = size.width * 0.75f
-                    ),
-                    radius = size.width * 0.75f,
-                    center = Offset(size.width * 0.88f, size.height * 0.62f)
+                    radius = size.width * 0.85f,
+                    center = Offset(size.width * 0.5f, size.height * 0.16f)
                 )
             }
         }
@@ -139,90 +113,45 @@ fun LiquidGlassBackground(
     }
 }
 
+/**
+ * Crisp matte studio surface card (#24231F) with thin hairline divider border (#3A3730).
+ * No glow, no full-screen glass blur.
+ */
 @Composable
 fun LiquidGlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(22.dp),
+    shape: Shape = RoundedCornerShape(16.dp),
     accentBorder: Boolean = false,
-    accentColor: Color = ElectricCyan,
+    accentColor: Color = GrandmasterAccent,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val config = LocalGlassConfig.current
-    val fillBrush = if (config.reduceTransparency || config.highContrast) {
-        Brush.verticalGradient(
-            listOf(Color(0xF00E1B31), Color(0xF00B1424))
-        )
-    } else {
-        Brush.linearGradient(
-            colors = listOf(
-                Color(0xAA182B4B),
-                Color(0x88101E36),
-                Color(0x990B1527),
-            ),
-            start = Offset.Zero,
-            end = Offset(600f, 600f)
-        )
-    }
-    val borderBrush = if (config.highContrast) {
-        Brush.linearGradient(listOf(HighContrastBorder, HighContrastBorder))
-    } else if (accentBorder) {
-        Brush.linearGradient(
-            colors = listOf(
-                accentColor.copy(alpha = 0.72f),
-                Color(0x44FFFFFF),
-                RoyalViolet.copy(alpha = 0.45f)
-            )
-        )
-    } else {
-        Brush.linearGradient(
-            colors = listOf(
-                Color(0x55E2EEFF),
-                Color(0x18FFFFFF),
-                Color(0x3022D3EE)
-            )
-        )
+    val fill = if (config.highContrast) HighContrastSurface else GrandmasterSurface
+    val border = when {
+        config.highContrast -> HighContrastBorder
+        accentBorder -> accentColor.copy(alpha = 0.65f)
+        else -> GrandmasterDivider
     }
     val clickMod = if (onClick != null) {
         Modifier.clickable(
             interactionSource = remember { MutableInteractionSource() },
-            indication = ripple(color = accentColor),
+            indication = ripple(color = accentColor.copy(alpha = 0.35f)),
             onClick = onClick
         )
     } else Modifier
 
-    Box(
+    Surface(
         modifier = modifier
-            .shadow(
-                elevation = if (config.reduceTransparency) 2.dp else 10.dp,
-                shape = shape,
-                ambientColor = ObsidianBlack,
-                spotColor = if (accentBorder) accentColor.copy(alpha = 0.35f) else ObsidianBlack
-            )
             .clip(shape)
-            .background(fillBrush)
-            .border(BorderStroke(if (config.highContrast) 1.5.dp else 1.dp, borderBrush), shape)
-            .then(clickMod)
+            .then(clickMod),
+        shape = shape,
+        color = fill,
+        border = BorderStroke(if (config.highContrast) 1.5.dp else 1.dp, border),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
-        // Top specular glass refraction sheen
-        if (!config.highContrast) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .align(Alignment.TopCenter)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                Color.Transparent,
-                                Color.White.copy(alpha = 0.42f),
-                                Color.Transparent
-                            )
-                        )
-                    )
-            )
-        }
         Column(
             modifier = Modifier.padding(contentPadding),
             content = content
@@ -230,6 +159,10 @@ fun LiquidGlassCard(
     }
 }
 
+/**
+ * V3 Grandmaster Button: solid champagne gold (#D8C39B) with dark charcoal ink (#171715)
+ * for primary actions; matte secondary surface (#302E28) with hairline border for secondary.
+ */
 @Composable
 fun LiquidGlassButton(
     text: String,
@@ -237,50 +170,51 @@ fun LiquidGlassButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     primary: Boolean = true,
-    accentColor: Color = ElectricCyan,
+    accentColor: Color = GrandmasterAccent,
     enabled: Boolean = true,
     testTag: String? = null,
-    height: Dp = 52.dp
+    height: Dp = 50.dp
 ) {
     val config = LocalGlassConfig.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && !config.reduceAnimations) 0.97f else 1f,
+        targetValue = if (pressed && !config.reduceAnimations) 0.985f else 1f,
         animationSpec = spring(stiffness = Spring.StiffnessHigh),
         label = "btnScale"
     )
-    val shape = RoundedCornerShape(18.dp)
-    val bgBrush = when {
-        !enabled -> Brush.horizontalGradient(listOf(Color(0x6622304A), Color(0x661B263B)))
-        primary -> Brush.horizontalGradient(
-            listOf(accentColor, Color(0xFF38BDF8), RoyalViolet.copy(alpha = 0.92f))
-        )
-        else -> Brush.linearGradient(listOf(Color(0x991A2E4F), Color(0x77102038)))
+    val shape = RoundedCornerShape(14.dp)
+    val container = when {
+        !enabled -> GrandmasterSurfaceSecondary.copy(alpha = 0.55f)
+        primary -> accentColor
+        else -> GrandmasterSurfaceSecondary
     }
-    val borderColor = if (primary) Color(0x88FFFFFF) else GlassBorderLight
-    val contentColor = if (primary && enabled) ObsidianBlack else if (enabled) PearlWhite else MutedSteel
+    val borderColor = when {
+        !enabled -> GrandmasterDivider.copy(alpha = 0.6f)
+        primary -> Color.Transparent
+        else -> GrandmasterDivider
+    }
+    val contentColor = when {
+        !enabled -> GrandmasterTextMuted
+        primary -> GrandmasterBg
+        else -> GrandmasterTextPrimary
+    }
 
     Box(
         modifier = modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .height(height)
             .scale(scale)
-            .shadow(
-                elevation = if (primary && enabled) 12.dp else 4.dp,
-                shape = shape,
-                spotColor = if (primary) accentColor.copy(alpha = 0.45f) else ObsidianBlack
-            )
             .clip(shape)
-            .background(bgBrush)
-            .border(1.dp, if (enabled) borderColor else Color(0x22FFFFFF), shape)
+            .background(container)
+            .border(1.dp, borderColor, shape)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
-                indication = ripple(color = if (primary) ObsidianBlack else accentColor),
+                indication = ripple(color = if (primary) GrandmasterBg else accentColor),
                 onClick = onClick
             )
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -292,13 +226,13 @@ fun LiquidGlassButton(
                     imageVector = icon,
                     contentDescription = null,
                     tint = contentColor,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(19.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -315,6 +249,10 @@ data class DockNavItem(
     val testTag: String
 )
 
+/**
+ * Refined 4-tab bottom navigation dock using subtle Liquid Glass translucency
+ * with a solid surface fallback when reduceTransparency or highContrast is enabled.
+ */
 @Composable
 fun FloatingGlassDock(
     items: List<DockNavItem>,
@@ -323,82 +261,53 @@ fun FloatingGlassDock(
     modifier: Modifier = Modifier
 ) {
     val config = LocalGlassConfig.current
+    val solidFallback = config.reduceTransparency || config.highContrast
+    val safeIndex = selectedIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(66.dp)
-                .shadow(
-                    elevation = 20.dp,
-                    shape = RoundedCornerShape(33.dp),
-                    spotColor = ElectricCyan.copy(alpha = 0.2f),
-                    ambientColor = ObsidianBlack
-                )
-                .clip(RoundedCornerShape(33.dp))
-                .background(
-                    if (config.reduceTransparency || config.highContrast) {
-                        Brush.verticalGradient(listOf(Color(0xF50E1B31), Color(0xF508111F)))
-                    } else {
-                        Brush.verticalGradient(listOf(Color(0xCC162947), Color(0xD90A1424)))
-                    }
-                )
+                .height(62.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(if (solidFallback) GrandmasterSurface else GrandmasterGlassSurface)
                 .border(
                     width = if (config.highContrast) 1.5.dp else 1.dp,
-                    brush = Brush.linearGradient(
-                        listOf(
-                            Color(0x66FFFFFF),
-                            GlassBorderCyan,
-                            Color(0x448B5CF6)
-                        )
-                    ),
-                    shape = RoundedCornerShape(33.dp)
+                    color = if (config.highContrast) HighContrastBorder else GrandmasterGlassBorder,
+                    shape = RoundedCornerShape(20.dp)
                 )
-                .padding(horizontal = 6.dp, vertical = 6.dp)
+                .padding(horizontal = 6.dp, vertical = 5.dp)
         ) {
             val itemWidth = maxWidth / items.size.coerceAtLeast(1)
             val indicatorOffset by animateDpAsState(
-                targetValue = itemWidth * selectedIndex,
+                targetValue = itemWidth * safeIndex,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMediumLow
                 ),
                 label = "dockIndicator"
             )
-            // Sliding liquid glass luminous indicator pill
             Box(
                 modifier = Modifier
                     .offset(x = indicatorOffset)
                     .width(itemWidth)
                     .fillMaxHeight()
                     .padding(horizontal = 2.dp)
-                    .clip(RoundedCornerShape(27.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                ElectricCyan.copy(alpha = 0.26f),
-                                RoyalViolet.copy(alpha = 0.24f)
-                            )
-                        )
-                    )
-                    .border(
-                        1.dp,
-                        Brush.linearGradient(
-                            listOf(ElectricCyan.copy(alpha = 0.7f), VioletSoftCompat)
-                        ),
-                        RoundedCornerShape(27.dp)
-                    )
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(GrandmasterAccent.copy(alpha = 0.14f))
+                    .border(1.dp, GrandmasterAccent.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
             )
             Row(modifier = Modifier.fillMaxSize()) {
                 items.forEachIndexed { index, item ->
-                    val selected = index == selectedIndex
+                    val selected = index == safeIndex
                     val tint by animateColorAsState(
-                        targetValue = if (selected) ElectricCyan else SoftSilver.copy(alpha = 0.8f),
+                        targetValue = if (selected) GrandmasterAccent else GrandmasterTextSecondary,
                         label = "dockTint"
                     )
                     Column(
@@ -406,10 +315,10 @@ fun FloatingGlassDock(
                             .weight(1f)
                             .fillMaxHeight()
                             .testTag(item.testTag)
-                            .clip(RoundedCornerShape(27.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = ripple(color = ElectricCyan, bounded = true),
+                                indication = ripple(color = GrandmasterAccent, bounded = true),
                                 onClick = { onSelect(index) }
                             ),
                         verticalArrangement = Arrangement.Center,
@@ -419,15 +328,15 @@ fun FloatingGlassDock(
                             imageVector = if (selected) item.selectedIcon else item.icon,
                             contentDescription = item.label,
                             tint = tint,
-                            modifier = Modifier.size(21.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = item.label,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                             ),
-                            color = if (selected) PearlWhite else SoftSilver.copy(alpha = 0.78f),
+                            color = if (selected) GrandmasterTextPrimary else GrandmasterTextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -437,8 +346,6 @@ fun FloatingGlassDock(
         }
     }
 }
-
-private val VioletSoftCompat = Color(0x88A78BFA)
 
 @Composable
 fun GlassNavigationBar(
@@ -468,7 +375,7 @@ fun GlassNavigationBar(
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineLarge,
-                color = PearlWhite,
+                color = GrandmasterTextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -476,7 +383,7 @@ fun GlassNavigationBar(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = ElectricCyan.copy(alpha = 0.9f),
+                    color = GrandmasterTextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -496,7 +403,7 @@ fun GlassIconCircleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     active: Boolean = false,
-    accentColor: Color = ElectricCyan,
+    accentColor: Color = GrandmasterAccent,
     testTag: String? = null
 ) {
     Surface(
@@ -505,18 +412,18 @@ fun GlassIconCircleButton(
             .size(48.dp)
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
         shape = CircleShape,
-        color = if (active) accentColor.copy(alpha = 0.22f) else Color(0x8813223B),
+        color = if (active) accentColor.copy(alpha = 0.16f) else GrandmasterSurface,
         border = BorderStroke(
             1.dp,
-            if (active) accentColor.copy(alpha = 0.85f) else GlassBorderLight
+            if (active) accentColor.copy(alpha = 0.7f) else GrandmasterDivider
         )
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = if (active) accentColor else PearlWhite,
-                modifier = Modifier.size(21.dp)
+                tint = if (active) accentColor else GrandmasterTextPrimary,
+                modifier = Modifier.size(20.dp)
             )
         }
     }
@@ -530,19 +437,20 @@ fun GlassSegmentedControl(
     modifier: Modifier = Modifier,
     testTagPrefix: String = "segment"
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(12.dp)
+    val safeIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
             .clip(shape)
-            .background(Color(0x880B1424))
-            .border(1.dp, GlassBorderLight, shape)
-            .padding(4.dp)
+            .background(GrandmasterBg)
+            .border(1.dp, GrandmasterDivider, shape)
+            .padding(3.dp)
     ) {
         val segWidth = maxWidth / options.size.coerceAtLeast(1)
         val offset by animateDpAsState(
-            targetValue = segWidth * selectedIndex,
+            targetValue = segWidth * safeIndex,
             animationSpec = spring(stiffness = Spring.StiffnessMedium),
             label = "segOffset"
         )
@@ -551,32 +459,28 @@ fun GlassSegmentedControl(
                 .offset(x = offset)
                 .width(segWidth)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(12.dp))
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(ElectricCyan.copy(alpha = 0.3f), RoyalViolet.copy(alpha = 0.3f))
-                    )
-                )
-                .border(1.dp, GlassBorderCyan, RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(9.dp))
+                .background(GrandmasterSurfaceSecondary)
+                .border(1.dp, GrandmasterAccent.copy(alpha = 0.35f), RoundedCornerShape(9.dp))
         )
         Row(modifier = Modifier.fillMaxSize()) {
             options.forEachIndexed { idx, label ->
-                val selected = idx == selectedIndex
+                val selected = idx == safeIndex
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .testTag("${testTagPrefix}_$idx")
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(9.dp))
                         .clickable { onSelect(idx) },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                         ),
-                        color = if (selected) PearlWhite else SoftSilver,
+                        color = if (selected) GrandmasterTextPrimary else GrandmasterTextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -604,12 +508,12 @@ fun GlassSlider(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
-                color = PearlWhite
+                color = GrandmasterTextPrimary
             )
             Text(
                 text = valueLabel,
                 style = MaterialTheme.typography.labelMedium,
-                color = ElectricCyan
+                color = GrandmasterAccent
             )
         }
         Slider(
@@ -617,9 +521,9 @@ fun GlassSlider(
             onValueChange = onValueChange,
             valueRange = valueRange,
             colors = SliderDefaults.colors(
-                thumbColor = PearlWhite,
-                activeTrackColor = ElectricCyan,
-                inactiveTrackColor = Color(0x55334C73)
+                thumbColor = GrandmasterAccent,
+                activeTrackColor = GrandmasterAccent,
+                inactiveTrackColor = GrandmasterSurfaceSecondary
             )
         )
     }
@@ -638,7 +542,7 @@ fun GlassToggle(
         modifier = modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -646,13 +550,13 @@ fun GlassToggle(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
-                color = PearlWhite
+                color = GrandmasterTextPrimary
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = SoftSilver
+                    color = GrandmasterTextSecondary
                 )
             }
         }
@@ -661,11 +565,11 @@ fun GlassToggle(
             onCheckedChange = onCheckedChange,
             modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = ObsidianBlack,
-                checkedTrackColor = ElectricCyan,
-                uncheckedThumbColor = SoftSilver,
-                uncheckedTrackColor = Color(0x55223554),
-                uncheckedBorderColor = GlassBorderLight
+                checkedThumbColor = GrandmasterBg,
+                checkedTrackColor = GrandmasterAccent,
+                uncheckedThumbColor = GrandmasterTextSecondary,
+                uncheckedTrackColor = GrandmasterSurfaceSecondary,
+                uncheckedBorderColor = GrandmasterDivider
             )
         )
     }
@@ -675,9 +579,9 @@ fun GlassToggle(
 fun GlassProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
-    height: Dp = 8.dp,
-    startColor: Color = ElectricCyan,
-    endColor: Color = RoyalViolet
+    height: Dp = 6.dp,
+    startColor: Color = GrandmasterAccent,
+    endColor: Color = GrandmasterAccentDim
 ) {
     val clamped = progress.coerceIn(0f, 1f)
     Canvas(
@@ -687,7 +591,7 @@ fun GlassProgressBar(
     ) {
         val radius = CornerRadius(size.height / 2f, size.height / 2f)
         drawRoundRect(
-            color = Color(0x551F3354),
+            color = GrandmasterSurfaceSecondary,
             cornerRadius = radius
         )
         if (clamped > 0f) {
@@ -700,12 +604,16 @@ fun GlassProgressBar(
     }
 }
 
+/**
+ * Modal dialog with subtle translucent glass backing and solid fallback.
+ */
 @Composable
 fun GlassModal(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val config = LocalGlassConfig.current
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -713,16 +621,16 @@ fun GlassModal(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0x9902060D))
+                .background(Color(0xA60E0E0C))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = onDismiss
                 )
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 22.dp),
             contentAlignment = Alignment.Center
         ) {
-            LiquidGlassCard(
+            Surface(
                 modifier = modifier
                     .fillMaxWidth()
                     .clickable(
@@ -730,11 +638,15 @@ fun GlassModal(
                         indication = null,
                         onClick = {}
                     ),
-                shape = RoundedCornerShape(28.dp),
-                accentBorder = true,
-                contentPadding = PaddingValues(22.dp),
-                content = content
-            )
+                shape = RoundedCornerShape(20.dp),
+                color = if (config.reduceTransparency) GrandmasterSurface else Color(0xF024231F),
+                border = BorderStroke(1.dp, GrandmasterGlassBorder)
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    content = content
+                )
+            }
         }
     }
 }
@@ -745,14 +657,15 @@ fun GlassBottomSheet(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val config = LocalGlassConfig.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MidnightNavy.copy(alpha = 0.96f),
-        contentColor = PearlWhite,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        scrimColor = Color(0x8802060D),
+        containerColor = if (config.reduceTransparency) GrandmasterSurface else Color(0xF524231F),
+        contentColor = GrandmasterTextPrimary,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        scrimColor = Color(0x990E0E0C),
         content = {
             Column(
                 modifier = Modifier
@@ -768,23 +681,23 @@ fun GlassBottomSheet(
 @Composable
 fun GlassBadge(
     text: String,
-    color: Color = ElectricCyan,
+    color: Color = GrandmasterAccent,
     modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(color.copy(alpha = 0.16f))
-            .border(1.dp, color.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(6.dp))
+            .background(color.copy(alpha = 0.14f))
+            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
             .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
             color = color,
             maxLines = 1
         )
     }
 }
 
-fun CyanAccentGlow(): Color = CyanDeep
+fun CyanAccentGlow(): Color = GrandmasterAccentDim

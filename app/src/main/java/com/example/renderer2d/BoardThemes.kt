@@ -72,19 +72,19 @@ fun pieceStyleFor(pieceTheme: PieceTheme, board: BoardPalette): PieceStyle = whe
         glBlackAlpha = 0.94f
     )
     PieceTheme.CLASSIC_STAUNTON -> PieceStyle(
-        whiteTop = Color(0xFFFFF8E8),
-        whiteBottom = Color(0xFFDCC398),
-        whiteStroke = Color(0xFF5A3B1E),
-        whiteSpec = Color(0xCCFFFFFF),
-        blackTop = Color(0xFF4A3525),
-        blackBottom = Color(0xFF1A110A),
-        blackStroke = Color(0xFFD6B485),
-        blackSpec = Color(0x66F5DEC0),
+        whiteTop = Color(0xFFF3EBDD),
+        whiteBottom = Color(0xFFCBBBA0),
+        whiteStroke = Color(0xFF4C3A28),
+        whiteSpec = Color(0x99FFFBF2),
+        blackTop = Color(0xFF3E3830),
+        blackBottom = Color(0xFF1A1714),
+        blackStroke = Color(0xFFC8B28B),
+        blackSpec = Color(0x55E5D5B8),
         glowWhite = null,
         glowBlack = null,
-        glWhiteRgb = floatArrayOf(0.96f, 0.90f, 0.75f),
-        glBlackRgb = floatArrayOf(0.22f, 0.14f, 0.09f),
-        glShininess = 26f
+        glWhiteRgb = floatArrayOf(0.93f, 0.89f, 0.81f),
+        glBlackRgb = floatArrayOf(0.18f, 0.16f, 0.14f),
+        glShininess = 30f
     )
     PieceTheme.OBSIDIAN_METAL -> PieceStyle(
         whiteTop = Color(0xFFEAF0F7),
@@ -156,24 +156,24 @@ fun pieceStyleFor(pieceTheme: PieceTheme, board: BoardPalette): PieceStyle = whe
 
 fun paletteFor(theme: BoardTheme): BoardPalette = when (theme) {
     BoardTheme.OBSIDIAN -> BoardPalette(
-        lightSquare = Color(0xFF2C405E),
-        darkSquare = Color(0xFF10192A),
-        frameColor = Color(0xFF0A111D),
-        frameBorder = Color(0xFF22D3EE),
-        accent = Color(0xFF22D3EE),
-        lastMoveTint = Color(0x5522D3EE),
-        whitePieceFill = Color(0xFFEAF4FF),
-        whitePieceStroke = Color(0xFF38BDF8),
-        blackPieceFill = Color(0xFF1E293B),
-        blackPieceStroke = Color(0xFF8B5CF6),
-        glFrameRgb = floatArrayOf(0.05f, 0.08f, 0.14f),
-        glLightRgb = floatArrayOf(0.22f, 0.31f, 0.46f),
-        glDarkRgb = floatArrayOf(0.07f, 0.11f, 0.19f),
-        glWhitePieceRgb = floatArrayOf(0.86f, 0.92f, 0.99f),
-        glBlackPieceRgb = floatArrayOf(0.14f, 0.19f, 0.30f),
-        glAccentRgb = floatArrayOf(0.13f, 0.83f, 0.93f),
-        shininess = 46f,
-        textureStyle = BoardTextureStyle.GLASS
+        lightSquare = Color(0xFF4C4942),
+        darkSquare = Color(0xFF22211D),
+        frameColor = Color(0xFF181714),
+        frameBorder = Color(0xFFD8C39B),
+        accent = Color(0xFFD8C39B),
+        lastMoveTint = Color(0x55D8C39B),
+        whitePieceFill = Color(0xFFF3EBDD),
+        whitePieceStroke = Color(0xFF3E3B35),
+        blackPieceFill = Color(0xFF262522),
+        blackPieceStroke = Color(0xFFB9B4AA),
+        glFrameRgb = floatArrayOf(0.10f, 0.10f, 0.09f),
+        glLightRgb = floatArrayOf(0.32f, 0.31f, 0.28f),
+        glDarkRgb = floatArrayOf(0.13f, 0.13f, 0.11f),
+        glWhitePieceRgb = floatArrayOf(0.93f, 0.89f, 0.81f),
+        glBlackPieceRgb = floatArrayOf(0.17f, 0.16f, 0.15f),
+        glAccentRgb = floatArrayOf(0.85f, 0.76f, 0.61f),
+        shininess = 44f,
+        textureStyle = BoardTextureStyle.STONE
     )
     BoardTheme.EMERALD_TOURNAMENT -> BoardPalette(
         lightSquare = Color(0xFFEEEED2),
@@ -216,23 +216,23 @@ fun paletteFor(theme: BoardTheme): BoardPalette = when (theme) {
         textureStyle = BoardTextureStyle.MARBLE
     )
     BoardTheme.CLASSIC_WOOD -> BoardPalette(
-        lightSquare = Color(0xFFDDBB8E),
-        darkSquare = Color(0xFF7B4D2B),
-        frameColor = Color(0xFF3E2210),
-        frameBorder = Color(0xFFC79C6D),
-        accent = Color(0xFFF59E0B),
-        lastMoveTint = Color(0x66FACC15),
-        whitePieceFill = Color(0xFFFFF5E1),
-        whitePieceStroke = Color(0xFF5C3A21),
-        blackPieceFill = Color(0xFF3D2314),
-        blackPieceStroke = Color(0xFFC79C6D),
-        glFrameRgb = floatArrayOf(0.24f, 0.13f, 0.06f),
-        glLightRgb = floatArrayOf(0.84f, 0.71f, 0.52f),
-        glDarkRgb = floatArrayOf(0.46f, 0.28f, 0.14f),
-        glWhitePieceRgb = floatArrayOf(0.95f, 0.90f, 0.78f),
-        glBlackPieceRgb = floatArrayOf(0.24f, 0.14f, 0.08f),
-        glAccentRgb = floatArrayOf(0.96f, 0.62f, 0.04f),
-        shininess = 24f,
+        lightSquare = Color(0xFFE6D7BC),
+        darkSquare = Color(0xFF6B4C35),
+        frameColor = Color(0xFF332419),
+        frameBorder = Color(0xFFD8C39B),
+        accent = Color(0xFFD8C39B),
+        lastMoveTint = Color(0x66D8C39B),
+        whitePieceFill = Color(0xFFF3EBDD),
+        whitePieceStroke = Color(0xFF4D3826),
+        blackPieceFill = Color(0xFF2B221B),
+        blackPieceStroke = Color(0xFFC8B28B),
+        glFrameRgb = floatArrayOf(0.21f, 0.15f, 0.10f),
+        glLightRgb = floatArrayOf(0.86f, 0.80f, 0.69f),
+        glDarkRgb = floatArrayOf(0.39f, 0.27f, 0.18f),
+        glWhitePieceRgb = floatArrayOf(0.93f, 0.89f, 0.81f),
+        glBlackPieceRgb = floatArrayOf(0.18f, 0.15f, 0.12f),
+        glAccentRgb = floatArrayOf(0.85f, 0.76f, 0.61f),
+        shininess = 26f,
         textureStyle = BoardTextureStyle.WOOD
     )
     BoardTheme.CYBER_NEON -> BoardPalette(

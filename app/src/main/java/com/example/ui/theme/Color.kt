@@ -2,45 +2,62 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Primary Liquid Glass Obsidian Palette
-val ObsidianBlack = Color(0xFF050A14)
-val DeepNavy = Color(0xFF091221)
-val MidnightNavy = Color(0xFF0E1B31)
-val SlateGlassSurface = Color(0xFF13223B)
-val ElevatedGlassSurface = Color(0xFF1A2D4D)
+// BZONE CHESS V3 — GRANDMASTER Studio Palette (Walnut, Ivory, Obsidian)
+val GrandmasterBg = Color(0xFF171715)
+val GrandmasterSurface = Color(0xFF24231F)
+val GrandmasterSurfaceSecondary = Color(0xFF302E28)
+val GrandmasterTextPrimary = Color(0xFFF3EBDD)
+val GrandmasterTextSecondary = Color(0xFFB9B4AA)
+val GrandmasterTextMuted = Color(0xFF8C867B)
+val GrandmasterAccent = Color(0xFFD8C39B)
+val GrandmasterAccentDim = Color(0xFFB8A075)
+val GrandmasterDivider = Color(0xFF3A3730)
+val GrandmasterGlassSurface = Color(0xDE24231F)
+val GrandmasterGlassBorder = Color(0x40D8C39B)
 
-// Signature Accents
-val ElectricCyan = Color(0xFF22D3EE)
-val CyanGlow = Color(0xFF67E8F9)
-val CyanDeep = Color(0xFF0891B2)
-val RoyalViolet = Color(0xFF8B5CF6)
-val VioletSoft = Color(0xFFA78BFA)
-val VioletDeep = Color(0xFF5B21B6)
+// Material references (Walnut, Ivory, Obsidian)
+val WalnutDark = Color(0xFF5A3D28)
+val WalnutLight = Color(0xFF8C6645)
+val IvoryLight = Color(0xFFEAE0CE)
+val ObsidianPiece = Color(0xFF22211E)
 
-// Highlights & Text
-val PearlWhite = Color(0xFFF4F7FC)
-val SoftSilver = Color(0xFFB4C2D9)
-val MutedSteel = Color(0xFF7587A6)
-val GlassBorderLight = Color(0x45E2EEFF)
-val GlassBorderCyan = Color(0x6622D3EE)
-val GlassBorderSubtle = Color(0x22FFFFFF)
-
-// Semantic Status
-val EmeraldWin = Color(0xFF34D399)
-val AmberWarn = Color(0xFFFBBF24)
-val CrimsonCheck = Color(0xFFFB7185)
-val CrimsonDeep = Color(0xFF9F1239)
+// Semantic Status (warm, restrained studio tones)
+val EmeraldWin = Color(0xFF7CA982)
+val AmberWarn = Color(0xFFD4A259)
+val CrimsonCheck = Color(0xFFC96860)
+val CrimsonDeep = Color(0xFF4D2320)
 
 // High Contrast Overrides
-val HighContrastSurface = Color(0xFF0B111C)
-val HighContrastBorder = Color(0xCCFFFFFF)
+val HighContrastSurface = Color(0xFF1E1D19)
+val HighContrastBorder = Color(0xE6F3EBDD)
 
-// Theme Accent Palettes for Board Themes
-val GoldPrimary = Color(0xFFE5B84B)
-val GoldDark = Color(0xFF2A2111)
-val WoodLight = Color(0xFFDAB98E)
-val WoodDark = Color(0xFF6B4226)
-val StoneLight = Color(0xFF9CA3AF)
-val StoneDark = Color(0xFF374151)
-val FrostLight = Color(0xFFCCF0FA)
-val FrostDark = Color(0xFF284F6B)
+// Backward-compatible aliases mapped strictly to the V3 studio palette
+// so zero neon cyan/violet values remain anywhere in the application.
+val ObsidianBlack = GrandmasterBg
+val DeepNavy = GrandmasterSurface
+val MidnightNavy = GrandmasterSurface
+val SlateGlassSurface = GrandmasterSurfaceSecondary
+val ElevatedGlassSurface = Color(0xFF3A3730)
+
+val ElectricCyan = GrandmasterAccent
+val CyanGlow = GrandmasterTextPrimary
+val CyanDeep = GrandmasterAccentDim
+val RoyalViolet = GrandmasterAccentDim
+val VioletSoft = GrandmasterAccent
+val VioletDeep = Color(0xFF3B3427)
+
+val PearlWhite = GrandmasterTextPrimary
+val SoftSilver = GrandmasterTextSecondary
+val MutedSteel = GrandmasterTextMuted
+val GlassBorderLight = GrandmasterDivider
+val GlassBorderCyan = GrandmasterGlassBorder
+val GlassBorderSubtle = Color(0xFF2F2D27)
+
+val GoldPrimary = GrandmasterAccent
+val GoldDark = Color(0xFF2B261C)
+val WoodLight = IvoryLight
+val WoodDark = WalnutDark
+val StoneLight = Color(0xFFA6A096)
+val StoneDark = Color(0xFF45423B)
+val FrostLight = Color(0xFFDAD5CB)
+val FrostDark = Color(0xFF4E4B44)

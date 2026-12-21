@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,8 +24,10 @@ import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.UploadFile
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -40,8 +43,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +60,7 @@ import com.example.core.model.levelFromXp
 import com.example.core.ui.GlassBadge
 import com.example.core.ui.GlassIconCircleButton
 import com.example.core.ui.GlassModal
+import com.example.core.ui.GlassNavigationBar
 import com.example.core.ui.GlassProgressBar
 import com.example.core.ui.LiquidGlassButton
 import com.example.core.ui.LiquidGlassCard
@@ -61,11 +69,11 @@ import com.example.storage.MatchRecordEntity
 import com.example.storage.PlayerProfileEntity
 import com.example.ui.theme.AmberWarn
 import com.example.ui.theme.CrimsonCheck
-import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldWin
-import com.example.ui.theme.PearlWhite
-import com.example.ui.theme.RoyalViolet
-import com.example.ui.theme.SoftSilver
+import com.example.ui.theme.GrandmasterAccent
+import com.example.ui.theme.GrandmasterDivider
+import com.example.ui.theme.GrandmasterTextPrimary
+import com.example.ui.theme.GrandmasterTextSecondary
 
 @Composable
 fun StatsScreen(
@@ -75,6 +83,7 @@ fun StatsScreen(
     onAnalyzeMatch: (MatchRecordEntity) -> Unit,
     onExportPgn: (String) -> Unit,
     onImportPgnOrFen: (String) -> Boolean,
+    onOpenSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val s = LocalBzoneStrings.current
@@ -89,21 +98,40 @@ fun StatsScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Profile Header Card
         item {
-            LiquidGlassCard(accentBorder = true, accentColor = ElectricCyan) {
+            GlassNavigationBar(
+                title = s.navStats,
+                subtitle = s.profileTitle,
+                trailing = if (onOpenSettings != null) {
+                    {
+                        GlassIconCircleButton(
+                            icon = Icons.Rounded.Settings,
+                            contentDescription = s.navSettings,
+                            onClick = onOpenSettings,
+                            testTag = "profile_settings_button"
+                        )
+                    }
+                } else null,
+                modifier = Modifier.padding(horizontal = 0.dp)
+            )
+            HorizontalDivider(color = GrandmasterDivider)
+        }
+
+        // Local Profile Header Card
+        item {
+            LiquidGlassCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(60.dp)
                             .clip(CircleShape)
-                            .border(2.dp, Brush.linearGradient(listOf(ElectricCyan, RoyalViolet)), CircleShape)
+                            .border(1.5.dp, GrandmasterAccent, CircleShape)
                     ) {
                         Image(
                             painter = painterResource(
@@ -116,15 +144,17 @@ fun StatsScreen(
                     }
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(p.displayName, style = MaterialTheme.typography.headlineMedium, color = PearlWhite)
+                        Text(p.displayName, style = MaterialTheme.typography.headlineMedium, color = GrandmasterTextPrimary)
                         Spacer(modifier = Modifier.height(2.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            GlassBadge("Level $level", ElectricCyan)
-                            GlassBadge("${p.xp} XP", RoyalViolet)
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        GlassProgressBar(progress = progress, height = 7.dp)
+                        Text(
+                            "Level $level  •  ${p.xp} XP",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = GrandmasterAccent
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        GlassProgressBar(progress = progress, height = 6.dp)
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                     GlassIconCircleButton(
                         icon = Icons.Rounded.Edit,
                         contentDescription = s.editName,
@@ -134,118 +164,185 @@ fun StatsScreen(
             }
         }
 
-        // Metrics Grid (2 rows of 3)
+        // Statistics Grid
         item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile(s.matchesPlayed, p.totalMatches.toString(), ElectricCyan, Modifier.weight(1f))
-                StatTile(s.wins, p.wins.toString(), EmeraldWin, Modifier.weight(1f))
-                StatTile(s.losses, p.losses.toString(), CrimsonCheck, Modifier.weight(1f))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatTile(s.matchesPlayed, "${p.totalMatches}", GrandmasterTextPrimary, Modifier.weight(1f))
+                    StatTile(s.wins, "${p.wins}", EmeraldWin, Modifier.weight(1f))
+                    StatTile(s.losses, "${p.losses}", CrimsonCheck, Modifier.weight(1f))
+                    StatTile(s.draws, "${p.draws}", AmberWarn, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatTile(
+                        if (s.isIndonesian) "Elo Offline" else "Offline Elo",
+                        "${p.eloRating}",
+                        GrandmasterAccent,
+                        Modifier.weight(1f)
+                    )
+                    StatTile(s.winRate, "$winRate%", GrandmasterTextPrimary, Modifier.weight(1f))
+                    StatTile(s.bestStreak, "${p.bestStreak}", GrandmasterTextPrimary, Modifier.weight(1f))
+                    StatTile(s.puzzlesSolved, "${p.puzzlesSolved}", GrandmasterAccent, Modifier.weight(1f))
+                }
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile(s.winRate, "$winRate%", AmberWarn, Modifier.weight(1f))
-                StatTile(s.bestStreak, p.bestStreak.toString(), RoyalViolet, Modifier.weight(1f))
-                StatTile(s.puzzlesSolved, p.puzzlesSolved.toString(), ElectricCyan, Modifier.weight(1f))
+        }
+
+        // Offline Elo Trend Chart
+        item {
+            val eloPoints = remember(p.eloHistoryCsv) {
+                p.eloHistoryCsv.split(',').mapNotNull { it.trim().toIntOrNull() }.ifEmpty { listOf(p.eloRating) }
+            }
+            EloTrendChart(
+                points = eloPoints,
+                currentElo = p.eloRating,
+                title = if (s.isIndonesian) "Tren Rating Elo Offline" else "Offline Elo Trend"
+            )
+        }
+
+        // Per-mode win-rate breakdown computed from real Room matchHistory
+        if (history.isNotEmpty()) {
+            item {
+                val breakdown = remember(history) {
+                    history.groupBy { it.modeId }.map { (mode, recs) ->
+                        val wins = recs.count { it.result == "WIN" }
+                        Triple(mode, wins, recs.size)
+                    }.sortedByDescending { it.third }.take(5)
+                }
+                LiquidGlassCard(contentPadding = PaddingValues(14.dp)) {
+                    Text(
+                        if (s.isIndonesian) "Performa per Mode" else "Performance by Mode",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = GrandmasterTextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    breakdown.forEach { (modeId, wins, total) ->
+                        val pct = if (total > 0) (wins * 100 / total) else 0
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = modeId.replace('_', ' '),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = GrandmasterTextPrimary,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "$wins/$total ($pct%)",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = GrandmasterAccent
+                            )
+                        }
+                        GlassProgressBar(
+                            progress = if (total > 0) wins.toFloat() / total.toFloat() else 0f,
+                            height = 5.dp
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                    }
+                }
             }
         }
 
         // Achievements
         item {
-            Text(s.achievements, style = MaterialTheme.typography.headlineMedium, color = PearlWhite)
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = GrandmasterAccent, modifier = Modifier.size(20.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    "${s.achievements} (${unlockedSet.size}/${ALL_ACHIEVEMENTS.size})",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = GrandmasterTextPrimary
+                )
+            }
         }
         items(ALL_ACHIEVEMENTS, key = { it.id }) { ach ->
             val unlocked = ach.id in unlockedSet
             LiquidGlassCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .alpha(if (unlocked) 1f else 0.58f),
+                modifier = Modifier.alpha(if (unlocked) 1f else 0.55f),
                 accentBorder = unlocked,
-                accentColor = AmberWarn,
-                contentPadding = PaddingValues(14.dp)
+                accentColor = GrandmasterAccent,
+                contentPadding = PaddingValues(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Rounded.EmojiEvents,
                         contentDescription = null,
-                        tint = if (unlocked) AmberWarn else SoftSilver,
-                        modifier = Modifier.size(28.dp)
+                        tint = if (unlocked) GrandmasterAccent else GrandmasterTextSecondary,
+                        modifier = Modifier.size(22.dp)
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             if (s.isIndonesian) ach.titleId else ach.titleEn,
                             style = MaterialTheme.typography.titleMedium,
-                            color = PearlWhite
+                            color = GrandmasterTextPrimary
                         )
                         Text(
                             if (s.isIndonesian) ach.descId else ach.descEn,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = SoftSilver
+                            color = GrandmasterTextSecondary
                         )
                     }
                     GlassBadge(
-                        text = if (unlocked) "✓ ${ach.rewardText}" else "Locked",
-                        color = if (unlocked) AmberWarn else SoftSilver
+                        text = if (unlocked) ach.rewardText else "Terkunci",
+                        color = if (unlocked) GrandmasterAccent else GrandmasterTextSecondary
                     )
                 }
             }
         }
 
-        // Match History
+        // Match History + PGN/FEN Import
         item {
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(s.matchHistory, style = MaterialTheme.typography.headlineMedium, color = PearlWhite)
-                LiquidGlassButton(
-                    text = if (s.isIndonesian) "Impor PGN/FEN" else "Import PGN/FEN",
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.History, contentDescription = null, tint = GrandmasterAccent, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(s.matchHistory, style = MaterialTheme.typography.headlineMedium, color = GrandmasterTextPrimary)
+                }
+                GlassIconCircleButton(
                     icon = Icons.Rounded.UploadFile,
-                    primary = false,
-                    height = 48.dp,
+                    contentDescription = if (s.isIndonesian) "Impor PGN/FEN" else "Import PGN/FEN",
                     onClick = { showImportModal = true },
                     testTag = "import_pgn_fen_button"
                 )
             }
         }
+
         if (history.isEmpty()) {
             item {
-                LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.History, contentDescription = null, tint = SoftSilver, modifier = Modifier.size(28.dp))
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(s.emptyHistory, style = MaterialTheme.typography.bodyMedium, color = SoftSilver)
-                    }
+                LiquidGlassCard {
+                    Text(s.emptyHistory, style = MaterialTheme.typography.bodyMedium, color = GrandmasterTextSecondary)
                 }
             }
         } else {
             items(history, key = { it.id }) { rec ->
-                val resColor = when (rec.result) {
+                val resultColor = when (rec.result) {
                     "WIN" -> EmeraldWin
                     "LOSS" -> CrimsonCheck
                     else -> AmberWarn
                 }
-                LiquidGlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(14.dp),
-                    onClick = { onAnalyzeMatch(rec) }
-                ) {
+                LiquidGlassCard(contentPadding = PaddingValues(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(rec.modeId.replace('_', ' '), style = MaterialTheme.typography.titleMedium, color = PearlWhite, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                GlassBadge(rec.result, resColor)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(rec.modeId, style = MaterialTheme.typography.titleMedium, color = GrandmasterTextPrimary)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                GlassBadge(rec.result, resultColor)
                             }
-                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                "${rec.opponentLabel} • ${rec.movesCount} moves • +${rec.xpEarned} XP",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = SoftSilver
+                                "${rec.opponentLabel}  •  ${rec.movesCount} langkah  •  +${rec.xpEarned} XP",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = GrandmasterTextSecondary
                             )
                         }
                         GlassIconCircleButton(
@@ -269,7 +366,7 @@ fun StatsScreen(
         var nameInput by remember { mutableStateOf(p.displayName) }
         var avatarPick by remember { mutableIntStateOf(p.avatarIndex) }
         GlassModal(onDismiss = { showEditModal = false }) {
-            Text(s.profileTitle, style = MaterialTheme.typography.headlineMedium, color = PearlWhite)
+            Text(s.profileTitle, style = MaterialTheme.typography.headlineMedium, color = GrandmasterTextPrimary)
             Spacer(modifier = Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -281,8 +378,8 @@ fun StatsScreen(
                             .size(64.dp)
                             .clip(CircleShape)
                             .border(
-                                width = if (avatarPick == idx) 3.dp else 1.dp,
-                                color = if (avatarPick == idx) ElectricCyan else Color(0x44FFFFFF),
+                                width = if (avatarPick == idx) 2.5.dp else 1.dp,
+                                color = if (avatarPick == idx) GrandmasterAccent else GrandmasterDivider,
                                 shape = CircleShape
                             )
                             .clickable { avatarPick = idx }
@@ -303,10 +400,10 @@ fun StatsScreen(
                 label = { Text(s.editName) },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = ElectricCyan,
-                    unfocusedBorderColor = Color(0x55FFFFFF),
-                    focusedTextColor = PearlWhite,
-                    unfocusedTextColor = PearlWhite
+                    focusedBorderColor = GrandmasterAccent,
+                    unfocusedBorderColor = GrandmasterDivider,
+                    focusedTextColor = GrandmasterTextPrimary,
+                    unfocusedTextColor = GrandmasterTextPrimary
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -328,7 +425,7 @@ fun StatsScreen(
             Text(
                 if (s.isIndonesian) "Impor PGN atau FEN" else "Import PGN or FEN",
                 style = MaterialTheme.typography.headlineMedium,
-                color = PearlWhite
+                color = GrandmasterTextPrimary
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
@@ -338,7 +435,7 @@ fun StatsScreen(
                     "Paste PGN notation to analyze or a FEN string to open in Custom Arena."
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = SoftSilver
+                color = GrandmasterTextSecondary
             )
             Spacer(modifier = Modifier.height(12.dp))
             OutlinedTextField(
@@ -352,10 +449,10 @@ fun StatsScreen(
                 maxLines = 5,
                 isError = importError,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = ElectricCyan,
-                    unfocusedBorderColor = Color(0x55FFFFFF),
-                    focusedTextColor = PearlWhite,
-                    unfocusedTextColor = PearlWhite,
+                    focusedBorderColor = GrandmasterAccent,
+                    unfocusedBorderColor = GrandmasterDivider,
+                    focusedTextColor = GrandmasterTextPrimary,
+                    unfocusedTextColor = GrandmasterTextPrimary,
                     errorBorderColor = CrimsonCheck
                 ),
                 modifier = Modifier.fillMaxWidth()
@@ -405,9 +502,76 @@ private fun StatTile(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = SoftSilver,
+            color = GrandmasterTextSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+private fun EloTrendChart(
+    points: List<Int>,
+    currentElo: Int,
+    title: String
+) {
+    val minV = (points.minOrNull() ?: 900) - 30
+    val maxV = (points.maxOrNull() ?: 1100) + 30
+    val range = (maxV - minV).coerceAtLeast(60).toFloat()
+
+    LiquidGlassCard(contentPadding = PaddingValues(14.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = GrandmasterTextPrimary)
+            GlassBadge("$currentElo", color = GrandmasterAccent)
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(82.dp)
+        ) {
+            val w = size.width
+            val h = size.height
+            // Subtle baseline grid lines
+            for (i in 0..2) {
+                val y = h * (i / 2f)
+                drawLine(
+                    color = GrandmasterDivider.copy(alpha = 0.6f),
+                    start = Offset(0f, y),
+                    end = Offset(w, y),
+                    strokeWidth = 1f
+                )
+            }
+            if (points.size == 1) {
+                val y = h / 2f
+                drawLine(GrandmasterAccent, Offset(0f, y), Offset(w, y), strokeWidth = 3f)
+                drawCircle(GrandmasterAccent, radius = 5f, center = Offset(w / 2f, y))
+            } else {
+                val path = Path()
+                points.forEachIndexed { i, v ->
+                    val x = w * (i.toFloat() / (points.size - 1).coerceAtLeast(1))
+                    val y = h - ((v - minV) / range) * h
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                drawPath(
+                    path = path,
+                    color = GrandmasterAccent,
+                    style = Stroke(width = 3.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+                points.forEachIndexed { i, v ->
+                    val x = w * (i.toFloat() / (points.size - 1).coerceAtLeast(1))
+                    val y = h - ((v - minV) / range) * h
+                    drawCircle(
+                        color = if (i == points.lastIndex) GrandmasterAccent else GrandmasterTextPrimary,
+                        radius = if (i == points.lastIndex) 6f else 3.5f,
+                        center = Offset(x, y)
+                    )
+                }
+            }
+        }
     }
 }

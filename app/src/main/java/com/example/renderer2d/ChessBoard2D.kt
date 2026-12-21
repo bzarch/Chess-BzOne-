@@ -77,6 +77,8 @@ fun ChessBoard2D(
     viewerColor: PieceColor = PieceColor.WHITE,
     hintMove: ChessMove? = null,
     swapSource: Square? = null,
+    premoveFrom: Square? = null,
+    premoveTo: Square? = null,
     onSquareTap: (Square) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -227,6 +229,17 @@ fun ChessBoard2D(
                     // Last move highlight
                     if (lastMove != null && (sq == lastMove.from || sq == lastMove.to)) {
                         drawRect(color = palette.lastMoveTint, topLeft = topLeft, size = Size(cellW, cellH))
+                    }
+
+                    // Queued premove highlight
+                    if (sq == premoveFrom || sq == premoveTo) {
+                        drawRect(color = AmberWarn.copy(alpha = 0.34f), topLeft = topLeft, size = Size(cellW, cellH))
+                        drawRect(
+                            color = AmberWarn.copy(alpha = 0.85f),
+                            topLeft = topLeft + Offset(2f, 2f),
+                            size = Size(cellW - 4f, cellH - 4f),
+                            style = Stroke(width = 3f)
+                        )
                     }
 
                     // Selected square glow

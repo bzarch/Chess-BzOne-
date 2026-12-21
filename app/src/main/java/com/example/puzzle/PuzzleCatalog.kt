@@ -200,12 +200,85 @@ object PuzzleCatalog {
             explanationId = "1.Rb7 memotong seluruh pelarian raja. Setelah 1...Kg8, 2.Ra8# adalah skakmat tangga!",
             explanationEn = "1.Rb7 cuts off the 7th rank completely; 1...Kg8 meets 2.Ra8# ladder mate!",
             xpReward = 75
+        ),
+        // V3.1 — Mate in 3
+        PuzzleItem(
+            id = "puz_m3_01",
+            titleId = "Mat dalam 3: Pengorbanan Menara",
+            titleEn = "Mate in 3: Rook Sacrifice",
+            category = "Mate in 3",
+            difficulty = 4,
+            fen = "r5k1/5ppp/8/8/8/1Q6/B4PPP/4R1K1 w - - 0 1",
+            solutionUci = listOf("e1e8", "a8e8", "b3f7", "g8h8", "f7e8"),
+            hintId = "Korbankan benteng di e8 untuk menarik benteng Hitam keluar dari pertahanan baris belakang.",
+            hintEn = "Sacrifice the rook on e8 to deflect Black's rook and clear the mating net.",
+            explanationId = "1.Re8+ Rxe8 2.Qxf7+ (dilindungi Gajah a2) Kh8 3.Qxe8# adalah skakmat paksa tiga langkah!",
+            explanationEn = "1.Re8+ Rxe8 2.Qxf7+ (backed by Ba2) Kh8 3.Qxe8# delivers a forced mate in 3!",
+            xpReward = 110
+        ),
+        PuzzleItem(
+            id = "puz_m3_02",
+            titleId = "Mat dalam 3: Baterai Baris Belakang",
+            titleEn = "Mate in 3: Back-Rank Battery",
+            category = "Mate in 3",
+            difficulty = 4,
+            fen = "rr4k1/5ppp/8/8/8/4Q3/4RPPP/4R1K1 w - - 0 1",
+            solutionUci = listOf("e3e8", "b8e8", "e2e8", "a8e8", "e1e8"),
+            hintId = "Baterai tiga bidak beratmu di lajur e cukup untuk menembus dua benteng Hitam.",
+            hintEn = "Your triple battery on the e-file overwhelms both Black rooks on the back rank.",
+            explanationId = "1.Qe8+ Rxe8 2.Rxe8+ Rxe8 3.Rxe8# menyapu habis pertahanan baris belakang secara paksa!",
+            explanationEn = "1.Qe8+ Rxe8 2.Rxe8+ Rxe8 3.Rxe8# crashes through both rooks for mate in 3!",
+            xpReward = 115
+        ),
+        // V3.1 — Endgame Trainer (Lucena, Philidor, King + Pawn)
+        PuzzleItem(
+            id = "puz_end_kp_01",
+            titleId = "Endgame Raja & Pion: Jembatan Menang",
+            titleEn = "K+P Endgame: Winning Breakthrough",
+            category = "Endgame",
+            difficulty = 2,
+            fen = "4k3/8/4PK2/8/8/8/8/8 w - - 0 1",
+            solutionUci = listOf("e6e7", "e8d7", "f6f7"),
+            hintId = "Dorong pion ke petak ke-7 untuk memaksa raja Hitam mundur lalu kawal promosi dengan rajamu.",
+            hintEn = "Push the pawn to the 7th rank to force the king aside, then escort promotion.",
+            explanationId = "1.e7 memaksa 1...Kd7, lalu 2.Kf7 mengawal penuh petak e8 sehingga promosi tak terbendung!",
+            explanationEn = "1.e7 forces 1...Kd7, then 2.Kf7 controls e8 so promotion cannot be stopped!",
+            xpReward = 70
+        ),
+        PuzzleItem(
+            id = "puz_end_lucena",
+            titleId = "Latihan Lucena: Aktivasi Benteng",
+            titleEn = "Lucena Drill: Rook Activation",
+            category = "Endgame",
+            difficulty = 3,
+            fen = "3K4/3P4/5k2/8/8/8/4r3/3R4 w - - 0 1",
+            solutionUci = listOf("d1f1"),
+            hintId = "Berikan skak samping dengan benteng untuk menjauhkan raja Hitam dari jalur promosi.",
+            hintEn = "Check Black's king away with your rook to clear the path for the passed pawn.",
+            explanationId = "1.Rf1+ mengusir raja Hitam menjauh sehingga Putih dapat menyelesaikan teknik jembatan Lucena menuju promosi.",
+            explanationEn = "1.Rf1+ drives Black's king away so White completes the Lucena bridge maneuver to queen.",
+            xpReward = 80
+        ),
+        PuzzleItem(
+            id = "puz_end_philidor",
+            titleId = "Latihan Philidor: Dorong Raja Mundur",
+            titleEn = "Philidor Drill: Push King Back",
+            category = "Endgame",
+            difficulty = 3,
+            fen = "8/8/3k4/8/3P4/3K4/7r/R7 w - - 0 1",
+            solutionUci = listOf("a1a6"),
+            hintId = "Aktifkan bentengmu dengan skak dari baris ke-6 untuk memisahkan raja Hitam dari pion bebasmu.",
+            hintEn = "Activate your rook on the 6th rank to push Black's king away from your passed pawn.",
+            explanationId = "1.Ra6+ menjaga benteng tetap aktif dan menekan raja Hitam menjauh dari lajur d.",
+            explanationEn = "1.Ra6+ keeps the rook active and forces Black's king away from the passed d-pawn.",
+            xpReward = 75
         )
     )
 
     val CATEGORIES = listOf(
         "All",
         "Checkmate",
+        "Mate in 3",
         "Fork",
         "Pin",
         "Skewer",
