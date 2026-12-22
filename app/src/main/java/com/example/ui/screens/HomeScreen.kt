@@ -18,15 +18,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,41 +44,46 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.core.model.AiDifficulty
+import com.example.core.model.AiPersonality
 import com.example.core.model.GameMode
+import com.example.core.model.PieceColor
 import com.example.core.model.PlayerSettings
+import com.example.core.model.RenderMode
 import com.example.core.ui.GlassIconCircleButton
-import com.example.core.ui.GlassSegmentedControl
 import com.example.core.ui.LiquidGlassButton
 import com.example.core.ui.LocalBzoneStrings
 import com.example.engine.ChessEngine
 import com.example.renderer2d.ChessBoard2D
 import com.example.renderer3d.ChessBoard3D
 import com.example.storage.SavedGameEntity
-import com.example.ui.theme.GrandmasterAccent
-import com.example.ui.theme.GrandmasterBg
-import com.example.ui.theme.GrandmasterDivider
-import com.example.ui.theme.GrandmasterTextPrimary
-import com.example.ui.theme.GrandmasterTextSecondary
+import com.example.ui.theme.V4Accent
+import com.example.ui.theme.V4Gold
 
 @Composable
 fun HomeScreen(
     settings: PlayerSettings,
     savedGame: SavedGameEntity?,
+    highestBossStage: Int = 1,
     onStartClassic: (twoPlayers: Boolean) -> Unit,
+    onLaunchConfigured: (GameMode, PieceColor, AiDifficulty, AiPersonality, Int, Int, Int, RenderMode) -> Unit,
     onResumeGame: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenArena: () -> Unit = {},
+    onOpenTrainingLab: () -> Unit = {},
+    onOpenAiCharacters: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val s = LocalBzoneStrings.current
     val showcaseState = remember { ChessEngine.newGame(GameMode.STANDARD) }
-    var opponentChoice by remember { mutableIntStateOf(0) } // 0 = Vs AI, 1 = Two Players
     var fallback2D by remember { mutableStateOf(false) }
+    var showSetupSheet by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(top = 8.dp, bottom = 100.dp),
+            .padding(top = 8.dp, bottom = 104.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
@@ -81,7 +92,7 @@ fun HomeScreen(
                 .widthIn(max = 560.dp)
                 .padding(horizontal = 20.dp)
         ) {
-            // 1. Compact Header: BZONE CHESS wordmark + Settings icon
+            // 1. Compact Header: BZONE CHESS wordmark + V5 badge + Settings button
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -96,7 +107,7 @@ fun HomeScreen(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.6.sp
                         ),
-                        color = GrandmasterTextPrimary,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -104,13 +115,13 @@ fun HomeScreen(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(4.dp))
-                            .border(1.dp, GrandmasterDivider, RoundedCornerShape(4.dp))
+                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = "V3",
+                            text = "V6",
                             style = MaterialTheme.typography.labelSmall,
-                            color = GrandmasterAccent
+                            color = V4Gold
                         )
                     }
                 }
@@ -122,21 +133,21 @@ fun HomeScreen(
                 )
             }
 
-            HorizontalDivider(color = GrandmasterDivider, thickness = 1.dp)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            // 2. Main Studio Arena: unclipped 3D chessboard with automatic 2D fallback
+            // 2. Main Interactive 3D Chess Arena (unclipped, static studio framing with user drag/orbit)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(1.06f)
+                    .aspectRatio(1.04f)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(GrandmasterBg)
-                    .border(1.dp, GrandmasterDivider, RoundedCornerShape(18.dp)),
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                if (fallback2D) {
+                if (fallback2D || settings.renderMode == RenderMode.MODE_2D) {
                     ChessBoard2D(
                         state = showcaseState,
                         selectedSquare = null,
@@ -145,6 +156,11 @@ fun HomeScreen(
                         pieceTheme = settings.pieceTheme,
                         flipped = false,
                         showLegalHints = false,
+                        showCoordinates = settings.showCoordinates,
+                        coordinateStyle = settings.coordinateStyle,
+                        pieceLabelStyle = settings.pieceLabelStyle,
+                        useIndonesianNotation = settings.useIndonesianNotation,
+                        reduceAnimations = settings.reduceAnimations,
                         onSquareTap = {},
                         modifier = Modifier
                             .fillMaxSize()
@@ -159,7 +175,9 @@ fun HomeScreen(
                         pieceTheme = settings.pieceTheme,
                         flipped = false,
                         showLegalHints = false,
-                        autoOrbit = !settings.reduceAnimations,
+                        showCoordinates = settings.showCoordinates,
+                        fpsLimit = settings.fpsLimit,
+                        autoOrbit = false,
                         shadowsEnabled = settings.shadowsEnabled,
                         quality = settings.quality,
                         onFallback2D = { fallback2D = true },
@@ -168,39 +186,32 @@ fun HomeScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
-            // 3. Title + concise description
+            // 3. Title + concise 1-line description
             Text(
                 text = s.classicChess,
                 style = MaterialTheme.typography.displayMedium,
-                color = GrandmasterTextPrimary
+                color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = s.classicChessDesc,
                 style = MaterialTheme.typography.bodyLarge,
-                color = GrandmasterTextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            // 6. Compact opponent selector (Lawan AI / Dua Pemain)
-            GlassSegmentedControl(
-                options = listOf(s.vsAi, s.twoPlayers),
-                selectedIndex = opponentChoice,
-                onSelect = { opponentChoice = it },
-                testTagPrefix = "home_opponent"
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // 4. Primary CTA button: Mulai Bermain
+            // 4. Primary CTA: Mulai Bermain (opens match setup sheet)
             LiquidGlassButton(
                 text = s.startPlaying,
                 icon = Icons.Rounded.PlayArrow,
-                onClick = { onStartClassic(opponentChoice == 1) },
+                onClick = { showSetupSheet = true },
                 primary = true,
+                accentColor = V4Accent,
                 height = 54.dp,
                 testTag = "quick_play_button",
                 modifier = Modifier.fillMaxWidth()
@@ -219,6 +230,124 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 6. Quick access: Lawan AI & Dua Pemain
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                LiquidGlassButton(
+                    text = s.vsAi,
+                    icon = Icons.Rounded.Psychology,
+                    onClick = { onStartClassic(false) },
+                    primary = false,
+                    height = 48.dp,
+                    testTag = "home_quick_ai_button",
+                    modifier = Modifier.weight(1f)
+                )
+                LiquidGlassButton(
+                    text = s.twoPlayers,
+                    icon = Icons.Rounded.Group,
+                    onClick = { onStartClassic(true) },
+                    primary = false,
+                    height = 48.dp,
+                    testTag = "home_quick_2p_button",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // 7. Compact V6 AI Lab Hub (Arena, Training/Evolution, Characters/Leaderboard)
+            Text(
+                text = "BZONE AI CORE • V6",
+                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.1.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                V5HubTile(
+                    label = if (s.isIndonesian) "AI Arena" else "AI Arena",
+                    icon = Icons.Rounded.EmojiEvents,
+                    onClick = onOpenArena,
+                    testTag = "home_v5_arena_button",
+                    modifier = Modifier.weight(1f)
+                )
+                V5HubTile(
+                    label = if (s.isIndonesian) "Training Lab" else "Training Lab",
+                    icon = Icons.Rounded.Science,
+                    onClick = onOpenTrainingLab,
+                    testTag = "home_v5_training_button",
+                    modifier = Modifier.weight(1f)
+                )
+                V5HubTile(
+                    label = if (s.isIndonesian) "Karakter AI" else "AI Profiles",
+                    icon = Icons.Rounded.AutoAwesome,
+                    onClick = onOpenAiCharacters,
+                    testTag = "home_v5_characters_button",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+
+    if (showSetupSheet) {
+        MatchSetupSheet(
+            mode = GameMode.STANDARD,
+            settings = settings,
+            highestBossStage = highestBossStage,
+            onDismiss = { showSetupSheet = false },
+            onStart = { finalMode, side, diff, pers, stage, timeSec, incSec, chosenRender ->
+                showSetupSheet = false
+                onLaunchConfigured(finalMode, side, diff, pers, stage, timeSec, incSec, chosenRender)
+            }
+        )
+    }
+}
+
+@Composable
+private fun V5HubTile(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = modifier
+            .height(54.dp)
+            .testTag(testTag)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 6.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = V4Accent,
+                modifier = Modifier.height(18.dp)
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

@@ -39,11 +39,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.model.GameMode
@@ -56,6 +61,9 @@ import com.example.core.ui.LocalBzoneStrings
 import com.example.core.ui.stringsFor
 import com.example.ui.AppRoute
 import com.example.ui.BzoneViewModel
+import com.example.ui.V5LabViewModel
+import com.example.ui.screens.AiArenaScreen
+import com.example.ui.screens.AiCharactersLeaderboardScreen
 import com.example.ui.screens.AnalysisScreen
 import com.example.ui.screens.CustomArenaScreen
 import com.example.ui.screens.HomeScreen
@@ -65,10 +73,10 @@ import com.example.ui.screens.PlayHubScreen
 import com.example.ui.screens.PuzzleScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StatsScreen
+import com.example.ui.screens.TrainingEvolutionScreen
 import com.example.ui.theme.BzoneChessTheme
 import com.example.ui.theme.GlassVisualConfig
 import com.example.ui.theme.GrandmasterAccent
-import com.example.ui.theme.GrandmasterTextPrimary
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,26 +92,76 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
+fun BzoneChessApp(
+    vm: BzoneViewModel = viewModel(),
+    v5Vm: V5LabViewModel = viewModel()
+) {
     val route by vm.route.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
     val history by vm.matchHistory.collectAsStateWithLifecycle()
     val savedGame by vm.savedGame.collectAsStateWithLifecycle()
+    val saveSlots by vm.saveSlots.collectAsStateWithLifecycle()
     val solvedPuzzles by vm.solvedPuzzles.collectAsStateWithLifecycle()
     val matchState by vm.match.collectAsStateWithLifecycle()
     val puzzleState by vm.puzzle.collectAsStateWithLifecycle()
+    val academyState by vm.academy.collectAsStateWithLifecycle()
     val analysisState by vm.analysis.collectAsStateWithLifecycle()
     val customArenaState by vm.customArena.collectAsStateWithLifecycle()
     val openingTrainerState by vm.openingTrainer.collectAsStateWithLifecycle()
     val pgnExport by vm.pgnExportDialog.collectAsStateWithLifecycle()
+
+    val aiCharacters by v5Vm.aiCharacters.collectAsStateWithLifecycle()
+    val evolutionGenerations by v5Vm.evolutionGenerations.collectAsStateWithLifecycle()
+    val tournamentRecords by v5Vm.tournamentRecords.collectAsStateWithLifecycle()
+    val playerLearning by v5Vm.playerLearning.collectAsStateWithLifecycle()
+    val arenaState by v5Vm.arena.collectAsStateWithLifecycle()
+    val trainingState by v5Vm.training.collectAsStateWithLifecycle()
+    val benchmarkState by v5Vm.benchmark.collectAsStateWithLifecycle()
+
+    val activity = LocalContext.current as? ComponentActivity
+    SideEffect {
+        activity?.enableEdgeToEdge(
+            statusBarStyle = if (settings.isLightMode) {
+                SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            },
+            navigationBarStyle = if (settings.isLightMode) {
+                SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            }
+        )
+    }
+
+    DisposableEffect(vm, v5Vm) {
+        vm.activeAiProfileProvider = { id ->
+            v5Vm.resolvePersonality(id) to v5Vm.resolveWeights(id)
+        }
+        onDispose { vm.activeAiProfileProvider = null }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> vm.onAppPaused()
+                Lifecycle.Event.ON_START -> vm.onAppResumed()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val strings = stringsFor(settings.language)
     val glassConfig = GlassVisualConfig(
         reduceTransparency = settings.reduceTransparency,
         highContrast = settings.highContrast,
         reduceAnimations = settings.reduceAnimations,
-        largeText = settings.largeText
+        largeText = settings.largeText,
+        isLightMode = settings.isLightMode
     )
 
     // V3 4-tab bottom navigation: Home, Mode, Puzzle, Profil
@@ -145,13 +203,29 @@ fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
                             AppRoute.HOME -> HomeScreen(
                                 settings = settings,
                                 savedGame = savedGame,
+                                highestBossStage = profile?.highestBossStage ?: 1,
                                 onStartClassic = { twoPlayers ->
                                     vm.startNewMatch(
                                         mode = if (twoPlayers) GameMode.LOCAL_MULTIPLAYER else GameMode.STANDARD
                                     )
                                 },
+                                onLaunchConfigured = { mode, side, diff, pers, stage, timeSec, incSec, render ->
+                                    vm.updateSettings { it.copy(renderMode = render) }
+                                    vm.startNewMatch(
+                                        mode = mode,
+                                        playerSide = side,
+                                        difficulty = diff,
+                                        personality = pers,
+                                        bossStage = stage,
+                                        timeControlSec = timeSec,
+                                        incrementSec = incSec
+                                    )
+                                },
                                 onResumeGame = { vm.resumeSavedMatch() },
-                                onOpenSettings = { vm.navigate(AppRoute.SETTINGS) }
+                                onOpenSettings = { vm.navigate(AppRoute.SETTINGS) },
+                                onOpenArena = { vm.navigate(AppRoute.AI_ARENA) },
+                                onOpenTrainingLab = { vm.navigate(AppRoute.TRAINING_LAB) },
+                                onOpenAiCharacters = { vm.navigate(AppRoute.AI_CHARACTERS) }
                             )
                             AppRoute.PLAY -> PlayHubScreen(
                                 settings = settings,
@@ -175,8 +249,13 @@ fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
                             )
                             AppRoute.PUZZLE -> PuzzleScreen(
                                 uiState = puzzleState,
+                                academyState = academyState,
                                 settings = settings,
                                 solvedIds = solvedPuzzles,
+                                completedAcademyIds = profile?.completedAcademyIdsCsv
+                                    ?.split(',')
+                                    ?.filter { it.isNotBlank() }
+                                    ?: emptyList(),
                                 missedIds = profile?.missedPuzzleIdsCsv
                                     ?.split(',')
                                     ?.filter { it.isNotBlank() }
@@ -187,15 +266,25 @@ fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
                                 onSquareTap = vm::onPuzzleSquareTap,
                                 onHint = vm::revealPuzzleHint,
                                 onSolution = vm::revealPuzzleSolution,
-                                onNext = vm::nextPuzzle
+                                onNext = vm::nextPuzzle,
+                                onSelectAcademyLesson = vm::selectAcademyLesson,
+                                onAcademySquareTap = vm::onAcademySquareTap,
+                                onAcademyHint = vm::revealAcademyHint,
+                                onNextAcademyLesson = vm::nextAcademyLesson
                             )
                             AppRoute.STATS -> StatsScreen(
                                 profile = profile,
                                 history = history,
+                                saveSlots = saveSlots,
+                                playerLearning = playerLearning,
                                 onEditProfile = vm::updateProfile,
                                 onAnalyzeMatch = vm::openAnalysisFromHistory,
                                 onExportPgn = vm::showPgnExport,
                                 onImportPgnOrFen = vm::importPgnOrFen,
+                                onResumeSlot = vm::resumeFromSlot,
+                                onDeleteSlot = vm::deleteSaveSlot,
+                                onToggleFavorite = vm::toggleFavoriteMatch,
+                                onClearHistory = vm::clearAllHistory,
                                 onOpenSettings = { vm.navigate(AppRoute.SETTINGS) }
                             )
                             AppRoute.SETTINGS -> SettingsScreen(
@@ -203,6 +292,7 @@ fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
                                 onUpdate = vm::updateSettings,
                                 onExportAllPgn = vm::exportAllHistoryPgn,
                                 onResetSettings = vm::resetSettings,
+                                onResetPlayerLearning = v5Vm::resetPlayerLearning,
                                 onBack = { vm.navigateBackToTab() }
                             )
                             AppRoute.MATCH -> MatchScreen(
@@ -232,7 +322,12 @@ fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
                                 onSelectPieceTheme = { pt -> vm.updateSettings { it.copy(pieceTheme = pt) } },
                                 onResign = vm::resignMatch,
                                 onOfferDraw = vm::offerDraw,
-                                onDismissDrawMessage = vm::dismissDrawOfferMessage
+                                onClaimDraw = { vm.claimDraw() },
+                                onToggleMute = vm::toggleAudioMute,
+                                onToggleCoordinates = { vm.updateSettings { it.copy(showCoordinates = !it.showCoordinates) } },
+                                onSaveToSlot = vm::saveCurrentToSlot,
+                                onDismissDrawMessage = vm::dismissDrawOfferMessage,
+                                onUpdateSettings = vm::updateSettings
                             )
                             AppRoute.CUSTOM_ARENA -> CustomArenaScreen(
                                 uiState = customArenaState,
@@ -247,6 +342,7 @@ fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
                                 uiState = analysisState,
                                 settings = settings,
                                 onStepChange = vm::setAnalysisStep,
+                                onRetryPosition = { step -> vm.retryAnalysisAtStep(step) },
                                 onBack = vm::navigateBackToTab
                             )
                             AppRoute.OPENING_TRAINER -> OpeningTrainerScreen(
@@ -256,6 +352,45 @@ fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
                                 onSquareTap = vm::onOpeningSquareTap,
                                 onHint = vm::revealOpeningHint,
                                 onRestart = vm::restartOpening,
+                                onBack = vm::navigateBackToTab
+                            )
+                            AppRoute.AI_ARENA -> AiArenaScreen(
+                                uiState = arenaState,
+                                settings = settings,
+                                pastTournaments = tournamentRecords,
+                                onSelectMode = v5Vm::setArenaMode,
+                                onSelectCount = v5Vm::setArenaCount,
+                                onSelectSpeed = v5Vm::setArenaSpeed,
+                                onStart = v5Vm::startArenaTournament,
+                                onTogglePause = v5Vm::toggleArenaPause,
+                                onStop = v5Vm::stopArena,
+                                onBack = {
+                                    v5Vm.stopArena()
+                                    vm.navigateBackToTab()
+                                }
+                            )
+                            AppRoute.TRAINING_LAB -> TrainingEvolutionScreen(
+                                trainingState = trainingState,
+                                benchmarkState = benchmarkState,
+                                generations = evolutionGenerations,
+                                onUpdateTraining = v5Vm::updateTrainingConfig,
+                                onStartEvolution = v5Vm::startEvolutionCycle,
+                                onStopTraining = v5Vm::stopTraining,
+                                onRollback = v5Vm::rollbackEvolutionTo,
+                                onRunBenchmark = v5Vm::runBenchmark,
+                                onBack = {
+                                    v5Vm.stopTraining()
+                                    vm.navigateBackToTab()
+                                }
+                            )
+                            AppRoute.AI_CHARACTERS -> AiCharactersLeaderboardScreen(
+                                characters = aiCharacters,
+                                activeAiId = settings.activeAiProfileId,
+                                onSelectActiveAi = { id -> vm.updateSettings { it.copy(activeAiProfileId = id) } },
+                                onSaveCustomAi = { profileToSave -> v5Vm.saveCustomCharacter(profileToSave) },
+                                onDeleteCustomAi = v5Vm::deleteCustomCharacter,
+                                onExportJson = { v5Vm.exportAiProfilesJson() },
+                                onImportJson = { raw, done -> v5Vm.importAiProfilesJson(raw, done) },
                                 onBack = vm::navigateBackToTab
                             )
                         }
@@ -293,7 +428,7 @@ fun BzoneChessApp(vm: BzoneViewModel = viewModel()) {
                             .heightIn(max = 260.dp)
                             .verticalScroll(rememberScrollState())
                     ) {
-                        Text(pgnText, style = MaterialTheme.typography.labelMedium, color = GrandmasterTextPrimary)
+                        Text(pgnText, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
                     }
                     Spacer(modifier = Modifier.height(14.dp))
                     Row {

@@ -292,23 +292,30 @@ enum class AiDifficulty(
     val title: String,
     val depth: Int,
     val thinkTimeMs: Long,
-    val randomnessCentipawns: Int
+    val randomnessCentipawns: Int,
+    val labelId: String = title
 ) {
-    BEGINNER(1, "Beginner", 1, 200L, 190),
-    EASY(2, "Easy", 2, 350L, 95),
-    MEDIUM(3, "Medium", 2, 650L, 35),
-    HARD(4, "Hard", 3, 1100L, 12),
-    EXPERT(5, "Expert", 3, 1800L, 4),
-    MASTER(6, "Master", 4, 2600L, 0);
+    BEGINNER(1, "Beginner", 1, 200L, 190, "Pemula"),
+    EASY(2, "Easy", 2, 350L, 95, "Mudah"),
+    MEDIUM(3, "Medium", 2, 650L, 35, "Menengah"),
+    HARD(4, "Hard", 3, 1100L, 12, "Mahir"),
+    EXPERT(5, "Expert", 3, 1800L, 4, "Pakar"),
+    MASTER(6, "Master", 4, 2600L, 0, "Master"),
+    ADAPTIVE(3, "Adaptive", 2, 900L, 30, "Adaptif");
 }
 
-enum class AiPersonality(val title: String) {
-    BALANCED("Balanced"),
-    AGGRESSIVE("Aggressive"),
-    DEFENSIVE("Defensive"),
-    TACTICAL("Tactical"),
-    POSITIONAL("Positional"),
-    RANDOMIZED("Randomized")
+enum class AiPersonality(
+    val title: String,
+    val labelId: String,
+    val descId: String,
+    val descEn: String
+) {
+    BALANCED("Balanced", "Seimbang", "Menilai material, kontrol pusat, dan keamanan raja secara merata.", "Balances material, center control, and king safety evenly."),
+    AGGRESSIVE("Aggressive", "Agresif", "Memprioritaskan serangan, skak, dan inisiatif dibanding posisi pasif.", "Prioritizes checks, initiative, and attacking pressure."),
+    DEFENSIVE("Defensive", "Defensif", "Menjaga struktur pion, keamanan raja, dan meminimalkan risiko taktis.", "Favors solid pawn structure, king safety, and low-risk play."),
+    TACTICAL("Tactical", "Taktis", "Mencari pertukaran menguntungkan dan jebakan material langsung.", "Looks for sharp captures and material swings."),
+    POSITIONAL("Positional", "Posisional", "Menekankan kontrol petak tengah dan pengembangan bidak jangka panjang.", "Emphasizes center control and long-term piece activity."),
+    RANDOMIZED("Randomized", "Bervariasi", "Memasukkan variasi langkah lebih luas untuk latihan spontan.", "Introduces broader move variety for spontaneous practice.")
 }
 
 enum class BoardTheme(
@@ -456,21 +463,24 @@ data class MoveAnalysisItem(
 data class PlayerSettings(
     val renderMode: RenderMode = RenderMode.MODE_3D,
     val quality: GraphicsQuality = GraphicsQuality.MEDIUM,
-    val boardTheme: BoardTheme = BoardTheme.OBSIDIAN,
-    val pieceTheme: PieceTheme = PieceTheme.NEO_GLASS,
+    val boardTheme: BoardTheme = BoardTheme.CLASSIC_WOOD,
+    val pieceTheme: PieceTheme = PieceTheme.CLASSIC_STAUNTON,
     val shadowsEnabled: Boolean = true,
     val lightingEffects: Boolean = true,
     val animationIntensity: Float = 0.85f,
     val fpsLimit: Int = 60,
     val aiDifficulty: AiDifficulty = AiDifficulty.MEDIUM,
     val aiPersonality: AiPersonality = AiPersonality.BALANCED,
+    val adaptiveAiLevel: Int = 2,
     val showLegalHints: Boolean = true,
+    val showCoordinates: Boolean = true,
     val autoRotateBoard: Boolean = false,
     val confirmMove: Boolean = false,
     val defaultMode: GameMode = GameMode.STANDARD,
     val masterVolume: Float = 0.8f,
     val sfxVolume: Float = 0.9f,
     val ambientVolume: Float = 0.35f,
+    val audioMuted: Boolean = false,
     val vibrationEnabled: Boolean = true,
     val reduceAnimations: Boolean = false,
     val reduceTransparency: Boolean = false,
@@ -480,7 +490,37 @@ data class PlayerSettings(
     val batterySaver: Boolean = false,
     val showEvalBar: Boolean = true,
     val playerName: String = "Commander",
-    val avatarIndex: Int = 0
+    val avatarIndex: Int = 0,
+    // V5 Settings
+    val isLightMode: Boolean = false,
+    val performanceProfileId: String = "BALANCED",
+    val bzoneLevelIndex: Int = 5, // 1..10
+    val activeAiProfileId: String = "bz_strategist",
+    val lockDifficulty: Boolean = false,
+    val competitiveMode: Boolean = false,
+    val learningEnabled: Boolean = true,
+    // V6 Notation & Board Clarity
+    val coordinateStyle: String = "OUTER_BOLD", // OUTER_BOLD, INNER, OFF
+    val pieceLabelStyle: String = "OFF", // OFF, CODE, SHORT_ID, NAME
+    val useIndonesianNotation: Boolean = false
+)
+
+data class AcademyLesson(
+    val id: String,
+    val moduleTag: String,
+    val titleId: String,
+    val titleEn: String,
+    val summaryId: String,
+    val summaryEn: String,
+    val instructionId: String,
+    val instructionEn: String,
+    val fen: String,
+    val acceptedMovesUci: List<String>,
+    val hintId: String,
+    val hintEn: String,
+    val completionId: String,
+    val completionEn: String,
+    val xpReward: Int = 35
 )
 
 data class PuzzleItem(

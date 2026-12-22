@@ -11,11 +11,21 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +63,9 @@ import com.example.core.model.PieceColor
 import com.example.core.model.PieceTheme
 import com.example.core.model.PieceType
 import com.example.core.model.Square
+import com.example.core.ui.ChessNotationFormatter
+import com.example.core.ui.CoordinateStyle
+import com.example.core.ui.PieceLabelStyle
 import com.example.engine.ChessEngine
 import com.example.ui.theme.AmberWarn
 import com.example.ui.theme.CrimsonCheck
@@ -74,16 +87,25 @@ fun ChessBoard2D(
     pieceTheme: PieceTheme,
     flipped: Boolean,
     showLegalHints: Boolean,
+    showCoordinates: Boolean = true,
+    reduceAnimations: Boolean = false,
     viewerColor: PieceColor = PieceColor.WHITE,
     hintMove: ChessMove? = null,
+    bestMoveArrow: ChessMove? = null,
+    threatSquares: List<Square> = emptyList(),
     swapSource: Square? = null,
     premoveFrom: Square? = null,
     premoveTo: Square? = null,
+    coordinateStyle: String = "OUTER_BOLD",
+    pieceLabelStyle: String = "OFF",
+    useIndonesianNotation: Boolean = false,
     onSquareTap: (Square) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = remember(theme) { paletteFor(theme) }
     val textMeasurer = rememberTextMeasurer()
+    val effectiveCoordStyle = if (!showCoordinates) CoordinateStyle.OFF else CoordinateStyle.fromId(coordinateStyle)
+    val effectivePieceLabel = remember(pieceLabelStyle) { PieceLabelStyle.fromId(pieceLabelStyle) }
     val visibleSquares = remember(state.board, state.mode, viewerColor) {
         if (state.mode == GameMode.FOG_OF_WAR) {
             ChessEngine.computeVisibleSquares(state, viewerColor)
@@ -101,10 +123,14 @@ fun ChessBoard2D(
     // Smooth slide & explosion animation when lastMove changes
     val lastMoveKey = state.history.size to state.lastMove()?.toUci()
     val moveAnim = remember { Animatable(1f) }
-    LaunchedEffect(lastMoveKey) {
+    LaunchedEffect(lastMoveKey, reduceAnimations) {
         if (state.history.isNotEmpty()) {
-            moveAnim.snapTo(0f)
-            moveAnim.animateTo(1f, animationSpec = tween(220, easing = FastOutSlowInEasing))
+            if (reduceAnimations) {
+                moveAnim.snapTo(1f)
+            } else {
+                moveAnim.snapTo(0f)
+                moveAnim.animateTo(1f, animationSpec = tween(220, easing = FastOutSlowInEasing))
+            }
         }
     }
 
@@ -114,21 +140,83 @@ fun ChessBoard2D(
     val aspect = state.width.toFloat() / state.height.toFloat()
     val shape = RoundedCornerShape(20.dp)
 
-    Box(
+    val outerCoords = effectiveCoordStyle == CoordinateStyle.OUTER_BOLD
+    val frameTextColor = remember(palette.frameColor) {
+        val lum = palette.frameColor.red * 0.299f + palette.frameColor.green * 0.587f + palette.frameColor.blue * 0.114f
+        if (lum < 0.5f) Color(0xFFF1E8D6) else Color(0xFF1A1F29)
+    }
+
+    Column(
         modifier = modifier
             .aspectRatio(aspect)
             .shadow(16.dp, shape, spotColor = palette.accent.copy(alpha = 0.25f))
             .clip(shape)
             .background(palette.frameColor)
             .border(1.5.dp, palette.frameBorder.copy(alpha = 0.55f), shape)
-            .padding(6.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .padding(if (outerCoords) 4.dp else 6.dp)
             .testTag("chess_board_2d")
     ) {
-        Canvas(
+        if (outerCoords) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 15.dp)
+                    .height(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                for (col in 0 until state.width) {
+                    val f = if (flipped) state.width - 1 - col else col
+                    Text(
+                        text = ('A' + f).toString(),
+                        color = frameTextColor.copy(alpha = 0.85f),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+        Row(
             modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(state.width, state.height, flipped) {
+                .fillMaxWidth()
+                .weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (outerCoords) {
+                Column(
+                    modifier = Modifier
+                        .width(15.dp)
+                        .fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    for (row in 0 until state.height) {
+                        val r = if (flipped) row else state.height - 1 - row
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "${r + 1}",
+                                color = frameTextColor.copy(alpha = 0.85f),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(10.dp))
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(state.width, state.height, flipped) {
                     detectTapGestures { offset ->
                         val cellW = size.width.toFloat() / state.width
                         val cellH = size.height.toFloat() / state.height
@@ -291,25 +379,42 @@ fun ChessBoard2D(
                         }
                     }
 
-                    // Coordinates on outer edges
-                    val textColor = (if (isLight) palette.darkSquare else palette.lightSquare).copy(alpha = 0.75f)
-                    if (col == 0) {
-                        val lbl = "${r + 1}"
-                        val layout = textMeasurer.measure(
-                            lbl,
-                            TextStyle(fontSize = (minOf(cellW, cellH) * 0.18f / density).sp, fontWeight = FontWeight.Bold, color = textColor)
-                        )
-                        drawText(layout, topLeft = topLeft + Offset(4f, 2f))
+                    // Coordinates on outer edges (INNER corner mode)
+                    if (effectiveCoordStyle == CoordinateStyle.INNER) {
+                        val textColor = (if (isLight) palette.darkSquare else palette.lightSquare).copy(alpha = 0.86f)
+                        if (col == 0) {
+                            val lbl = "${r + 1}"
+                            val layout = textMeasurer.measure(
+                                lbl,
+                                TextStyle(fontSize = (minOf(cellW, cellH) * 0.21f / density).sp, fontWeight = FontWeight.Bold, color = textColor)
+                            )
+                            drawText(layout, topLeft = topLeft + Offset(4f, 2f))
+                        }
+                        if (row == state.height - 1) {
+                            val lbl = ('A' + f).toString()
+                            val layout = textMeasurer.measure(
+                                lbl,
+                                TextStyle(fontSize = (minOf(cellW, cellH) * 0.21f / density).sp, fontWeight = FontWeight.Bold, color = textColor)
+                            )
+                            drawText(
+                                layout,
+                                topLeft = topLeft + Offset(cellW - layout.size.width - 4f, cellH - layout.size.height - 2f)
+                            )
+                        }
                     }
-                    if (row == state.height - 1) {
-                        val lbl = ('a' + f).toString()
-                        val layout = textMeasurer.measure(
-                            lbl,
-                            TextStyle(fontSize = (minOf(cellW, cellH) * 0.18f / density).sp, fontWeight = FontWeight.Bold, color = textColor)
+
+                    // Hanging piece / coach tactical threat highlight
+                    if (sq in threatSquares) {
+                        drawRect(
+                            color = CrimsonCheck.copy(alpha = 0.22f),
+                            topLeft = topLeft,
+                            size = Size(cellW, cellH)
                         )
-                        drawText(
-                            layout,
-                            topLeft = topLeft + Offset(cellW - layout.size.width - 4f, cellH - layout.size.height - 2f)
+                        drawRect(
+                            color = CrimsonCheck.copy(alpha = 0.78f),
+                            topLeft = topLeft + Offset(2f, 2f),
+                            size = Size(cellW - 4f, cellH - 4f),
+                            style = Stroke(width = 3f)
                         )
                     }
 
@@ -354,6 +459,40 @@ fun ChessBoard2D(
                                         color = AmberWarn,
                                         radius = minOf(cellW, cellH) * 0.09f,
                                         center = drawTopLeft + Offset(cellW * 0.84f, cellH * 0.16f)
+                                    )
+                                }
+                                // Optional piece name / code label pill for easy learning
+                                val badgeText = ChessNotationFormatter.pieceBadgeText(piece.type, effectivePieceLabel, useIndonesianNotation)
+                                if (badgeText != null && cellW >= 32f) {
+                                    val fsSp = if (effectivePieceLabel == PieceLabelStyle.NAME) {
+                                        (minOf(cellW, cellH) * 0.135f / density).coerceIn(6.5f, 10f)
+                                    } else {
+                                        (minOf(cellW, cellH) * 0.17f / density).coerceIn(7.5f, 11f)
+                                    }
+                                    val layout = textMeasurer.measure(
+                                        badgeText,
+                                        TextStyle(
+                                            fontSize = fsSp.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (piece.color == PieceColor.WHITE) Color(0xFF10151D) else Color(0xFFF4F6FA)
+                                        )
+                                    )
+                                    val pillW = (layout.size.width + 8f).coerceAtMost(cellW - 2f)
+                                    val pillH = layout.size.height + 2f
+                                    val pillLeft = drawTopLeft.x + (cellW - pillW) / 2f
+                                    val pillTop = drawTopLeft.y + cellH - pillH - 1.5f
+                                    drawRoundRect(
+                                        color = if (piece.color == PieceColor.WHITE) Color(0xE8F4F6FA) else Color(0xE810151D),
+                                        topLeft = Offset(pillLeft, pillTop),
+                                        size = Size(pillW, pillH),
+                                        cornerRadius = CornerRadius(6f, 6f)
+                                    )
+                                    drawText(
+                                        layout,
+                                        topLeft = Offset(
+                                            drawTopLeft.x + (cellW - layout.size.width) / 2f,
+                                            pillTop + 1f
+                                        )
                                     )
                                 }
                             }
@@ -407,6 +546,42 @@ fun ChessBoard2D(
                 val start = Offset((startCol + 0.5f) * cellW, (startRow + 0.5f) * cellH)
                 val end = Offset((endCol + 0.5f) * cellW, (endRow + 0.5f) * cellH)
                 drawArrow(start, end, EmeraldWin.copy(alpha = 0.88f), strokeWidth = cellW * 0.12f)
+            }
+            // Analysis Best-Move Arrow
+            if (bestMoveArrow != null) {
+                val startCol = if (flipped) state.width - 1 - bestMoveArrow.from.file else bestMoveArrow.from.file
+                val startRow = if (flipped) bestMoveArrow.from.rank else state.height - 1 - bestMoveArrow.from.rank
+                val endCol = if (flipped) state.width - 1 - bestMoveArrow.to.file else bestMoveArrow.to.file
+                val endRow = if (flipped) bestMoveArrow.to.rank else state.height - 1 - bestMoveArrow.to.rank
+                val start = Offset((startCol + 0.5f) * cellW, (startRow + 0.5f) * cellH)
+                val end = Offset((endCol + 0.5f) * cellW, (endRow + 0.5f) * cellH)
+                drawArrow(start, end, ElectricCyan.copy(alpha = 0.88f), strokeWidth = cellW * 0.12f)
+            }
+        }
+            }
+            if (outerCoords) {
+                Spacer(modifier = Modifier.width(15.dp))
+            }
+        }
+        if (outerCoords) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 15.dp)
+                    .height(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                for (col in 0 until state.width) {
+                    val f = if (flipped) state.width - 1 - col else col
+                    Text(
+                        text = ('A' + f).toString(),
+                        color = frameTextColor.copy(alpha = 0.85f),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }

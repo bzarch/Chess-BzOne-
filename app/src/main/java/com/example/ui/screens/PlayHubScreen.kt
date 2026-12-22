@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Casino
@@ -33,7 +35,6 @@ import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.QuestionMark
@@ -44,13 +45,17 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -82,12 +87,6 @@ import com.example.core.ui.LiquidGlassButton
 import com.example.core.ui.LiquidGlassCard
 import com.example.core.ui.LocalBzoneStrings
 import com.example.ui.theme.GrandmasterAccent
-import com.example.ui.theme.GrandmasterBg
-import com.example.ui.theme.GrandmasterDivider
-import com.example.ui.theme.GrandmasterSurface
-import com.example.ui.theme.GrandmasterSurfaceSecondary
-import com.example.ui.theme.GrandmasterTextPrimary
-import com.example.ui.theme.GrandmasterTextSecondary
 
 @Composable
 fun PlayHubScreen(
@@ -103,10 +102,29 @@ fun PlayHubScreen(
 ) {
     val s = LocalBzoneStrings.current
     var setupMode by remember { mutableStateOf<GameMode?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf<GameCategory?>(null) } // null = All
 
-    val classicModes = remember { GameMode.entries.filter { it.category == GameCategory.CLASSIC } }
-    val variantModes = remember { GameMode.entries.filter { it.category == GameCategory.VARIANTS } }
-    val bzoneModes = remember { GameMode.entries.filter { it.category == GameCategory.BZONE_ARENA } }
+    val matchesFilter: (GameMode) -> Boolean = { mode ->
+        val q = searchQuery.trim().lowercase()
+        val catOk = selectedCategory == null || mode.category == selectedCategory
+        val qOk = q.isEmpty() ||
+            mode.titleId.lowercase().contains(q) ||
+            mode.titleEn.lowercase().contains(q) ||
+            mode.descId.lowercase().contains(q) ||
+            mode.descEn.lowercase().contains(q)
+        catOk && qOk
+    }
+
+    val classicModes = remember(searchQuery, selectedCategory) {
+        GameMode.entries.filter { it.category == GameCategory.CLASSIC && matchesFilter(it) }
+    }
+    val variantModes = remember(searchQuery, selectedCategory) {
+        GameMode.entries.filter { it.category == GameCategory.VARIANTS && matchesFilter(it) }
+    }
+    val bzoneModes = remember(searchQuery, selectedCategory) {
+        GameMode.entries.filter { it.category == GameCategory.BZONE_ARENA && matchesFilter(it) }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -116,70 +134,160 @@ fun PlayHubScreen(
         item {
             GlassNavigationBar(
                 title = s.navPlay,
-                subtitle = if (s.isIndonesian) "Classic Chess, Variants & BZONE Original" else "Classic Chess, Variants & BZONE Original",
+                subtitle = if (s.isIndonesian) "Classic, Chess Variants & BZONE Original" else "Classic, Chess Variants & BZONE Original",
                 modifier = Modifier.padding(horizontal = 0.dp)
             )
-            HorizontalDivider(color = GrandmasterDivider)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Search bar
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = {
+                    Text(
+                        if (s.isIndonesian) "Cari mode permainan..." else "Search game modes...",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                leadingIcon = {
+                    Icon(Icons.Rounded.Search, contentDescription = null, tint = GrandmasterAccent)
+                },
+                trailingIcon = if (searchQuery.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(
+                                Icons.Rounded.Clear,
+                                contentDescription = if (s.isIndonesian) "Hapus pencarian" else "Clear search",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else null,
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = GrandmasterAccent,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("mode_search_input")
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Category Filter Chips
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StudioChip(
+                    label = if (s.isIndonesian) "Semua" else "All",
+                    selected = selectedCategory == null,
+                    onClick = { selectedCategory = null }
+                )
+                StudioChip(
+                    label = "Classic",
+                    selected = selectedCategory == GameCategory.CLASSIC,
+                    onClick = { selectedCategory = GameCategory.CLASSIC }
+                )
+                StudioChip(
+                    label = "Variants",
+                    selected = selectedCategory == GameCategory.VARIANTS,
+                    onClick = { selectedCategory = GameCategory.VARIANTS }
+                )
+                StudioChip(
+                    label = "BZONE Original",
+                    selected = selectedCategory == GameCategory.BZONE_ARENA,
+                    onClick = { selectedCategory = GameCategory.BZONE_ARENA }
+                )
+            }
         }
 
         // Section 1: Classic Chess
-        item { SectionHeader(s.catClassic, "${classicModes.size}") }
-        items(classicModes.chunked(2)) { pair ->
-            ModeGridRow(pair, s.isIndonesian, highestBossStage, highestSurvivalWave) { mode ->
-                if (mode == GameMode.CUSTOM_ARENA) onOpenCustomArena() else setupMode = mode
+        if (classicModes.isNotEmpty()) {
+            item { SectionHeader(s.catClassic, "${classicModes.size}") }
+            items(classicModes.chunked(2)) { pair ->
+                ModeGridRow(pair, s.isIndonesian, highestBossStage, highestSurvivalWave) { mode ->
+                    if (mode == GameMode.CUSTOM_ARENA) onOpenCustomArena() else setupMode = mode
+                }
             }
         }
 
         // Section 2: Chess Variants
-        item {
-            Spacer(modifier = Modifier.height(6.dp))
-            SectionHeader(s.catVariants, "${variantModes.size}")
-        }
-        items(variantModes.chunked(2)) { pair ->
-            ModeGridRow(pair, s.isIndonesian, highestBossStage, highestSurvivalWave) { mode ->
-                if (mode == GameMode.CUSTOM_ARENA) onOpenCustomArena() else setupMode = mode
+        if (variantModes.isNotEmpty()) {
+            item {
+                Spacer(modifier = Modifier.height(6.dp))
+                SectionHeader(s.catVariants, "${variantModes.size}")
+            }
+            items(variantModes.chunked(2)) { pair ->
+                ModeGridRow(pair, s.isIndonesian, highestBossStage, highestSurvivalWave) { mode ->
+                    if (mode == GameMode.CUSTOM_ARENA) onOpenCustomArena() else setupMode = mode
+                }
             }
         }
 
         // Section 3: BZONE Original
-        item {
-            Spacer(modifier = Modifier.height(6.dp))
-            SectionHeader(s.catBzone, "${bzoneModes.size}")
+        if (bzoneModes.isNotEmpty()) {
+            item {
+                Spacer(modifier = Modifier.height(6.dp))
+                SectionHeader(s.catBzone, "${bzoneModes.size}")
+            }
+            items(bzoneModes.chunked(2)) { pair ->
+                ModeGridRow(pair, s.isIndonesian, highestBossStage, highestSurvivalWave) { mode ->
+                    if (mode == GameMode.CUSTOM_ARENA) onOpenCustomArena() else setupMode = mode
+                }
+            }
         }
-        items(bzoneModes.chunked(2)) { pair ->
-            ModeGridRow(pair, s.isIndonesian, highestBossStage, highestSurvivalWave) { mode ->
-                if (mode == GameMode.CUSTOM_ARENA) onOpenCustomArena() else setupMode = mode
+
+        if (classicModes.isEmpty() && variantModes.isEmpty() && bzoneModes.isEmpty()) {
+            item {
+                LiquidGlassCard {
+                    Text(
+                        if (s.isIndonesian) "Tidak ada mode yang cocok dengan pencarian." else "No modes match your search.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
         // Training shortcuts
-        item {
-            Spacer(modifier = Modifier.height(6.dp))
-            SectionHeader(s.catTraining, "2")
-        }
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                ModeGridTile(
-                    icon = Icons.Rounded.MenuBook,
-                    title = "Opening Trainer",
-                    desc = if (s.isIndonesian) "Pelajari 8 pembukaan klasik." else "Practice 8 classic openings.",
-                    badge = "8 ECO",
-                    onClick = onOpenOpeningTrainer,
-                    testTag = "open_opening_trainer",
-                    modifier = Modifier.weight(1f)
-                )
-                ModeGridTile(
-                    icon = Icons.Rounded.Extension,
-                    title = "Puzzle Arena",
-                    desc = if (s.isIndonesian) "Latih taktik skakmat & garpu." else "Sharpen mates and tactics.",
-                    badge = "Taktik",
-                    onClick = onOpenPuzzles,
-                    testTag = "open_puzzle_arena",
-                    modifier = Modifier.weight(1f)
-                )
+        if (selectedCategory == null && searchQuery.isBlank()) {
+            item {
+                Spacer(modifier = Modifier.height(6.dp))
+                SectionHeader(s.catTraining, "2")
+            }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ModeGridTile(
+                        icon = Icons.AutoMirrored.Rounded.MenuBook,
+                        title = "Opening Trainer",
+                        desc = if (s.isIndonesian) "Pelajari 8 pembukaan klasik." else "Practice 8 classic openings.",
+                        badge = "8 ECO",
+                        onClick = onOpenOpeningTrainer,
+                        testTag = "open_opening_trainer",
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModeGridTile(
+                        icon = Icons.Rounded.Extension,
+                        title = "Puzzle & Academy",
+                        desc = if (s.isIndonesian) "Taktik & dasar catur interaktif." else "Tactics & interactive basics.",
+                        badge = "Belajar",
+                        onClick = onOpenPuzzles,
+                        testTag = "open_puzzle_arena",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -211,7 +319,7 @@ private fun SectionHeader(title: String, count: String) {
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium,
-            color = GrandmasterTextPrimary
+            color = MaterialTheme.colorScheme.onSurface
         )
         Text(
             text = count,
@@ -281,8 +389,8 @@ private fun ModeGridTile(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(GrandmasterSurfaceSecondary)
-                    .border(1.dp, GrandmasterDivider, RoundedCornerShape(10.dp)),
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -295,7 +403,7 @@ private fun ModeGridTile(
             Text(
                 text = badge,
                 style = MaterialTheme.typography.labelSmall,
-                color = GrandmasterTextSecondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
         }
@@ -303,7 +411,7 @@ private fun ModeGridTile(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = GrandmasterTextPrimary,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -311,7 +419,7 @@ private fun ModeGridTile(
         Text(
             text = desc,
             style = MaterialTheme.typography.bodyMedium,
-            color = GrandmasterTextSecondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
@@ -329,7 +437,7 @@ private fun iconForMode(mode: GameMode): ImageVector = when (mode) {
     GameMode.THREE_CHECK -> Icons.Rounded.Speed
     GameMode.CRAZYHOUSE -> Icons.Rounded.SwapHoriz
     GameMode.ATOMIC -> Icons.Rounded.LocalFireDepartment
-    GameMode.ANTICHESS -> Icons.Rounded.TrendingUp
+    GameMode.ANTICHESS -> Icons.AutoMirrored.Rounded.TrendingUp
     GameMode.HORDE -> Icons.Rounded.Groups
     GameMode.RACING_KINGS -> Icons.Rounded.EmojiEvents
     GameMode.CAPABLANCA -> Icons.Rounded.SportsEsports
@@ -343,7 +451,7 @@ private fun iconForMode(mode: GameMode): ImageVector = when (mode) {
 }
 
 @Composable
-private fun MatchSetupSheet(
+internal fun MatchSetupSheet(
     mode: GameMode,
     settings: PlayerSettings,
     highestBossStage: Int,
@@ -386,13 +494,13 @@ private fun MatchSetupSheet(
         Text(
             text = if (s.isIndonesian) mode.titleId else mode.titleEn,
             style = MaterialTheme.typography.headlineLarge,
-            color = GrandmasterTextPrimary
+            color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = if (s.isIndonesian) mode.descId else mode.descEn,
             style = MaterialTheme.typography.bodyMedium,
-            color = GrandmasterTextSecondary
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -416,11 +524,22 @@ private fun MatchSetupSheet(
             ) {
                 AiDifficulty.entries.forEachIndexed { idx, d ->
                     StudioChip(
-                        label = d.title,
+                        label = if (s.isIndonesian) d.labelId else d.title,
                         selected = diffIdx == idx,
                         onClick = { diffIdx = idx }
                     )
                 }
+            }
+            if (AiDifficulty.entries[diffIdx] == AiDifficulty.ADAPTIVE) {
+                Text(
+                    text = if (s.isIndonesian) {
+                        "Level adaptif saat ini: ${settings.adaptiveAiLevel}/6 (menyesuaikan hasil laga lokal)."
+                    } else {
+                        "Current adaptive level: ${settings.adaptiveAiLevel}/6 (adjusts from local results)."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GrandmasterAccent
+                )
             }
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -433,12 +552,18 @@ private fun MatchSetupSheet(
             ) {
                 AiPersonality.entries.forEachIndexed { idx, p ->
                     StudioChip(
-                        label = p.title,
+                        label = if (s.isIndonesian) p.labelId else p.title,
                         selected = persIdx == idx,
                         onClick = { persIdx = idx }
                     )
                 }
             }
+            val activePers = AiPersonality.entries[persIdx]
+            Text(
+                text = if (s.isIndonesian) activePers.descId else activePers.descEn,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Spacer(modifier = Modifier.height(12.dp))
         }
 
@@ -530,7 +655,7 @@ private fun SetupLabel(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
-        color = GrandmasterTextSecondary
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(modifier = Modifier.height(6.dp))
 }
@@ -547,14 +672,14 @@ private fun StudioChip(
         label = { Text(label, maxLines = 1) },
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = GrandmasterAccent.copy(alpha = 0.2f),
-            selectedLabelColor = GrandmasterTextPrimary,
-            containerColor = GrandmasterBg,
-            labelColor = GrandmasterTextSecondary
+            selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+            containerColor = MaterialTheme.colorScheme.background,
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant
         ),
         border = FilterChipDefaults.filterChipBorder(
             enabled = true,
             selected = selected,
-            borderColor = GrandmasterDivider,
+            borderColor = MaterialTheme.colorScheme.outline,
             selectedBorderColor = GrandmasterAccent.copy(alpha = 0.65f)
         )
     )

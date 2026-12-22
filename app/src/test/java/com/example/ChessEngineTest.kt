@@ -1,21 +1,37 @@
 package com.example
 
+import com.example.ai.AiProfileExportEntry
+import com.example.ai.AiProfileJsonCodec
+import com.example.ai.ArenaMode
+import com.example.ai.ArenaParticipant
 import com.example.ai.BzoneAiEngine
+import com.example.ai.BzoneAiLevel
+import com.example.ai.BzoneCoach
+import com.example.ai.EvalWeights
+import com.example.ai.EvolutionEngine
 import com.example.ai.OpeningBook
+import com.example.ai.PersonalityProfile
+import com.example.ai.PositionEvaluator
+import com.example.ai.TournamentEngine
 import com.example.ai.ZobristHash
 import com.example.core.model.AiDifficulty
 import com.example.core.model.AiPersonality
 import com.example.core.model.BoardTheme
 import com.example.core.model.ChessMove
+import com.example.core.model.ChessPiece
 import com.example.core.model.GameMode
 import com.example.core.model.GameStatus
 import com.example.core.model.PieceColor
 import com.example.core.model.PieceTheme
 import com.example.core.model.PieceType
 import com.example.core.model.Square
+import com.example.core.ui.ChessNotationFormatter
+import com.example.core.ui.PieceLabelStyle
 import com.example.engine.ChessEngine
 import com.example.engine.FenCodec
+import com.example.engine.Perft
 import com.example.engine.PgnCodec
+import com.example.puzzle.AcademyCatalog
 import com.example.puzzle.PuzzleCatalog
 import com.example.renderer2d.paletteFor
 import com.example.renderer2d.pieceStyleFor
@@ -303,5 +319,350 @@ class ChessEngineTest {
 
         assertEquals(100, EloCalculator.computeNewElo(100, 1800, 0.0))
         assertEquals(3200, EloCalculator.computeNewElo(3200, 700, 1.0))
+    }
+
+    @Test
+    fun fiftyMoveRule_andThreefoldRepetition_detectedAndClaimable() {
+        val fiftyState = FenCodec.fromFen("4k3/8/8/8/8/8/4R3/4K3 w - - 100 60", GameMode.STANDARD)
+        assertEquals("Aturan 50 langkah", ChessEngine.canClaimDrawReason(fiftyState))
+
+        var s = ChessEngine.newGame(GameMode.STANDARD)
+        val cycle = listOf("g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8")
+        for (uci in cycle) {
+            val mv = ChessEngine.generateLegalMoves(s).first { it.toUci() == uci }
+            s = ChessEngine.makeMove(s, mv)
+        }
+        assertEquals("Pengulangan posisi 3 kali", ChessEngine.canClaimDrawReason(s))
+    }
+
+    @Test
+    fun insufficientMaterial_detectsDeadPositions() {
+        val kVsK = FenCodec.fromFen("4k3/8/8/8/8/8/8/4K3 w - - 0 1", GameMode.STANDARD)
+        assertTrue(ChessEngine.isInsufficientMaterial(kVsK))
+        assertNotNull(ChessEngine.canClaimDrawReason(kVsK))
+
+        val knVsK = FenCodec.fromFen("4k3/8/8/8/8/4N3/8/4K3 w - - 0 1", GameMode.STANDARD)
+        assertTrue(ChessEngine.isInsufficientMaterial(knVsK))
+
+        val sameColorB = FenCodec.fromFen("4k3/8/8/3b4/4B3/8/8/4K3 w - - 0 1", GameMode.STANDARD)
+        assertTrue(ChessEngine.isInsufficientMaterial(sameColorB))
+    }
+
+    @Test
+    fun allAcademyLessons_haveLegalAcceptedMoves() {
+        assertTrue(AcademyCatalog.LESSONS.size >= 6)
+        for (lesson in AcademyCatalog.LESSONS) {
+            val st = FenCodec.fromFen(lesson.fen, GameMode.STANDARD)
+            val legalUcis = ChessEngine.generateLegalMoves(st).map { it.toUci() }.toSet()
+            assertTrue("Lesson ${lesson.id} must have accepted moves", lesson.acceptedMovesUci.isNotEmpty())
+            for (uci in lesson.acceptedMovesUci) {
+                assertTrue("Lesson ${lesson.id} move $uci must be legal (legal=$legalUcis)", uci in legalUcis)
+            }
+        }
+    }
+
+    @Test
+    fun adaptiveAi_resolvesLevelsWithinBounds() {
+        assertEquals(AiDifficulty.BEGINNER, BzoneAiEngine.resolveEffectiveDifficulty(AiDifficulty.ADAPTIVE, 0))
+        assertEquals(AiDifficulty.BEGINNER, BzoneAiEngine.resolveEffectiveDifficulty(AiDifficulty.ADAPTIVE, 1))
+        assertEquals(AiDifficulty.EASY, BzoneAiEngine.resolveEffectiveDifficulty(AiDifficulty.ADAPTIVE, 2))
+        assertEquals(AiDifficulty.MEDIUM, BzoneAiEngine.resolveEffectiveDifficulty(AiDifficulty.ADAPTIVE, 3))
+        assertEquals(AiDifficulty.HARD, BzoneAiEngine.resolveEffectiveDifficulty(AiDifficulty.ADAPTIVE, 4))
+        assertEquals(AiDifficulty.EXPERT, BzoneAiEngine.resolveEffectiveDifficulty(AiDifficulty.ADAPTIVE, 5))
+        assertEquals(AiDifficulty.MASTER, BzoneAiEngine.resolveEffectiveDifficulty(AiDifficulty.ADAPTIVE, 6))
+        assertEquals(AiDifficulty.MASTER, BzoneAiEngine.resolveEffectiveDifficulty(AiDifficulty.ADAPTIVE, 99))
+        assertEquals(AiDifficulty.HARD, BzoneAiEngine.resolveEffectiveDifficulty(AiDifficulty.HARD, 1))
+    }
+
+    @Test
+    fun puzzleAltMateIn1_isRecognizedAsCheckmate() {
+        val state = FenCodec.fromFen("6k1/8/6K1/8/8/8/4Q3/8 w - - 0 1", GameMode.STANDARD)
+        val mateCandidates = ChessEngine.generateLegalMoves(state).filter { mv ->
+            ChessEngine.makeMove(state, mv).status is GameStatus.Checkmate
+        }
+        assertTrue("Expected at least one mate-in-1 move", mateCandidates.isNotEmpty())
+        assertTrue(mateCandidates.any { it.toUci() == "e2e8" })
+    }
+
+    @Test
+    fun perft_standardStart_matchesKnownCounts() {
+        val start = ChessEngine.newGame(GameMode.STANDARD)
+        assertEquals(20L, Perft.count(start, 1))
+        assertEquals(400L, Perft.count(start, 2))
+        val d3 = Perft.run(start, 3, includeDivide = true)
+        assertEquals(8902L, d3.nodes)
+        assertEquals(20, d3.divide.size)
+        assertTrue(d3.nps >= 0L)
+    }
+
+    @Test
+    fun fiveFoldRepetition_and75MoveRule_areAutomaticDraws() {
+        val fiftyState = FenCodec.fromFen("4k3/8/8/8/8/8/4R3/4K3 w - - 100 60", GameMode.STANDARD)
+        assertTrue("50-move rule must be claimable", ChessEngine.canClaimDrawReason(fiftyState) != null)
+        assertTrue("50-move rule must NOT be automatic draw", !ChessEngine.isAutomaticDraw(fiftyState))
+
+        val seventyFiveState = FenCodec.fromFen("4k3/8/8/8/8/8/4R3/4K3 w - - 150 85", GameMode.STANDARD)
+        assertTrue("75-move rule must be automatic draw", ChessEngine.isAutomaticDraw(seventyFiveState))
+        assertTrue(ChessEngine.computeStatus(seventyFiveState) is GameStatus.Draw)
+
+        var s = ChessEngine.newGame(GameMode.STANDARD)
+        val oneCycle = listOf("g1f3", "g8f6", "f3g1", "f6g8")
+        // Repeat twice (3 occurrences total): claimable, not automatic
+        repeat(2) {
+            for (uci in oneCycle) {
+                val mv = ChessEngine.generateLegalMoves(s).first { it.toUci() == uci }
+                s = ChessEngine.makeMove(s, mv)
+            }
+        }
+        assertTrue("3-fold must be claimable", ChessEngine.canClaimDrawReason(s) != null)
+        assertTrue("3-fold must NOT auto-end game", !s.status.isTerminal)
+
+        // Repeat twice more (5 occurrences total): automatic draw!
+        repeat(2) {
+            for (uci in oneCycle) {
+                val mv = ChessEngine.generateLegalMoves(s).first { it.toUci() == uci }
+                s = ChessEngine.makeMove(s, mv)
+            }
+        }
+        assertTrue("5-fold must auto-end game as Draw", s.status is GameStatus.Draw)
+    }
+
+    @Test
+    fun personalitiesAndEvalWeights_produceDistinctEvaluations() {
+        // Asymmetric position: White has active queen near Black's king and intact pawn shield; Black has an extra knight.
+        val pos = FenCodec.fromFen("r2q1rk1/ppp2ppp/2n5/4Q3/3P4/5N2/PPP2PPP/R1B2RK1 w - - 0 12", GameMode.STANDARD)
+        val titanEval = PositionEvaluator.evaluateSideToMove(pos, PersonalityProfile.BZ_TITAN, EvalWeights.DEFAULT)
+        val shadowEval = PositionEvaluator.evaluateSideToMove(pos, PersonalityProfile.BZ_SHADOW, EvalWeights.DEFAULT)
+        val boostedWeights = EvalWeights.DEFAULT.copy(knightValue = 385, pawnValue = 120)
+        val customEval = PositionEvaluator.evaluateSideToMove(pos, PersonalityProfile.BZ_STRATEGIST, boostedWeights)
+        val defaultEval = PositionEvaluator.evaluateSideToMove(pos, PersonalityProfile.BZ_STRATEGIST, EvalWeights.DEFAULT)
+        assertNotEquals("Different personality profiles should alter evaluation", titanEval, shadowEval)
+        assertNotEquals("Different EvalWeights should alter evaluation", customEval, defaultEval)
+    }
+
+    @Test
+    fun bzoneCoach_detectsHangingPiece() {
+        // White knight on c5 attacked by black bishop on e7 (no white defender)
+        val pos = FenCodec.fromFen("4k3/4b3/8/2N5/8/8/8/4K3 w - - 0 1", GameMode.STANDARD)
+        val hanging = BzoneCoach.findHangingPieces(pos, PieceColor.WHITE)
+        assertTrue("Expected white knight on c5 to be flagged hanging", hanging.contains(Square.fromAlgebraic("c5")!!))
+        val insight = BzoneCoach.inspectPosition(pos)
+        assertTrue(insight.hangingSquares.isNotEmpty())
+    }
+
+    @Test
+    fun evolutionEngine_mutatesWeightsWithinBounds() {
+        val parent = EvalWeights.DEFAULT
+        val child = EvolutionEngine.mutateWeights(parent, mutationRate = 0.4f, seed = 42L)
+        assertNotEquals("Mutation with seed=42 and rate=0.4 must alter weights", parent, child)
+        assertTrue(child.pawnValue in 75..130)
+        assertTrue(child.knightValue in 260..390)
+        assertTrue(child.bishopValue in 270..410)
+        assertTrue(child.rookValue in 420..600)
+        assertTrue(child.queenValue in 780..1100)
+        assertEquals(child, EvalWeights.fromCompactString(child.toCompactString()))
+    }
+
+    @Test
+    fun tournamentEngine_roundRobinScheduleAndEloUpdate() {
+        val participants = listOf(
+            ArenaParticipant("bz_titan_0", "BZ TITAN", PersonalityProfile.BZ_TITAN, elo = 1200),
+            ArenaParticipant("bz_shadow_1", "BZ SHADOW", PersonalityProfile.BZ_SHADOW, elo = 1200),
+            ArenaParticipant("bz_master_2", "BZ MASTER", PersonalityProfile.BZ_MASTER, elo = 1200)
+        )
+        val pairings = TournamentEngine.buildSchedule(ArenaMode.ROUND_ROBIN, participants, swapColors = true)
+        assertEquals(6, pairings.size) // 3 pairs * 2 colors
+
+        val updated = TournamentEngine.applyGameResult(
+            table = participants,
+            whiteId = "bz_titan_0",
+            blackId = "bz_shadow_1",
+            whiteScore = 1.0,
+            whiteThinkMs = 400L,
+            whiteMoves = 10,
+            blackThinkMs = 500L,
+            blackMoves = 10
+        )
+        val titan = updated.first { it.id == "bz_titan_0" }
+        val shadow = updated.first { it.id == "bz_shadow_1" }
+        assertTrue(titan.elo > 1200)
+        assertTrue(shadow.elo < 1200)
+        assertEquals(1, titan.wins)
+        assertEquals(1, shadow.losses)
+    }
+
+    @Test
+    fun searchWithStats_returnsLegalMovePvAndNps() = runTest {
+        val ai = BzoneAiEngine()
+        val pos = FenCodec.fromFen("r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4", GameMode.STANDARD)
+        val res = ai.searchWithStats(
+            state = pos,
+            profile = PersonalityProfile.BZ_STRATEGIST,
+            weights = EvalWeights.DEFAULT,
+            level = BzoneAiLevel.APPRENTICE,
+            maxTimeMs = 400L,
+            maxDepthOverride = 2,
+            rngSeed = 99L
+        )
+        assertNotNull(res.bestMove)
+        assertTrue(ChessEngine.generateLegalMoves(pos).any { it.toUci() == res.bestMove!!.toUci() })
+        assertTrue(res.nodes >= 1L)
+        assertTrue(res.elapsedMs >= 1L)
+        assertTrue(res.principalVariation.isNotEmpty())
+    }
+
+    @Test
+    fun perft_kiwipete_matchesKnownCounts() {
+        val kiwipete = FenCodec.fromFen("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1")
+        assertEquals(48L, Perft.count(kiwipete, 1))
+        assertEquals(2039L, Perft.count(kiwipete, 2))
+    }
+
+    @Test
+    fun perft_epAndPromotionPos5_matchesKnownCounts() {
+        val pos5 = FenCodec.fromFen("8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1")
+        assertEquals(14L, Perft.count(pos5, 1))
+        assertEquals(191L, Perft.count(pos5, 2))
+        assertEquals(2812L, Perft.count(pos5, 3))
+    }
+
+    @Test
+    fun variantEvaluators_scoreGoalsProperly() {
+        val kothCenter = FenCodec.fromFen("7k/8/8/8/3K4/8/8/8 w - - 0 1", GameMode.KING_OF_THE_HILL)
+        val kothEdge = FenCodec.fromFen("7k/8/8/8/8/8/8/K7 w - - 0 1", GameMode.KING_OF_THE_HILL)
+        assertTrue(
+            PositionEvaluator.evaluateSideToMove(kothCenter, PersonalityProfile.BZ_MASTER, EvalWeights.DEFAULT) >
+                PositionEvaluator.evaluateSideToMove(kothEdge, PersonalityProfile.BZ_MASTER, EvalWeights.DEFAULT)
+        )
+
+        val antiFewer = FenCodec.fromFen("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1", GameMode.ANTICHESS)
+        val antiMore = FenCodec.fromFen("4k3/8/8/8/8/8/QQRRP3/4K3 w - - 0 1", GameMode.ANTICHESS)
+        assertTrue(
+            PositionEvaluator.evaluateSideToMove(antiFewer, PersonalityProfile.BZ_MASTER, EvalWeights.DEFAULT) >
+                PositionEvaluator.evaluateSideToMove(antiMore, PersonalityProfile.BZ_MASTER, EvalWeights.DEFAULT)
+        )
+
+        val atomicNoBlackKing = FenCodec.fromFen("8/8/8/8/8/8/4R3/4K3 w - - 0 1", GameMode.ATOMIC)
+        assertTrue(
+            PositionEvaluator.evaluateSideToMove(atomicNoBlackKing, PersonalityProfile.BZ_MASTER, EvalWeights.DEFAULT) > 20000
+        )
+
+        val racingHigh = FenCodec.fromFen("8/8/4K3/8/8/8/8/4k3 w - - 0 1", GameMode.RACING_KINGS)
+        val racingLow = FenCodec.fromFen("8/8/8/8/8/8/4K3/4k3 w - - 0 1", GameMode.RACING_KINGS)
+        assertTrue(
+            PositionEvaluator.evaluateSideToMove(racingHigh, PersonalityProfile.BZ_MASTER, EvalWeights.DEFAULT) >
+                PositionEvaluator.evaluateSideToMove(racingLow, PersonalityProfile.BZ_MASTER, EvalWeights.DEFAULT)
+        )
+
+        val hordeStart = ChessEngine.newGame(GameMode.HORDE)
+        val hordeEval = PositionEvaluator.evaluateSideToMove(hordeStart, PersonalityProfile.BZ_MASTER, EvalWeights.DEFAULT)
+        assertTrue("Horde evaluator should produce a finite non-zero score", hordeEval != 0)
+    }
+
+    @Test
+    fun chessNotationFormatter_handlesEnAndIdCodesIncludingR_overlap() {
+        assertEquals("R", ChessNotationFormatter.codeEn(PieceType.ROOK))
+        assertEquals("K", ChessNotationFormatter.codeEn(PieceType.KING))
+        assertEquals("Q", ChessNotationFormatter.codeEn(PieceType.QUEEN))
+        assertEquals("B", ChessNotationFormatter.codeEn(PieceType.BISHOP))
+        assertEquals("N", ChessNotationFormatter.codeEn(PieceType.KNIGHT))
+        assertEquals("P", ChessNotationFormatter.codeEn(PieceType.PAWN))
+
+        assertEquals("R", ChessNotationFormatter.codeId(PieceType.KING))
+        assertEquals("M", ChessNotationFormatter.codeId(PieceType.QUEEN))
+        assertEquals("B", ChessNotationFormatter.codeId(PieceType.ROOK))
+        assertEquals("G", ChessNotationFormatter.codeId(PieceType.BISHOP))
+        assertEquals("K", ChessNotationFormatter.codeId(PieceType.KNIGHT))
+        assertEquals("P", ChessNotationFormatter.codeId(PieceType.PAWN))
+
+        assertEquals("Ke4+", ChessNotationFormatter.formatSan("Ne4+", useIndonesianNotation = true))
+        assertEquals("Re8#", ChessNotationFormatter.formatSan("Ke8#", useIndonesianNotation = true))
+        assertEquals("Mc4", ChessNotationFormatter.formatSan("Qc4", useIndonesianNotation = true))
+        assertEquals("a8=M+", ChessNotationFormatter.formatSan("a8=Q+", useIndonesianNotation = true))
+        assertEquals("O-O", ChessNotationFormatter.formatSan("O-O", useIndonesianNotation = true))
+        assertEquals("Raja", ChessNotationFormatter.pieceBadgeText(PieceType.KING, PieceLabelStyle.NAME, true))
+
+        val desc = ChessNotationFormatter.describeSquareAndPiece(
+            square = Square.fromAlgebraic("c4")!!,
+            piece = ChessPiece(PieceColor.WHITE, PieceType.BISHOP),
+            isIndonesian = true,
+            useIndonesianNotation = true
+        )
+        assertTrue(desc.contains("C4") && desc.contains("Gajah") && desc.contains("[G]"))
+
+        val advState = FenCodec.fromFen("4k3/8/8/8/8/8/3Q4/4K3 w - - 0 1")
+        assertEquals(9, ChessNotationFormatter.materialAdvantagePoints(advState.board, PieceColor.WHITE))
+        assertEquals(-9, ChessNotationFormatter.materialAdvantagePoints(advState.board, PieceColor.BLACK))
+    }
+
+    @Test
+    fun aiProfileJsonCodec_roundTripsAndRejectsInvalidJson() {
+        val weights = EvalWeights.DEFAULT.copy(knightValue = 350, bishopValue = 355)
+        val entry = AiProfileExportEntry(
+            id = "custom_test_1",
+            name = "Bzone Uji",
+            taglineId = "Profil uji JSON \"lokal\"",
+            generation = 4,
+            versionLabel = "Gen 4",
+            eloRating = 1380,
+            profile = PersonalityProfile.BZ_GAMBIT.copy(id = "custom_test_1", name = "Bzone Uji", isBuiltIn = false),
+            weights = weights
+        )
+        val json = AiProfileJsonCodec.exportToJson(listOf(entry))
+        val parsed = AiProfileJsonCodec.importFromJson(json)
+        assertTrue("Expected JSON import success, got ${parsed.exceptionOrNull()}", parsed.isSuccess)
+        val got = parsed.getOrThrow().entries.single()
+        assertEquals("Bzone Uji", got.name)
+        assertEquals(4, got.generation)
+        assertEquals(1380, got.eloRating)
+        assertEquals(350, got.weights.knightValue)
+        assertEquals(355, got.weights.bishopValue)
+
+        assertTrue(AiProfileJsonCodec.importFromJson("not json").isFailure)
+        assertTrue(AiProfileJsonCodec.importFromJson("{}").isFailure)
+        assertTrue(AiProfileJsonCodec.importFromJson("{\"profiles\":[]}").isFailure)
+    }
+
+    @Test
+    fun tournamentEngine_multiRoundKnockoutHandlesOddBye() {
+        val entrants = listOf(
+            ArenaParticipant("p1", "P1", PersonalityProfile.BZ_TITAN, elo = 1200),
+            ArenaParticipant("p2", "P2", PersonalityProfile.BZ_SHADOW, elo = 1200),
+            ArenaParticipant("p3", "P3", PersonalityProfile.BZ_MASTER, elo = 1200)
+        )
+        val r1 = TournamentEngine.buildKnockoutRoundPairings(1, entrants)
+        assertEquals(1, r1.size)
+        assertEquals("p1", r1[0].whiteId)
+        assertEquals("p2", r1[0].blackId)
+
+        val afterR1 = TournamentEngine.advanceKnockoutWinners(entrants, listOf("p1"))
+        assertEquals(2, afterR1.size)
+        assertEquals("p1", afterR1[0].id)
+        assertEquals("p3", afterR1[1].id)
+
+        val r2 = TournamentEngine.buildKnockoutRoundPairings(2, afterR1)
+        assertEquals(1, r2.size)
+        val champion = TournamentEngine.advanceKnockoutWinners(afterR1, listOf("p3"))
+        assertEquals(1, champion.size)
+        assertEquals("p3", champion[0].id)
+    }
+
+    @Test
+    fun searchWithStats_depth3EnhancedSearch_returnsLegalMove() = runTest {
+        val ai = BzoneAiEngine()
+        val pos = FenCodec.fromFen("r2q1rk1/ppp2ppp/2n5/4Q3/3P4/5N2/PPP2PPP/R1B2RK1 w - - 0 12", GameMode.STANDARD)
+        val res = ai.searchWithStats(
+            state = pos,
+            profile = PersonalityProfile.BZ_TITAN,
+            weights = EvalWeights.DEFAULT,
+            level = BzoneAiLevel.MASTER,
+            maxTimeMs = 1500L,
+            maxDepthOverride = 3,
+            rngSeed = 123L
+        )
+        assertNotNull(res.bestMove)
+        assertTrue(ChessEngine.generateLegalMoves(pos).any { it.toUci() == res.bestMove!!.toUci() })
+        assertTrue(res.nodes >= 10L)
+        assertTrue(res.depthReached >= 1)
     }
 }

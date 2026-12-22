@@ -229,27 +229,26 @@ object ChessEngine {
         val fenBefore = FenCodec.toFen(state)
         val sanBase = buildSanBase(state, move)
         val afterRaw = applyMoveRaw(state, move)
-        val nextStatus = computeStatus(afterRaw)
+        val key = FenCodec.positionKey(afterRaw)
+        val updatedCounts = afterRaw.positionCounts + (key to ((afterRaw.positionCounts[key] ?: 0) + 1))
+        val afterWithCounts = afterRaw.copy(positionCounts = updatedCounts)
+        val nextStatus = computeStatus(afterWithCounts)
         val san = when (nextStatus) {
             is GameStatus.Checkmate -> "$sanBase#"
             is GameStatus.Check -> "$sanBase+"
             else -> sanBase
         }
-        val key = FenCodec.positionKey(afterRaw)
-        val updatedCounts = afterRaw.positionCounts + (key to ((afterRaw.positionCounts[key] ?: 0) + 1))
 
-        val finalState = afterRaw.copy(
+        return afterWithCounts.copy(
             status = nextStatus,
-            positionCounts = updatedCounts,
             history = state.history + MoveRecord(
                 move = move,
                 san = san,
                 fenBefore = fenBefore,
-                fenAfter = FenCodec.toFen(afterRaw),
+                fenAfter = FenCodec.toFen(afterWithCounts),
                 mover = state.sideToMove
             )
         )
-        return finalState
     }
 
     fun undo(state: GameState, steps: Int = 1): GameState {
@@ -540,15 +539,13 @@ object ChessEngine {
             else -> Unit
         }
 
-        // Standard draws (exclude Crazyhouse / Horde / Atomic from insufficient material)
-        if (state.mode == GameMode.STANDARD || state.mode == GameMode.BLITZ ||
-            state.mode == GameMode.RAPID || state.mode == GameMode.LOCAL_MULTIPLAYER ||
-            state.mode == GameMode.AI_VS_AI || state.mode == GameMode.CHESS_960
-        ) {
-            if (state.halfMoveClock >= 100) return GameStatus.Draw("Aturan 50 langkah")
-            if (isInsufficientMaterial(state)) return GameStatus.Draw("Material tidak cukup")
+        // Automatic draws per FIDE rules (75-move, 5-fold repetition, insufficient material).
+        // 50-move and 3-fold remain claimable via canClaimDrawReason().
+        if (isClassicOr960(state.mode)) {
+            if (state.halfMoveClock >= 150) return GameStatus.Draw("Aturan 75 langkah (otomatis)")
+            if (isInsufficientMaterial(state)) return GameStatus.Draw("Posisi mati (material tidak cukup)")
             val key = FenCodec.positionKey(state)
-            if ((state.positionCounts[key] ?: 0) >= 3) return GameStatus.Draw("Pengulangan 3 kali")
+            if ((state.positionCounts[key] ?: 0) >= 5) return GameStatus.Draw("Pengulangan 5 kali (otomatis)")
         }
 
         val inCheck = if (state.mode == GameMode.HORDE && side == PieceColor.WHITE) false else isKingInCheck(state, side)
@@ -909,6 +906,30 @@ object ChessEngine {
         }
         return false
     }
+
+    /** Returns a user-facing reason when a player is legally entitled to claim a draw (50-move or 3-fold). */
+    fun canClaimDrawReason(state: GameState): String? {
+        if (!isClassicOr960(state.mode)) return null
+        if (state.halfMoveClock >= 100) return "Aturan 50 langkah"
+        val key = FenCodec.positionKey(state)
+        if ((state.positionCounts[key] ?: 0) >= 3) return "Pengulangan posisi 3 kali"
+        if (isInsufficientMaterial(state)) return "Posisi mati (material tidak cukup)"
+        return null
+    }
+
+    /** Returns true when the position is an automatic draw (not merely claimable). */
+    fun isAutomaticDraw(state: GameState): Boolean {
+        if (!isClassicOr960(state.mode)) return false
+        if (state.halfMoveClock >= 150) return true
+        if (isInsufficientMaterial(state)) return true
+        val key = FenCodec.positionKey(state)
+        return (state.positionCounts[key] ?: 0) >= 5
+    }
+
+    fun isClassicOr960(mode: GameMode): Boolean =
+        mode == GameMode.STANDARD || mode == GameMode.BLITZ ||
+            mode == GameMode.RAPID || mode == GameMode.LOCAL_MULTIPLAYER ||
+            mode == GameMode.AI_VS_AI || mode == GameMode.CHESS_960
 
     fun validateCustomBoard(board: Map<Square, ChessPiece>): Pair<Boolean, String> {
         val wk = board.values.count { it.color == PieceColor.WHITE && it.type == PieceType.KING }

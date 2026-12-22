@@ -10,10 +10,11 @@ import com.example.core.model.MoveAnalysisItem
 import com.example.core.model.MoveRecord
 import com.example.core.model.PieceColor
 import com.example.core.model.PieceType
-import com.example.core.model.Square
 import com.example.engine.ChessEngine
 import com.example.engine.FenCodec
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.random.Random
@@ -89,13 +90,22 @@ object ZobristHash {
     }
 }
 
-class BzoneAiEngine {
+/**
+ * BZONE AI CORE V5 — Negamax + Alpha-Beta + Iterative Deepening + Move Ordering
+ * + Zobrist Transposition Table + Quiescence Search + PV + Multi-PV + Human-like Selection.
+ */
+class BzoneAiEngine(
+    private val evaluator: PositionEvaluatorContract = PositionEvaluator
+) {
 
     private val transpositionTable = HashMap<Long, TTEntry>(16384)
     private var lastTtMode: GameMode? = null
-    private val killerMoves = Array(20) { arrayOfNulls<String>(2) }
+    private val killerMoves = Array(24) { arrayOfNulls<String>(2) }
+    private val historyTable = Array(2) { Array(80) { IntArray(80) } }
     private var deadlineMs = 0L
-    private var nodes = 0
+    private var nodes = 0L
+    private var maxTtEntries = DEFAULT_MAX_TT_ENTRIES
+    @Volatile private var cancelled = false
 
     private data class TTEntry(
         val key: Long,
@@ -105,122 +115,266 @@ class BzoneAiEngine {
         val bestMoveUci: String?
     )
 
-    suspend fun chooseBestMove(
+    fun cancelSearch() {
+        cancelled = true
+    }
+
+    fun clearMemory() {
+        transpositionTable.clear()
+        killerMoves.forEach { it.fill(null) }
+        historyTable.forEach { side -> side.forEach { it.fill(0) } }
+    }
+
+    /** Full V5 search returning move, centipawn score, depth, NPS, PV, and Multi-PV candidates. */
+    suspend fun searchWithStats(
         state: GameState,
-        difficulty: AiDifficulty,
-        personality: AiPersonality
-    ): ChessMove? = withContext(Dispatchers.Default) {
+        profile: PersonalityProfile = PersonalityProfile.BZ_STRATEGIST,
+        weights: EvalWeights = EvalWeights.DEFAULT,
+        level: BzoneAiLevel = BzoneAiLevel.INTERMEDIATE,
+        maxTimeMs: Long = level.thinkTimeMs,
+        maxDepthOverride: Int? = null,
+        memoryEntriesCap: Int = DEFAULT_MAX_TT_ENTRIES,
+        multiPvCount: Int = 1,
+        rngSeed: Long? = null
+    ): SearchResult = withContext(Dispatchers.Default) {
+        cancelled = false
+        maxTtEntries = memoryEntriesCap.coerceIn(2_048, 96_000)
+        val startNs = System.nanoTime()
+        val rng = if (rngSeed != null) Random(rngSeed) else Random.Default
+
         val visibleState = ChessEngine.maskStateForSide(state, state.sideToMove)
         val moves = ChessEngine.generateLegalMoves(visibleState)
-        if (moves.isEmpty()) return@withContext null
-        if (moves.size == 1) return@withContext moves.first()
+        if (moves.isEmpty()) {
+            return@withContext SearchResult(null, 0, 0, 0L, 1L, 0L)
+        }
+        if (moves.size == 1) {
+            return@withContext SearchResult(moves.first(), 0, 1, 1L, 1L, 1000L, listOf(moves.first().toUci()))
+        }
 
-        // Use offline Opening Book on Medium+ for rich, natural openings
-        if (difficulty.level >= 2 && personality != AiPersonality.RANDOMIZED) {
-            val bookUci = OpeningBook.findBookMoveUci(visibleState)
-            if (bookUci != null) {
-                val bookMove = moves.firstOrNull { it.toUci() == bookUci }
-                if (bookMove != null) return@withContext bookMove
+        // Opening Book driven by openingDiversity & level
+        if (level.levelIndex >= 2) {
+            val useBookChance = (0.45f + profile.openingDiversity / 200f).coerceIn(0.25f, 0.95f)
+            if (rng.nextFloat() < useBookChance) {
+                val bookUci = OpeningBook.findBookMoveUci(visibleState)
+                if (bookUci != null) {
+                    val bookMove = moves.firstOrNull { it.toUci() == bookUci }
+                    if (bookMove != null) {
+                        val elapsed = ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
+                        return@withContext SearchResult(
+                            bestMove = bookMove,
+                            scoreCp = 0,
+                            depthReached = 1,
+                            nodes = 1L,
+                            elapsedMs = elapsed,
+                            nps = 1000L,
+                            principalVariation = listOf(bookMove.toUci()),
+                            usedBook = true
+                        )
+                    }
+                }
             }
         }
 
-        // Cap branching explosion on Crazyhouse / Capablanca so UI stays snappy
+        val isEndgame = state.board.size <= 12
+        val baseDepth = maxDepthOverride ?: (level.searchDepth + if (isEndgame) level.endgameDepthBonus else 0)
         val maxDepth = when (state.mode) {
-            GameMode.CRAZYHOUSE -> difficulty.depth.coerceAtMost(2)
-            GameMode.CAPABLANCA -> difficulty.depth.coerceAtMost(2)
-            else -> difficulty.depth
+            GameMode.CRAZYHOUSE -> baseDepth.coerceAtMost(2)
+            GameMode.CAPABLANCA -> baseDepth.coerceAtMost(2)
+            else -> baseDepth.coerceIn(1, 5)
         }
 
-        if (personality == AiPersonality.RANDOMIZED && Random.nextFloat() < 0.4f) {
-            return@withContext moves.random()
-        }
-
-        if (lastTtMode != state.mode || transpositionTable.size > MAX_TT_ENTRIES) {
+        if (lastTtMode != state.mode || transpositionTable.size > maxTtEntries) {
             transpositionTable.clear()
             lastTtMode = state.mode
         }
         killerMoves.forEach { it.fill(null) }
-        nodes = 0
-        deadlineMs = System.currentTimeMillis() + difficulty.thinkTimeMs
+        historyTable.forEach { side -> side.forEach { it.fill(0) } }
+        nodes = 0L
+        deadlineMs = System.currentTimeMillis() + maxTimeMs.coerceAtLeast(60L)
 
         val rootKey = ZobristHash.compute(visibleState)
         var bestMove = moves.first()
+        var bestScore = 0
+        var depthReached = 0
         var preferredRootUci: String? = transpositionTable[rootKey]?.bestMoveUci
-        var scoredRoot = emptyList<Pair<ChessMove, Int>>()
+        var scoredRoot: List<Pair<ChessMove, Int>> = emptyList()
 
         for (depth in 1..maxDepth) {
-            if (System.currentTimeMillis() >= deadlineMs && depth > 1) break
+            currentCoroutineContext().ensureActive()
+            if ((cancelled || System.currentTimeMillis() >= deadlineMs) && depth > 1) break
+
             val candidates = orderMoves(visibleState, moves, preferredRootUci, ply = 0).take(
-                if (state.mode == GameMode.CRAZYHOUSE) 28 else 48
+                if (state.mode == GameMode.CRAZYHOUSE) 24 else 48
             )
-            val currentScores = mutableListOf<Pair<ChessMove, Int>>()
-            var alpha = -INF
-            val beta = INF
+            // Aspiration window for depth >= 3 when searching single best line
+            val useAspiration = multiPvCount <= 1 && depth >= 3 && abs(bestScore) < MATE_SCORE - 100
+            var windowAlpha = if (useAspiration) (bestScore - 65).coerceAtLeast(-INF) else -INF
+            var windowBeta = if (useAspiration) (bestScore + 65).coerceAtMost(INF) else INF
+
+            var currentScores = mutableListOf<Pair<ChessMove, Int>>()
             var topMove = bestMove
             var topScore = -INF
 
-            for (move in candidates) {
-                if (System.currentTimeMillis() >= deadlineMs && currentScores.isNotEmpty()) break
-                val after = ChessEngine.applyMoveRaw(visibleState, move)
-                val nextStatus = ChessEngine.computeStatus(after)
-                val score = if (nextStatus.isTerminal) {
-                    terminalScore(nextStatus, visibleState.sideToMove, depth)
+            var reSearchCount = 0
+            while (true) {
+                currentScores = mutableListOf()
+                var alpha = windowAlpha
+                val beta = windowBeta
+                topMove = bestMove
+                topScore = -INF
+
+                for (move in candidates) {
+                    if ((cancelled || System.currentTimeMillis() >= deadlineMs) && currentScores.isNotEmpty()) break
+                    val after = ChessEngine.applyMoveRaw(visibleState, move)
+                    val nextKey = FenCodec.positionKey(after)
+                    val afterWithCount = after.copy(
+                        positionCounts = after.positionCounts + (nextKey to ((after.positionCounts[nextKey] ?: 0) + 1))
+                    )
+                    val nextStatus = ChessEngine.computeStatus(afterWithCount)
+                    val rawScore = if (nextStatus.isTerminal) {
+                        terminalScore(nextStatus, visibleState.sideToMove, depth)
+                    } else {
+                        -negamax(afterWithCount, depth - 1, -beta, -alpha, profile, weights, ply = 1, allowNull = true)
+                    }
+                    // Slight repetition-avoidance nudge based on patience
+                    val repeatPenalty = if (ChessEngine.isClassicOr960(visibleState.mode) &&
+                        (afterWithCount.positionCounts[nextKey] ?: 0) >= 2 &&
+                        rawScore > -100
+                    ) (14 + profile.aggression / 5) else 0
+                    val score = rawScore - repeatPenalty
+
+                    currentScores.add(move to score)
+                    if (score > topScore) {
+                        topScore = score
+                        topMove = move
+                    }
+                    // Keep alpha open slightly when multiPvCount > 1 so runner-up lines stay accurately scored
+                    if (multiPvCount <= 1 && score > alpha) alpha = score
+                }
+
+                // Re-search with full window if aspiration window failed high/low
+                val timedOut = cancelled || System.currentTimeMillis() >= deadlineMs
+                if (useAspiration && !timedOut && reSearchCount == 0 && (topScore <= windowAlpha || topScore >= windowBeta)) {
+                    windowAlpha = -INF
+                    windowBeta = INF
+                    reSearchCount++
                 } else {
-                    -negamax(after, depth - 1, -beta, -alpha, personality, ply = 1)
+                    break
                 }
-                currentScores.add(move to score)
-                if (score > topScore) {
-                    topScore = score
-                    topMove = move
-                }
-                if (score > alpha) alpha = score
             }
+
             if (currentScores.isNotEmpty()) {
-                scoredRoot = currentScores
+                scoredRoot = currentScores.sortedByDescending { it.second }
                 bestMove = topMove
+                bestScore = topScore
+                depthReached = depth
                 preferredRootUci = topMove.toUci()
-                if (transpositionTable.size < MAX_TT_ENTRIES) {
+                if (transpositionTable.size < maxTtEntries) {
                     transpositionTable[rootKey] = TTEntry(rootKey, depth, topScore, TT_EXACT, preferredRootUci)
                 }
                 if (abs(topScore) >= MATE_SCORE - 50) break
             }
         }
 
-        // Apply slight human-like inaccuracy noise for lower difficulties
-        if (difficulty.randomnessCentipawns > 0 && scoredRoot.size > 1) {
-            val sorted = scoredRoot.sortedByDescending { it.second }
-            val bestScore = sorted.first().second
-            val pool = sorted.filter { bestScore - it.second <= difficulty.randomnessCentipawns }
-            if (pool.isNotEmpty()) {
-                return@withContext pool.random().first
+        // Human-like candidate selection governed by level noise, creativity, consistency & errorProbability
+        var chosenMove = bestMove
+        var chosenScore = bestScore
+        if (scoredRoot.size > 1) {
+            val topScore = scoredRoot.first().second
+            val isForcedMate = abs(topScore) >= MATE_SCORE - 50
+            if (!isForcedMate) {
+                val effectiveErrorChance = (level.errorChancePercent + (profile.errorProbability / 3))
+                    .coerceIn(0, 55)
+                val consistencyDamp = (100 - profile.consistency) / 100f
+                val effectiveNoise = (level.noiseCentipawns + (profile.creativity * consistencyDamp * 0.9f).toInt())
+                    .coerceAtLeast(0)
+
+                if (effectiveNoise > 0 && rng.nextInt(100) < (effectiveErrorChance + profile.creativity / 4)) {
+                    val pool = scoredRoot.filter { topScore - it.second <= effectiveNoise }.take(5)
+                    if (pool.size > 1) {
+                        val pick = pool[rng.nextInt(pool.size)]
+                        chosenMove = pick.first
+                        chosenScore = pick.second
+                    }
+                }
             }
         }
-        bestMove
+
+        val pv = extractPv(visibleState, chosenMove, depthReached.coerceAtMost(4))
+        val multiPvLines = if (multiPvCount > 1 && scoredRoot.isNotEmpty()) {
+            scoredRoot.take(multiPvCount).map { (mv, sc) ->
+                PvLine(mv, mv.toUci(), sc, extractPv(visibleState, mv, 3))
+            }
+        } else {
+            listOf(PvLine(chosenMove, chosenMove.toUci(), chosenScore, pv))
+        }
+
+        val elapsedMs = ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
+        val nps = (nodes * 1000L) / elapsedMs
+        SearchResult(
+            bestMove = chosenMove,
+            scoreCp = chosenScore,
+            depthReached = depthReached.coerceAtLeast(1),
+            nodes = nodes,
+            elapsedMs = elapsedMs,
+            nps = nps,
+            principalVariation = pv,
+            multiPv = multiPvLines,
+            usedBook = false
+        )
     }
+
+    /** Legacy API retained for compatibility across Match, Analysis, and existing tests. */
+    suspend fun chooseBestMove(
+        state: GameState,
+        difficulty: AiDifficulty,
+        personality: AiPersonality
+    ): ChessMove? = searchWithStats(
+        state = state,
+        profile = PersonalityProfile.fromLegacy(personality),
+        weights = EvalWeights.DEFAULT,
+        level = BzoneAiLevel.fromLegacy(difficulty),
+        maxTimeMs = difficulty.thinkTimeMs,
+        maxDepthOverride = difficulty.depth
+    ).bestMove
 
     suspend fun getCoachHint(
         state: GameState,
-        personality: AiPersonality = AiPersonality.BALANCED
+        personality: AiPersonality = AiPersonality.BALANCED,
+        profile: PersonalityProfile? = null,
+        weights: EvalWeights = EvalWeights.DEFAULT
     ): CoachHint? = withContext(Dispatchers.Default) {
-        val best = chooseBestMove(state, AiDifficulty.MEDIUM, personality) ?: return@withContext null
+        val activeProfile = profile ?: PersonalityProfile.fromLegacy(personality)
+        val search = searchWithStats(
+            state = state,
+            profile = activeProfile,
+            weights = weights,
+            level = BzoneAiLevel.INTERMEDIATE,
+            multiPvCount = 3
+        )
+        val best = search.bestMove ?: return@withContext null
         val after = ChessEngine.makeMove(state, best)
         val san = after.history.lastOrNull()?.san ?: best.toUci()
-        val eval = evaluate(after, personality) * if (after.sideToMove == PieceColor.WHITE) 1 else -1
+        val evalWhite = evaluator.evaluateSideToMove(after, activeProfile, weights) *
+            if (after.sideToMove == PieceColor.WHITE) 1 else -1
 
-        val (reasonId, reasonEn) = buildCoachExplanation(state, after, best, san)
-        CoachHint(best, san, eval, reasonId, reasonEn)
+        val report = BzoneCoach.explainMove(state, after, best, san)
+        CoachHint(best, san, evalWhite, report.first, report.second)
     }
 
-    suspend fun evaluateWhitePerspective(state: GameState): Int = withContext(Dispatchers.Default) {
-        val status = state.status
-        when (status) {
+    suspend fun evaluateWhitePerspective(
+        state: GameState,
+        profile: PersonalityProfile = PersonalityProfile.BZ_STRATEGIST,
+        weights: EvalWeights = EvalWeights.DEFAULT
+    ): Int = withContext(Dispatchers.Default) {
+        when (val status = state.status) {
             is GameStatus.Checkmate -> if (status.winner == PieceColor.WHITE) MATE_SCORE else -MATE_SCORE
             is GameStatus.VariantWin -> if (status.winner == PieceColor.WHITE) MATE_SCORE else -MATE_SCORE
             is GameStatus.Resigned -> if (status.winner == PieceColor.WHITE) MATE_SCORE else -MATE_SCORE
             is GameStatus.Timeout -> if (status.winner == PieceColor.WHITE) MATE_SCORE else -MATE_SCORE
             is GameStatus.Draw, is GameStatus.Stalemate -> 0
             else -> {
-                val score = evaluate(state, AiPersonality.BALANCED)
+                val score = evaluator.evaluateSideToMove(state, profile, weights)
                 if (state.sideToMove == PieceColor.WHITE) score else -score
             }
         }
@@ -250,19 +404,24 @@ class BzoneAiEngine {
         if (history.isEmpty()) return@withContext emptyList()
         val results = mutableListOf<MoveAnalysisItem>()
         history.forEachIndexed { idx, rec ->
+            currentCoroutineContext().ensureActive()
             val before = FenCodec.fromFen(rec.fenBefore, mode)
             val after = FenCodec.fromFen(rec.fenAfter, mode)
             val mover = rec.mover
 
-            val bestMove = chooseBestMove(before, AiDifficulty.EASY, AiPersonality.BALANCED)
+            val search = searchWithStats(
+                state = before,
+                profile = PersonalityProfile.BZ_MASTER,
+                weights = EvalWeights.DEFAULT,
+                level = BzoneAiLevel.APPRENTICE,
+                maxTimeMs = 260L,
+                maxDepthOverride = 2
+            )
+            val bestMove = search.bestMove
             val bestAfter = bestMove?.let { ChessEngine.makeMove(before, it) }
-            val bestEvalForMover = bestAfter?.let {
-                val e = evaluate(it, AiPersonality.BALANCED)
-                -e // since sideToMove flipped
-            } ?: 0
-
-            val actualEvalForMover = -evaluate(after, AiPersonality.BALANCED)
-            val beforeEvalForMover = evaluate(before, AiPersonality.BALANCED)
+            val bestEvalForMover = bestAfter?.let { -evaluator.evaluateSideToMove(it, PersonalityProfile.BZ_MASTER, EvalWeights.DEFAULT) } ?: 0
+            val actualEvalForMover = -evaluator.evaluateSideToMove(after, PersonalityProfile.BZ_MASTER, EvalWeights.DEFAULT)
+            val beforeEvalForMover = evaluator.evaluateSideToMove(before, PersonalityProfile.BZ_MASTER, EvalWeights.DEFAULT)
             val cpLoss = (bestEvalForMover - actualEvalForMover).coerceAtLeast(0)
 
             val label = when {
@@ -272,10 +431,7 @@ class BzoneAiEngine {
                 cpLoss < 240 -> "Mistake"
                 else -> "Blunder"
             }
-
-            val betterSan = if (label != "Best" && bestAfter != null) {
-                bestAfter.history.lastOrNull()?.san
-            } else null
+            val betterSan = if (label != "Best" && bestAfter != null) bestAfter.history.lastOrNull()?.san else null
 
             val evalBeforeW = if (mover == PieceColor.WHITE) beforeEvalForMover else -beforeEvalForMover
             val evalAfterW = if (mover == PieceColor.WHITE) actualEvalForMover else -actualEvalForMover
@@ -296,68 +452,119 @@ class BzoneAiEngine {
         results
     }
 
+    private fun extractPv(rootState: GameState, firstMove: ChessMove, maxPlies: Int): List<String> {
+        val pv = mutableListOf(firstMove.toUci())
+        var cur = ChessEngine.applyMoveRaw(rootState, firstMove)
+        for (i in 1 until maxPlies) {
+            val tt = transpositionTable[ZobristHash.compute(cur)] ?: break
+            val uci = tt.bestMoveUci ?: break
+            val legal = ChessEngine.generateLegalMoves(cur).firstOrNull { it.toUci() == uci } ?: break
+            pv.add(uci)
+            cur = ChessEngine.applyMoveRaw(cur, legal)
+        }
+        return pv
+    }
+
     private fun negamax(
         state: GameState,
-        depth: Int,
+        depthInit: Int,
         alphaInit: Int,
         betaInit: Int,
-        personality: AiPersonality,
-        ply: Int
+        profile: PersonalityProfile,
+        weights: EvalWeights,
+        ply: Int,
+        allowNull: Boolean = true
     ): Int {
         nodes++
         val status = ChessEngine.computeStatus(state)
-        if (status.isTerminal) return terminalScore(status, state.sideToMove, depth)
-        if (nodes % 256 == 0 && System.currentTimeMillis() >= deadlineMs) {
-            return evaluate(state, personality)
+        if (status.isTerminal) return terminalScore(status, state.sideToMove, depthInit)
+        if (nodes % 256L == 0L && (cancelled || System.currentTimeMillis() >= deadlineMs)) {
+            return evaluator.evaluateSideToMove(state, profile, weights)
         }
+
+        val isClassicLike = ChessEngine.isClassicOr960(state.mode) || state.mode == GameMode.THREE_CHECK
+        val inCheck = isClassicLike && ChessEngine.isKingInCheck(state, state.sideToMove)
+        // Check extension (+1 ply capped at ply < 10)
+        val depth = if (inCheck && ply < 10) depthInit + 1 else depthInit
+
         if (depth <= 0) {
             return if (state.mode == GameMode.CRAZYHOUSE || state.mode == GameMode.ATOMIC) {
-                evaluate(state, personality)
+                evaluator.evaluateSideToMove(state, profile, weights)
             } else {
-                quiescence(state, alphaInit, betaInit, personality, qDepth = 3)
+                quiescence(state, alphaInit, betaInit, profile, weights, qDepth = 3)
             }
         }
 
         var alpha = alphaInit
-        var beta = betaInit
+        val beta = betaInit
         val key = ZobristHash.compute(state)
         val cached = transpositionTable[key]
         if (cached != null && cached.key == key && cached.depth >= depth) {
             when (cached.flag) {
                 TT_EXACT -> return cached.score
                 TT_LOWER -> if (cached.score > alpha) alpha = cached.score
-                TT_UPPER -> if (cached.score < beta) beta = cached.score
+                TT_UPPER -> if (cached.score < beta) return cached.score
             }
             if (alpha >= beta) return cached.score
         }
 
+        // Null-Move Pruning (safe classic positions only, outside check and endgame)
+        if (allowNull && isClassicLike && !inCheck && depth >= 3 && ply > 0 && state.board.size > 10 && beta < MATE_SCORE - 100) {
+            val nullState = state.copy(
+                sideToMove = state.sideToMove.opposite(),
+                enPassantTarget = null
+            )
+            val nmpR = if (depth >= 5) 3 else 2
+            val nullScore = -negamax(nullState, depth - 1 - nmpR, -beta, -beta + 1, profile, weights, ply + 1, allowNull = false)
+            if (nullScore >= beta) return beta
+        }
+
         val rawMoves = ChessEngine.generateLegalMoves(state)
         if (rawMoves.isEmpty()) return 0
-
         val moves = orderMoves(state, rawMoves, cached?.bestMoveUci, ply).take(
             if (state.mode == GameMode.CRAZYHOUSE) 18 else 32
         )
 
         val alphaOrig = alpha
+        val sideIdx = if (state.sideToMove == PieceColor.WHITE) 0 else 1
         var best = -INF
         var bestUci: String? = null
-        for (move in moves) {
+        for ((moveIdx, move) in moves.withIndex()) {
             val after = ChessEngine.applyMoveRaw(state, move)
-            val score = -negamax(after, depth - 1, -beta, -alpha, personality, ply + 1)
+            val isQuiet = !move.isCapture && move.promotion == null && !move.isDrop
+            val givesCheck = isClassicLike && ChessEngine.isKingInCheck(after, after.sideToMove)
+
+            val score = if (moveIdx >= 4 && depth >= 3 && isQuiet && !inCheck && !givesCheck) {
+                // Late Move Reduction (LMR) with automatic full-depth re-search on improvement
+                val reduced = -negamax(after, depth - 2, -alpha - 1, -alpha, profile, weights, ply + 1, allowNull = true)
+                if (reduced > alpha) {
+                    -negamax(after, depth - 1, -beta, -alpha, profile, weights, ply + 1, allowNull = true)
+                } else {
+                    reduced
+                }
+            } else {
+                -negamax(after, depth - 1, -beta, -alpha, profile, weights, ply + 1, allowNull = true)
+            }
+
             if (score > best) {
                 best = score
                 bestUci = move.toUci()
             }
             if (score > alpha) alpha = score
             if (alpha >= beta) {
-                if (!move.isCapture && ply in killerMoves.indices) {
-                    killerMoves[ply][1] = killerMoves[ply][0]
-                    killerMoves[ply][0] = move.toUci()
+                if (isQuiet) {
+                    if (ply in killerMoves.indices) {
+                        killerMoves[ply][1] = killerMoves[ply][0]
+                        killerMoves[ply][0] = move.toUci()
+                    }
+                    val fIdx = (move.from.rank * state.width + move.from.file).coerceIn(0, 79)
+                    val tIdx = (move.to.rank * state.width + move.to.file).coerceIn(0, 79)
+                    historyTable[sideIdx][fIdx][tIdx] = (historyTable[sideIdx][fIdx][tIdx] + depth * depth).coerceAtMost(40_000)
                 }
                 break
             }
         }
-        if (transpositionTable.size < MAX_TT_ENTRIES) {
+        if (transpositionTable.size < maxTtEntries) {
             val flag = when {
                 best <= alphaOrig -> TT_UPPER
                 best >= beta -> TT_LOWER
@@ -368,17 +575,17 @@ class BzoneAiEngine {
         return best
     }
 
-    /** Capture-only horizon extension to eliminate tactical blunders at search leaves */
     private fun quiescence(
         state: GameState,
         alphaInit: Int,
         beta: Int,
-        personality: AiPersonality,
+        profile: PersonalityProfile,
+        weights: EvalWeights,
         qDepth: Int
     ): Int {
         nodes++
-        val standPat = evaluate(state, personality)
-        if (qDepth <= 0 || (nodes % 256 == 0 && System.currentTimeMillis() >= deadlineMs)) {
+        val standPat = evaluator.evaluateSideToMove(state, profile, weights)
+        if (qDepth <= 0 || (nodes % 256L == 0L && (cancelled || System.currentTimeMillis() >= deadlineMs))) {
             return standPat
         }
         var alpha = alphaInit
@@ -396,21 +603,19 @@ class BzoneAiEngine {
 
         for (mv in captures) {
             val after = ChessEngine.applyMoveRaw(state, mv)
-            val score = -quiescence(after, -beta, -alpha, personality, qDepth - 1)
+            val score = -quiescence(after, -beta, -alpha, profile, weights, qDepth - 1)
             if (score >= beta) return beta
             if (score > alpha) alpha = score
         }
         return alpha
     }
 
-    private fun terminalScore(status: GameStatus, perspective: PieceColor, depth: Int): Int {
-        return when (status) {
-            is GameStatus.Checkmate -> if (status.winner == perspective) MATE_SCORE + depth else -(MATE_SCORE + depth)
-            is GameStatus.VariantWin -> if (status.winner == perspective) MATE_SCORE + depth else -(MATE_SCORE + depth)
-            is GameStatus.Timeout -> if (status.winner == perspective) MATE_SCORE + depth else -(MATE_SCORE + depth)
-            is GameStatus.Resigned -> if (status.winner == perspective) MATE_SCORE + depth else -(MATE_SCORE + depth)
-            else -> 0
-        }
+    private fun terminalScore(status: GameStatus, perspective: PieceColor, depth: Int): Int = when (status) {
+        is GameStatus.Checkmate -> if (status.winner == perspective) MATE_SCORE + depth else -(MATE_SCORE + depth)
+        is GameStatus.VariantWin -> if (status.winner == perspective) MATE_SCORE + depth else -(MATE_SCORE + depth)
+        is GameStatus.Timeout -> if (status.winner == perspective) MATE_SCORE + depth else -(MATE_SCORE + depth)
+        is GameStatus.Resigned -> if (status.winner == perspective) MATE_SCORE + depth else -(MATE_SCORE + depth)
+        else -> 0
     }
 
     private fun orderMoves(
@@ -421,6 +626,7 @@ class BzoneAiEngine {
     ): List<ChessMove> {
         val k1 = if (ply in killerMoves.indices) killerMoves[ply][0] else null
         val k2 = if (ply in killerMoves.indices) killerMoves[ply][1] else null
+        val sideIdx = if (state.sideToMove == PieceColor.WHITE) 0 else 1
         return moves.sortedByDescending { move ->
             val uci = move.toUci()
             var score = 0
@@ -433,6 +639,10 @@ class BzoneAiEngine {
                 score += 750
             } else if (uci == k2) {
                 score += 700
+            } else if (!move.isDrop) {
+                val fIdx = (move.from.rank * state.width + move.from.file).coerceIn(0, 79)
+                val tIdx = (move.to.rank * state.width + move.to.file).coerceIn(0, 79)
+                score += (historyTable[sideIdx][fIdx][tIdx] / 60).coerceAtMost(500)
             }
             if (move.promotion != null) score += 800 + move.promotion.baseValue
             if (move.isCastleKingSide || move.isCastleQueenSide) score += 120
@@ -443,110 +653,25 @@ class BzoneAiEngine {
         }
     }
 
-    private fun evaluate(state: GameState, personality: AiPersonality): Int {
-        val side = state.sideToMove
-        var whiteScore = 0
-        val wCenterFactor = when (personality) {
-            AiPersonality.POSITIONAL -> 1.45f
-            AiPersonality.DEFENSIVE -> 0.9f
-            AiPersonality.AGGRESSIVE -> 1.15f
-            else -> 1.0f
-        }
-
-        val isAntichess = state.mode == GameMode.ANTICHESS
-
-        for ((sq, piece) in state.board) {
-            val sign = if (piece.color == PieceColor.WHITE) 1 else -1
-            var valPiece = if (isAntichess) -piece.type.baseValue / 2 else piece.type.baseValue
-
-            if (!isAntichess) {
-                val centerDist = abs(sq.file - (state.width - 1) / 2.0) + abs(sq.rank - (state.height - 1) / 2.0)
-                val centerBonus = ((6.0 - centerDist).coerceAtLeast(0.0) * 6.0 * wCenterFactor).toInt()
-                val advanceRank = if (piece.color == PieceColor.WHITE) sq.rank else (state.height - 1 - sq.rank)
-
-                when (piece.type) {
-                    PieceType.PAWN -> valPiece += advanceRank * 10 + centerBonus
-                    PieceType.KNIGHT -> valPiece += centerBonus * 2
-                    PieceType.BISHOP -> valPiece += centerBonus + (advanceRank * 3)
-                    PieceType.ROOK -> valPiece += if (advanceRank >= 6) 22 else 0
-                    PieceType.ARCHBISHOP, PieceType.CHANCELLOR -> valPiece += centerBonus + advanceRank * 4
-                    PieceType.QUEEN -> valPiece += if (state.fullMoveNumber > 6) centerBonus / 2 else 0
-                    PieceType.KING -> {
-                        if (state.mode == GameMode.KING_OF_THE_HILL) {
-                            val d = abs(sq.file - 3.5) + abs(sq.rank - 3.5)
-                            valPiece += ((7.0 - d) * 45).toInt()
-                        } else if (state.mode == GameMode.RACING_KINGS) {
-                            valPiece += advanceRank * 120
-                        } else if (state.fullMoveNumber < 16) {
-                            // King safety: reward staying on back rank & away from center
-                            valPiece += if (advanceRank == 0 && (sq.file <= 2 || sq.file >= 6)) 35 else -advanceRank * 15
-                        }
-                    }
-                }
-                if (piece.isEvolved) valPiece += 90
-            }
-            whiteScore += sign * valPiece
-        }
-
-        // Crazyhouse pocket bonus
-        if (state.mode == GameMode.CRAZYHOUSE) {
-            whiteScore += state.whitePocket.sumOf { (it.baseValue * 0.72).toInt() }
-            whiteScore -= state.blackPocket.sumOf { (it.baseValue * 0.72).toInt() }
-        }
-
-        // Three-check bonus
-        if (state.mode == GameMode.THREE_CHECK) {
-            whiteScore += state.whiteChecksGiven * 220
-            whiteScore -= state.blackChecksGiven * 220
-        }
-
-        // Aggressive / Defensive personality tilt
-        when (personality) {
-            AiPersonality.AGGRESSIVE -> {
-                if (ChessEngine.isKingInCheck(state, PieceColor.BLACK)) whiteScore += 45
-                if (ChessEngine.isKingInCheck(state, PieceColor.WHITE)) whiteScore -= 45
-            }
-            AiPersonality.TACTICAL -> {
-                whiteScore += (state.capturedByWhite.size - state.capturedByBlack.size) * 18
-            }
-            else -> Unit
-        }
-
-        return if (side == PieceColor.WHITE) whiteScore else -whiteScore
-    }
-
-    private fun buildCoachExplanation(
-        before: GameState,
-        after: GameState,
-        move: ChessMove,
-        san: String
-    ): Pair<String, String> = when {
-        after.status is GameStatus.Checkmate ->
-            "Langkah $san menghasilkan skakmat langsung!" to "$san delivers immediate checkmate!"
-        after.status is GameStatus.Check ->
-            "Langkah $san menekan raja lawan dengan skak dan mengambil tempo." to "$san puts the king in check and gains tempo."
-        move.isCastleKingSide || move.isCastleQueenSide ->
-            "Rokade ($san) mengamankan raja sekaligus mengaktifkan benteng." to "Castling ($san) secures your king and activates the rook."
-        move.promotion != null ->
-            "Promosi pion ($san) secara drastis meningkatkan keunggulan material." to "Promoting ($san) creates a decisive material advantage."
-        move.isCapture -> {
-            val captured = before.board[move.to]?.type
-            val nameId = captured?.displayNameId ?: "bidak"
-            val nameEn = captured?.displayNameEn ?: "a piece"
-            "Langkah $san menangkap $nameId lawan dan memperkuat kendali posisi." to "$san captures enemy $nameEn and improves positional control."
-        }
-        move.to in listOf(Square(3, 3), Square(4, 3), Square(3, 4), Square(4, 4)) ->
-            "Langkah $san menguasai pusat papan untuk membuka ruang serang." to "$san fights for the center and improves piece activity."
-        else ->
-            "Langkah $san mengembangkan koordinasi bidak secara solid." to "$san improves piece coordination solidly."
-    }
-
     companion object {
         private const val INF = 1_000_000
         private const val MATE_SCORE = 50_000
-        private const val MAX_TT_ENTRIES = 32_768
+        private const val DEFAULT_MAX_TT_ENTRIES = 24_576
         private const val TT_EXACT = 0
         private const val TT_LOWER = 1
         private const val TT_UPPER = 2
+
+        /** Maps AiDifficulty.ADAPTIVE to a concrete difficulty level based on local adaptive rating (1..6). */
+        fun resolveEffectiveDifficulty(requested: AiDifficulty, adaptiveLevel: Int): AiDifficulty {
+            if (requested != AiDifficulty.ADAPTIVE) return requested
+            return when (adaptiveLevel.coerceIn(1, 6)) {
+                1 -> AiDifficulty.BEGINNER
+                2 -> AiDifficulty.EASY
+                3 -> AiDifficulty.MEDIUM
+                4 -> AiDifficulty.HARD
+                5 -> AiDifficulty.EXPERT
+                else -> AiDifficulty.MASTER
+            }
+        }
     }
 }

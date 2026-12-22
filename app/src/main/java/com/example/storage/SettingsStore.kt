@@ -49,6 +49,19 @@ class SettingsStore(private val context: Context) {
         val LANGUAGE = stringPreferencesKey("language")
         val BATTERY_SAVER = booleanPreferencesKey("battery_saver")
         val SHOW_EVAL_BAR = booleanPreferencesKey("show_eval_bar")
+        val SHOW_COORDS = booleanPreferencesKey("show_coords")
+        val AUDIO_MUTED = booleanPreferencesKey("audio_muted")
+        val ADAPTIVE_AI_LEVEL = intPreferencesKey("adaptive_ai_level")
+        val LIGHT_MODE = booleanPreferencesKey("light_mode")
+        val PERF_PROFILE = stringPreferencesKey("perf_profile")
+        val BZONE_LEVEL = intPreferencesKey("bzone_level")
+        val ACTIVE_AI_ID = stringPreferencesKey("active_ai_id")
+        val LOCK_DIFF = booleanPreferencesKey("lock_diff")
+        val COMPETITIVE_MODE = booleanPreferencesKey("competitive_mode")
+        val LEARNING_ENABLED = booleanPreferencesKey("learning_enabled")
+        val COORD_STYLE = stringPreferencesKey("coord_style")
+        val PIECE_LABEL_STYLE = stringPreferencesKey("piece_label_style")
+        val ID_NOTATION = booleanPreferencesKey("id_notation")
     }
 
     val settingsFlow: Flow<PlayerSettings> = context.dataStore.data.map { p ->
@@ -63,13 +76,16 @@ class SettingsStore(private val context: Context) {
             fpsLimit = p[Keys.FPS_LIMIT] ?: 60,
             aiDifficulty = enumOrDefault(p[Keys.AI_DIFFICULTY], AiDifficulty.MEDIUM),
             aiPersonality = enumOrDefault(p[Keys.AI_PERSONALITY], AiPersonality.BALANCED),
+            adaptiveAiLevel = (p[Keys.ADAPTIVE_AI_LEVEL] ?: 2).coerceIn(1, 6),
             showLegalHints = p[Keys.LEGAL_HINTS] ?: true,
+            showCoordinates = p[Keys.SHOW_COORDS] ?: true,
             autoRotateBoard = p[Keys.AUTO_ROTATE] ?: false,
             confirmMove = p[Keys.CONFIRM_MOVE] ?: false,
             defaultMode = enumOrDefault(p[Keys.DEFAULT_MODE], GameMode.STANDARD),
             masterVolume = p[Keys.MASTER_VOL] ?: 0.8f,
             sfxVolume = p[Keys.SFX_VOL] ?: 0.9f,
             ambientVolume = p[Keys.AMBIENT_VOL] ?: 0.35f,
+            audioMuted = p[Keys.AUDIO_MUTED] ?: false,
             vibrationEnabled = p[Keys.VIBRATION] ?: true,
             reduceAnimations = p[Keys.REDUCE_ANIM] ?: false,
             reduceTransparency = p[Keys.REDUCE_TRANS] ?: false,
@@ -77,7 +93,17 @@ class SettingsStore(private val context: Context) {
             largeText = p[Keys.LARGE_TEXT] ?: false,
             language = AppLanguage.entries.firstOrNull { it.code == p[Keys.LANGUAGE] } ?: AppLanguage.ID,
             batterySaver = p[Keys.BATTERY_SAVER] ?: false,
-            showEvalBar = p[Keys.SHOW_EVAL_BAR] ?: true
+            showEvalBar = p[Keys.SHOW_EVAL_BAR] ?: true,
+            isLightMode = p[Keys.LIGHT_MODE] ?: false,
+            performanceProfileId = p[Keys.PERF_PROFILE] ?: "BALANCED",
+            bzoneLevelIndex = (p[Keys.BZONE_LEVEL] ?: 5).coerceIn(1, 10),
+            activeAiProfileId = p[Keys.ACTIVE_AI_ID] ?: "bz_strategist",
+            lockDifficulty = p[Keys.LOCK_DIFF] ?: false,
+            competitiveMode = p[Keys.COMPETITIVE_MODE] ?: false,
+            learningEnabled = p[Keys.LEARNING_ENABLED] ?: true,
+            coordinateStyle = p[Keys.COORD_STYLE] ?: "OUTER_BOLD",
+            pieceLabelStyle = p[Keys.PIECE_LABEL_STYLE] ?: "OFF",
+            useIndonesianNotation = p[Keys.ID_NOTATION] ?: false
         )
     }
 
@@ -93,13 +119,16 @@ class SettingsStore(private val context: Context) {
             p[Keys.FPS_LIMIT] = s.fpsLimit
             p[Keys.AI_DIFFICULTY] = s.aiDifficulty.name
             p[Keys.AI_PERSONALITY] = s.aiPersonality.name
+            p[Keys.ADAPTIVE_AI_LEVEL] = s.adaptiveAiLevel.coerceIn(1, 6)
             p[Keys.LEGAL_HINTS] = s.showLegalHints
+            p[Keys.SHOW_COORDS] = s.showCoordinates
             p[Keys.AUTO_ROTATE] = s.autoRotateBoard
             p[Keys.CONFIRM_MOVE] = s.confirmMove
             p[Keys.DEFAULT_MODE] = s.defaultMode.name
             p[Keys.MASTER_VOL] = s.masterVolume
             p[Keys.SFX_VOL] = s.sfxVolume
             p[Keys.AMBIENT_VOL] = s.ambientVolume
+            p[Keys.AUDIO_MUTED] = s.audioMuted
             p[Keys.VIBRATION] = s.vibrationEnabled
             p[Keys.REDUCE_ANIM] = s.reduceAnimations
             p[Keys.REDUCE_TRANS] = s.reduceTransparency
@@ -108,6 +137,16 @@ class SettingsStore(private val context: Context) {
             p[Keys.LANGUAGE] = s.language.code
             p[Keys.BATTERY_SAVER] = s.batterySaver
             p[Keys.SHOW_EVAL_BAR] = s.showEvalBar
+            p[Keys.LIGHT_MODE] = s.isLightMode
+            p[Keys.PERF_PROFILE] = s.performanceProfileId
+            p[Keys.BZONE_LEVEL] = s.bzoneLevelIndex.coerceIn(1, 10)
+            p[Keys.ACTIVE_AI_ID] = s.activeAiProfileId
+            p[Keys.LOCK_DIFF] = s.lockDifficulty
+            p[Keys.COMPETITIVE_MODE] = s.competitiveMode
+            p[Keys.LEARNING_ENABLED] = s.learningEnabled
+            p[Keys.COORD_STYLE] = s.coordinateStyle
+            p[Keys.PIECE_LABEL_STYLE] = s.pieceLabelStyle
+            p[Keys.ID_NOTATION] = s.useIndonesianNotation
         }
     }
 

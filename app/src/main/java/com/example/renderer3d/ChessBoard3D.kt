@@ -52,8 +52,10 @@ import kotlin.math.sqrt
 class Camera3DController {
     internal var onReset: (() -> Unit)? = null
     internal var onToggleTopDown: ((Boolean) -> Unit)? = null
+    internal var onSetPitchPreset: ((Float) -> Unit)? = null
     fun resetCamera() = onReset?.invoke() ?: Unit
     fun setTopDown(topDown: Boolean) = onToggleTopDown?.invoke(topDown) ?: Unit
+    fun setPitchPreset(degrees: Float) = onSetPitchPreset?.invoke(degrees) ?: Unit
 }
 
 @Composable
@@ -65,6 +67,8 @@ fun ChessBoard3D(
     pieceTheme: PieceTheme = PieceTheme.CLASSIC_STAUNTON,
     flipped: Boolean,
     showLegalHints: Boolean,
+    showCoordinates: Boolean = true,
+    fpsLimit: Int = 60,
     viewerColor: PieceColor = PieceColor.WHITE,
     autoOrbit: Boolean = false,
     shadowsEnabled: Boolean = true,
@@ -83,6 +87,8 @@ fun ChessBoard3D(
             pieceTheme = pieceTheme,
             flipped = flipped,
             showLegalHints = showLegalHints,
+            showCoordinates = showCoordinates,
+            fpsLimit = fpsLimit,
             viewerColor = viewerColor,
             autoOrbit = autoOrbit,
             shadowsEnabled = shadowsEnabled,
@@ -96,6 +102,8 @@ fun ChessBoard3D(
     holder.pieceTheme = pieceTheme
     holder.flipped = flipped
     holder.showLegalHints = showLegalHints
+    holder.showCoordinates = showCoordinates
+    holder.fpsLimit = fpsLimit
     holder.viewerColor = viewerColor
     holder.autoOrbit = autoOrbit
     holder.shadowsEnabled = shadowsEnabled
@@ -111,6 +119,7 @@ fun ChessBoard3D(
             ChessTextureView(ctx, holder).also { view ->
                 cameraController?.onReset = { view.resetCamera() }
                 cameraController?.onToggleTopDown = { td -> view.setTopDown(td) }
+                cameraController?.onSetPitchPreset = { deg -> view.setPitchPreset(deg) }
             }
         },
         update = { view ->
@@ -136,6 +145,8 @@ private class SceneStateHolder(
     @Volatile var pieceTheme: PieceTheme,
     @Volatile var flipped: Boolean,
     @Volatile var showLegalHints: Boolean,
+    @Volatile var showCoordinates: Boolean = true,
+    @Volatile var fpsLimit: Int = 60,
     @Volatile var viewerColor: PieceColor,
     @Volatile var autoOrbit: Boolean,
     @Volatile var shadowsEnabled: Boolean,
@@ -209,11 +220,13 @@ private class ChessTextureView(
         val startTask = Runnable {
             pendingStart = null
             if (!isAvailable || surfaceTexture !== surface) return@Runnable
-            val baseInterval = when (holder.quality) {
+            val qualityInterval = when (holder.quality) {
                 GraphicsQuality.LOW -> 33L
                 GraphicsQuality.MEDIUM -> 22L
                 GraphicsQuality.HIGH -> 16L
             }
+            val fpsInterval = if (holder.fpsLimit <= 30) 33L else 16L
+            val baseInterval = maxOf(qualityInterval, fpsInterval)
             val thread = GLRenderThread(
                 surfaceTexture = surface,
                 initialWidth = width,
@@ -269,6 +282,10 @@ private class ChessTextureView(
 
     fun setTopDown(topDown: Boolean) {
         glThread?.enqueue { renderer.setTopDown(topDown) }
+    }
+
+    fun setPitchPreset(degrees: Float) {
+        glThread?.enqueue { renderer.setPitchPreset(degrees) }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -329,6 +346,7 @@ private class GLRenderThread(
     @Volatile private var height = initialHeight
     @Volatile private var sizeDirty = true
     @Volatile private var releaseSurface = false
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
     private val pauseLock = Object()
 
     fun enqueue(task: Runnable) {
@@ -386,7 +404,7 @@ private class GLRenderThread(
             )
             val configs = arrayOfNulls<EGLConfig>(1)
             val numConfig = IntArray(1)
-            if (!egl.eglChooseConfig(display, configSpec, configs, 1, numConfig) || numConfig[0] == null) {
+            if (!egl.eglChooseConfig(display, configSpec, configs, 1, numConfig) || numConfig[0] == 0 || configs[0] == null) {
                 onInitFailed?.invoke()
                 return
             }
@@ -534,7 +552,7 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
 
     fun onSurfaceCreated() {
         // Match V3 Grandmaster studio background #171715
-        GLES20.glClearColor(0.090f, 0.090f, 0.082f, 1.0f)
+        GLES20.glClearColor(0.063f, 0.082f, 0.114f, 1.0f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
@@ -645,6 +663,17 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
             if (viewportAspect < 1.0f) 13.6f else 12.4f
         } else {
             if (viewportAspect < 1.0f) 13.4f else 12.0f
+        }
+        animatingCamera = true
+    }
+
+    fun setPitchPreset(degrees: Float) {
+        val clamped = degrees.coerceIn(24f, 88f)
+        targetPitchDeg = clamped
+        targetDistance = when {
+            clamped >= 80f -> if (viewportAspect < 1.0f) 13.6f else 12.4f
+            clamped <= 34f -> if (viewportAspect < 1.0f) 13.8f else 12.2f
+            else -> if (viewportAspect < 1.0f) 13.4f else 12.0f
         }
         animatingCamera = true
     }
@@ -769,17 +798,19 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         // Thin champagne/accent trim rim
         drawMesh(boxMesh, 0f, -0.07f, 0f, bw + 0.16f, 0.06f, bh + 0.16f, pal.glAccentRgb, 0.78f)
         // Minimal brass coordinate inlay ticks along the walnut frame edges
-        val frameEdgeZ = halfH + 0.68f
-        val frameEdgeX = halfW + 0.68f
-        for (f in 0 until gs.width) {
-            val wx = f - halfW
-            drawMesh(boxMesh, wx, -0.075f, frameEdgeZ, 0.24f, 0.025f, 0.07f, tickColor, 0.72f)
-            drawMesh(boxMesh, wx, -0.075f, -frameEdgeZ, 0.24f, 0.025f, 0.07f, tickColor, 0.72f)
-        }
-        for (r in 0 until gs.height) {
-            val wz = halfH - r
-            drawMesh(boxMesh, -frameEdgeX, -0.075f, wz, 0.07f, 0.025f, 0.24f, tickColor, 0.72f)
-            drawMesh(boxMesh, frameEdgeX, -0.075f, wz, 0.07f, 0.025f, 0.24f, tickColor, 0.72f)
+        if (holder.showCoordinates) {
+            val frameEdgeZ = halfH + 0.68f
+            val frameEdgeX = halfW + 0.68f
+            for (f in 0 until gs.width) {
+                val wx = f - halfW
+                drawMesh(boxMesh, wx, -0.075f, frameEdgeZ, 0.24f, 0.025f, 0.07f, tickColor, 0.72f)
+                drawMesh(boxMesh, wx, -0.075f, -frameEdgeZ, 0.24f, 0.025f, 0.07f, tickColor, 0.72f)
+            }
+            for (r in 0 until gs.height) {
+                val wz = halfH - r
+                drawMesh(boxMesh, -frameEdgeX, -0.075f, wz, 0.07f, 0.025f, 0.24f, tickColor, 0.72f)
+                drawMesh(boxMesh, frameEdgeX, -0.075f, wz, 0.07f, 0.025f, 0.24f, tickColor, 0.72f)
+            }
         }
 
         val lastMove = gs.lastMove()

@@ -44,6 +44,8 @@ import com.example.ui.theme.AmberWarn
 import com.example.ui.theme.CrimsonCheck
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldWin
+import com.example.ui.theme.GrandmasterBg
+import com.example.ui.theme.GrandmasterDivider
 import com.example.ui.theme.PearlWhite
 import com.example.ui.theme.RoyalViolet
 import com.example.ui.theme.SoftSilver
@@ -104,13 +106,13 @@ fun OpeningTrainerScreen(
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = ElectricCyan.copy(alpha = 0.2f),
                         selectedLabelColor = PearlWhite,
-                        containerColor = Color(0xFF171715),
+                        containerColor = GrandmasterBg,
                         labelColor = SoftSilver
                     ),
                     border = FilterChipDefaults.filterChipBorder(
                         enabled = true,
                         selected = sel,
-                        borderColor = Color(0xFF3A3730),
+                        borderColor = GrandmasterDivider,
                         selectedBorderColor = ElectricCyan.copy(alpha = 0.65f)
                     )
                 )
@@ -159,6 +161,8 @@ fun OpeningTrainerScreen(
                 pieceTheme = settings.pieceTheme,
                 flipped = false,
                 showLegalHints = true,
+                showCoordinates = settings.showCoordinates,
+                reduceAnimations = settings.reduceAnimations,
                 hintMove = hintMove,
                 onSquareTap = onSquareTap,
                 modifier = Modifier.fillMaxWidth()

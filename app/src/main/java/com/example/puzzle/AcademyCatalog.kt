@@ -1,0 +1,110 @@
+package com.example.puzzle
+
+import com.example.core.model.AcademyLesson
+
+object AcademyCatalog {
+    val LESSONS: List<AcademyLesson> = listOf(
+        AcademyLesson(
+            id = "acad_moves_01",
+            moduleTag = "Dasar",
+            titleId = "Gerakan Pion & Kontrol Pusat",
+            titleEn = "Pawn Movement & Center Control",
+            summaryId = "Pion melangkah maju satu petak, atau dua petak dari baris awal. Menguasai petak tengah memberi ruang bagi bidak lain.",
+            summaryEn = "Pawns step forward one square, or two from the starting rank. Controlling the center unlocks piece mobility.",
+            instructionId = "Dorong pion e2 maju ke e4 atau e3 untuk membuka permainan.",
+            instructionEn = "Push the e2 pawn forward to e4 or e3 to open the game.",
+            fen = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1",
+            acceptedMovesUci = listOf("e2e4", "e2e3"),
+            hintId = "Ketuk pion di e2 lalu pilih e4.",
+            hintEn = "Tap the e2 pawn and move it to e4.",
+            completionId = "Bagus! Pion e4 menguasai petak d5 dan f5 serta membuka jalur gajah dan menteri.",
+            completionEn = "Great! Moving the e-pawn opens lines for your bishop and queen.",
+            xpReward = 30
+        ),
+        AcademyLesson(
+            id = "acad_castle_02",
+            moduleTag = "Aturan Khusus",
+            titleId = "Rokade (Castling)",
+            titleEn = "Castling Safety",
+            summaryId = "Rokade memindahkan raja dua petak menuju benteng dan menempatkan benteng di sebelahnya dalam satu langkah.",
+            summaryEn = "Castling moves the king two squares toward a rook and jumps the rook beside it in one move.",
+            instructionId = "Lakukan rokade pendek (ke g1) atau panjang (ke c1).",
+            instructionEn = "Castle kingside (to g1) or queenside (to c1).",
+            fen = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1",
+            acceptedMovesUci = listOf("e1g1", "e1c1"),
+            hintId = "Ketuk Raja di e1 lalu ketuk g1 atau c1.",
+            hintEn = "Tap your King on e1, then tap g1 or c1.",
+            completionId = "Sempurna! Rokade mengamankan raja di tepi papan dan langsung mengaktifkan benteng.",
+            completionEn = "Perfect! Castling tucks your king away safely and activates the rook.",
+            xpReward = 35
+        ),
+        AcademyLesson(
+            id = "acad_enpassant_03",
+            moduleTag = "Aturan Khusus",
+            titleId = "Tangkapan En Passant",
+            titleEn = "En Passant Capture",
+            summaryId = "Saat pion lawan melangkah dua petak melewati pionmu di baris ke-5, pionmu boleh menangkapnya secara diagonal.",
+            summaryEn = "When an enemy pawn jumps two squares past your 5th-rank pawn, you may capture it en passant immediately.",
+            instructionId = "Tangkap pion Hitam d5 secara en passant dengan pion e5 menuju d6.",
+            instructionEn = "Capture the Black d5 pawn en passant by moving e5 to d6.",
+            fen = "rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 2",
+            acceptedMovesUci = listOf("e5d6"),
+            hintId = "Ketuk pion di e5 lalu pilih kotak d6.",
+            hintEn = "Tap the e5 pawn and capture on d6.",
+            completionId = "Tepat! En passant hanya berlaku tepat pada giliran berikutnya setelah pion lawan maju dua petak.",
+            completionEn = "Exact! En passant is only legal on the very next turn after the double pawn push.",
+            xpReward = 40
+        ),
+        AcademyLesson(
+            id = "acad_opening_04",
+            moduleTag = "Pembukaan",
+            titleId = "Prinsip Pengembangan Bidak",
+            titleEn = "Opening Development",
+            summaryId = "Pada fase pembukaan, kembangkan kuda dan gajah menuju pusat papan sebelum menggerakkan menteri terlalu awal.",
+            summaryEn = "In the opening, develop knights and bishops toward the center before bringing out the queen.",
+            instructionId = "Kembangkan bidak dengan langkah aktif seperti Nf3, Nc3, Bc4, atau d4.",
+            instructionEn = "Develop actively with Nf3, Nc3, Bc4, or strike the center with d4.",
+            fen = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2",
+            acceptedMovesUci = listOf("g1f3", "b1c3", "f1c4", "d2d4"),
+            hintId = "Coba keluarkan kuda dari g1 ke f3.",
+            hintEn = "Try developing the knight from g1 to f3.",
+            completionId = "Bagus! Pengembangan cepat membantu Anda mengendalikan pusat dan siap melakukan rokade.",
+            completionEn = "Well played! Rapid development fights for the center and prepares castling.",
+            xpReward = 35
+        ),
+        AcademyLesson(
+            id = "acad_tactics_05",
+            moduleTag = "Taktik",
+            titleId = "Taktik Garpu Kuda (Fork)",
+            titleEn = "Royal Knight Fork",
+            summaryId = "Garpu adalah satu langkah yang menyerang dua bidak penting sekaligus—raja dan benteng adalah target klasik.",
+            summaryEn = "A fork attacks two valuable targets at once—forking the king and rook is a classic winning tactic.",
+            instructionId = "Lompatkan kuda e5 ke f7 untuk menyerang raja dan benteng secara bersamaan.",
+            instructionEn = "Jump the e5 knight to f7 to fork the king and rook simultaneously.",
+            fen = "3k3r/8/8/4N3/8/8/8/4K3 w - - 0 1",
+            acceptedMovesUci = listOf("e5f7"),
+            hintId = "Dari e5, kuda dapat melompat ke f7 dengan skak.",
+            hintEn = "From e5, the knight leaps to f7 with check.",
+            completionId = "Mantap! Setelah raja Hitam menyelamatkan diri, benteng h8 jatuh gratis.",
+            completionEn = "Nice! Once Black's king moves away, the rook on h8 is yours.",
+            xpReward = 45
+        ),
+        AcademyLesson(
+            id = "acad_endgame_06",
+            moduleTag = "Endgame",
+            titleId = "Skakmat Dasar Menteri & Raja",
+            titleEn = "Basic Queen Mate",
+            summaryId = "Dengan dukungan raja di dekat raja lawan, menteri dapat mengunci seluruh pelarian di tepi papan.",
+            summaryEn = "With your king supporting closely, the queen seals every escape square along the edge.",
+            instructionId = "Berikan skakmat satu langkah dengan membawa menteri ke e8.",
+            instructionEn = "Deliver checkmate in one move by sliding the queen to e8.",
+            fen = "6k1/8/6K1/8/8/8/4Q3/8 w - - 0 1",
+            acceptedMovesUci = listOf("e2e8"),
+            hintId = "Gerakkan menteri dari e2 sepanjang lajur e ke e8.",
+            hintEn = "Slide the queen up the e-file from e2 to e8.",
+            completionId = "Selesai! Raja Putih di g6 melindungi ruang depan sementara menteri mengunci baris ke-8.",
+            completionEn = "Checkmate! Your king on g6 traps Black while the queen covers the 8th rank.",
+            xpReward = 45
+        )
+    )
+}

@@ -22,10 +22,17 @@ class BzoneAudio(private val context: Context) {
     var sfxVolume: Float = 0.9f
     var ambientVolume: Float = 0.35f
     var vibrationEnabled: Boolean = true
+    @Volatile var muted: Boolean = false
     @Volatile private var ambientRunning = false
 
+    fun playSelect() {
+        if (muted) return
+        playWoodKnockSequence(listOf(Knock(freqHz = 760.0, durationSec = 0.018, gain = 0.25, noiseAmount = 0.12)))
+        vibrate(6)
+    }
+
     fun updateAmbient(enabled: Boolean) {
-        val vol = (masterVolume * ambientVolume).coerceIn(0f, 1f)
+        val vol = if (muted) 0f else (masterVolume * ambientVolume).coerceIn(0f, 1f)
         synchronized(this) {
             if (!enabled || vol < 0.03f) {
                 ambientRunning = false
@@ -137,10 +144,17 @@ class BzoneAudio(private val context: Context) {
         vibrate(35)
     }
 
+    fun playLowTimeTick() {
+        if (muted) return
+        playToneSequence(listOf(Tone(980.0, 0.032, 0.34)))
+        vibrate(10)
+    }
+
     private data class Tone(val freqHz: Double, val durationSec: Double, val gain: Double)
     private data class Knock(val freqHz: Double, val durationSec: Double, val gain: Double, val noiseAmount: Double)
 
     private fun playWoodKnockSequence(knocks: List<Knock>) {
+        if (muted) return
         val vol = (masterVolume * sfxVolume).coerceIn(0f, 1f)
         if (vol < 0.02f) return
         scope.launch {
@@ -198,6 +212,7 @@ class BzoneAudio(private val context: Context) {
     }
 
     private fun playToneSequence(tones: List<Tone>) {
+        if (muted) return
         val vol = (masterVolume * sfxVolume).coerceIn(0f, 1f)
         if (vol < 0.02f) return
         scope.launch {

@@ -91,21 +91,23 @@ fun LiquidGlassBackground(
     content: @Composable BoxScope.() -> Unit
 ) {
     val config = LocalGlassConfig.current
+    val bgColor = MaterialTheme.colorScheme.background
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(GrandmasterBg)
+            .background(bgColor)
     ) {
         if (!config.highContrast) {
+            val halo = if (config.isLightMode) Color(0xFFDCEAF3) else Color(0xFF1A2535)
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFF23211C), Color.Transparent),
-                        center = Offset(size.width * 0.5f, size.height * 0.16f),
+                        colors = listOf(halo, Color.Transparent),
+                        center = Offset(size.width * 0.5f, size.height * 0.14f),
                         radius = size.width * 0.85f
                     ),
                     radius = size.width * 0.85f,
-                    center = Offset(size.width * 0.5f, size.height * 0.16f)
+                    center = Offset(size.width * 0.5f, size.height * 0.14f)
                 )
             }
         }
@@ -128,11 +130,11 @@ fun LiquidGlassCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val config = LocalGlassConfig.current
-    val fill = if (config.highContrast) HighContrastSurface else GrandmasterSurface
+    val fill = if (config.highContrast && !config.isLightMode) HighContrastSurface else MaterialTheme.colorScheme.surface
     val border = when {
-        config.highContrast -> HighContrastBorder
+        config.highContrast -> MaterialTheme.colorScheme.outline
         accentBorder -> accentColor.copy(alpha = 0.65f)
-        else -> GrandmasterDivider
+        else -> MaterialTheme.colorScheme.outline
     }
     val clickMod = if (onClick != null) {
         Modifier.clickable(
@@ -184,20 +186,24 @@ fun LiquidGlassButton(
         label = "btnScale"
     )
     val shape = RoundedCornerShape(14.dp)
+    val surfaceSec = MaterialTheme.colorScheme.surfaceVariant
+    val dividerColor = MaterialTheme.colorScheme.outline
+    val textPrimary = MaterialTheme.colorScheme.onSurface
+    val onAccent = if (config.isLightMode) Color.White else GrandmasterBg
     val container = when {
-        !enabled -> GrandmasterSurfaceSecondary.copy(alpha = 0.55f)
+        !enabled -> surfaceSec.copy(alpha = 0.55f)
         primary -> accentColor
-        else -> GrandmasterSurfaceSecondary
+        else -> surfaceSec
     }
     val borderColor = when {
-        !enabled -> GrandmasterDivider.copy(alpha = 0.6f)
+        !enabled -> dividerColor.copy(alpha = 0.6f)
         primary -> Color.Transparent
-        else -> GrandmasterDivider
+        else -> dividerColor
     }
     val contentColor = when {
         !enabled -> GrandmasterTextMuted
-        primary -> GrandmasterBg
-        else -> GrandmasterTextPrimary
+        primary -> onAccent
+        else -> textPrimary
     }
 
     Box(
@@ -276,10 +282,20 @@ fun FloatingGlassDock(
                 .fillMaxWidth()
                 .height(62.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(if (solidFallback) GrandmasterSurface else GrandmasterGlassSurface)
+                .background(
+                    when {
+                        solidFallback -> MaterialTheme.colorScheme.surface
+                        config.isLightMode -> Color(0xE8FFFFFF)
+                        else -> GrandmasterGlassSurface
+                    }
+                )
                 .border(
                     width = if (config.highContrast) 1.5.dp else 1.dp,
-                    color = if (config.highContrast) HighContrastBorder else GrandmasterGlassBorder,
+                    color = when {
+                        config.highContrast -> MaterialTheme.colorScheme.outline
+                        config.isLightMode -> Color(0x330E6C8E)
+                        else -> GrandmasterGlassBorder
+                    },
                     shape = RoundedCornerShape(20.dp)
                 )
                 .padding(horizontal = 6.dp, vertical = 5.dp)
@@ -336,7 +352,7 @@ fun FloatingGlassDock(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                             ),
-                            color = if (selected) GrandmasterTextPrimary else GrandmasterTextSecondary,
+                            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -375,7 +391,7 @@ fun GlassNavigationBar(
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineLarge,
-                color = GrandmasterTextPrimary,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -383,7 +399,7 @@ fun GlassNavigationBar(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = GrandmasterTextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -412,17 +428,17 @@ fun GlassIconCircleButton(
             .size(48.dp)
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
         shape = CircleShape,
-        color = if (active) accentColor.copy(alpha = 0.16f) else GrandmasterSurface,
+        color = if (active) accentColor.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             1.dp,
-            if (active) accentColor.copy(alpha = 0.7f) else GrandmasterDivider
+            if (active) accentColor.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline
         )
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = if (active) accentColor else GrandmasterTextPrimary,
+                tint = if (active) accentColor else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -444,8 +460,8 @@ fun GlassSegmentedControl(
             .fillMaxWidth()
             .height(48.dp)
             .clip(shape)
-            .background(GrandmasterBg)
-            .border(1.dp, GrandmasterDivider, shape)
+            .background(MaterialTheme.colorScheme.background)
+            .border(1.dp, MaterialTheme.colorScheme.outline, shape)
             .padding(3.dp)
     ) {
         val segWidth = maxWidth / options.size.coerceAtLeast(1)
@@ -460,8 +476,8 @@ fun GlassSegmentedControl(
                 .width(segWidth)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(9.dp))
-                .background(GrandmasterSurfaceSecondary)
-                .border(1.dp, GrandmasterAccent.copy(alpha = 0.35f), RoundedCornerShape(9.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(9.dp))
         )
         Row(modifier = Modifier.fillMaxSize()) {
             options.forEachIndexed { idx, label ->
@@ -480,7 +496,7 @@ fun GlassSegmentedControl(
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                         ),
-                        color = if (selected) GrandmasterTextPrimary else GrandmasterTextSecondary,
+                        color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -550,13 +566,13 @@ fun GlassToggle(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
-                color = GrandmasterTextPrimary
+                color = MaterialTheme.colorScheme.onSurface
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = GrandmasterTextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -621,7 +637,7 @@ fun GlassModal(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xA60E0E0C))
+                .background(Color(0xB3090D14))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -639,8 +655,12 @@ fun GlassModal(
                         onClick = {}
                     ),
                 shape = RoundedCornerShape(20.dp),
-                color = if (config.reduceTransparency) GrandmasterSurface else Color(0xF024231F),
-                border = BorderStroke(1.dp, GrandmasterGlassBorder)
+                color = when {
+                    config.reduceTransparency -> MaterialTheme.colorScheme.surface
+                    config.isLightMode -> Color(0xF5FFFFFF)
+                    else -> Color(0xF01B2330)
+                },
+                border = BorderStroke(1.dp, if (config.isLightMode) MaterialTheme.colorScheme.outline else GrandmasterGlassBorder)
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
@@ -662,10 +682,14 @@ fun GlassBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (config.reduceTransparency) GrandmasterSurface else Color(0xF524231F),
-        contentColor = GrandmasterTextPrimary,
+        containerColor = when {
+            config.reduceTransparency -> MaterialTheme.colorScheme.surface
+            config.isLightMode -> Color(0xF8FFFFFF)
+            else -> Color(0xF51B2330)
+        },
+        contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        scrimColor = Color(0x990E0E0C),
+        scrimColor = Color(0xA6090D14),
         content = {
             Column(
                 modifier = Modifier

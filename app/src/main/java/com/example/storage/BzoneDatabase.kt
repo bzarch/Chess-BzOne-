@@ -26,7 +26,25 @@ data class MatchRecordEntity(
     val pgn: String,
     val finalFen: String,
     val playedAtMs: Long = System.currentTimeMillis(),
-    val xpEarned: Int = 0
+    val xpEarned: Int = 0,
+    val isFavorite: Int = 0
+)
+
+@Entity(tableName = "save_slots")
+data class SaveSlotEntity(
+    @PrimaryKey val slotId: Int,
+    val label: String,
+    val modeId: String,
+    val fen: String,
+    val pgnMoves: String,
+    val playerSide: String,
+    val whiteTimeSec: Int,
+    val blackTimeSec: Int,
+    val aiDifficulty: String,
+    val aiPersonality: String,
+    val bossStage: Int = 1,
+    val survivalWave: Int = 1,
+    val savedAtMs: Long = System.currentTimeMillis()
 )
 
 @Entity(tableName = "saved_game")
@@ -67,13 +85,72 @@ data class PlayerProfileEntity(
     val playedVariantsCsv: String = "",
     val eloRating: Int = 1000,
     val eloHistoryCsv: String = "1000",
-    val missedPuzzleIdsCsv: String = ""
+    val missedPuzzleIdsCsv: String = "",
+    val completedAcademyIdsCsv: String = ""
 )
 
 @Entity(tableName = "solved_puzzles")
 data class SolvedPuzzleEntity(
     @PrimaryKey val puzzleId: String,
     val solvedAtMs: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "ai_characters")
+data class AiCharacterEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val taglineId: String,
+    val isBuiltIn: Int = 0,
+    val generation: Int = 0,
+    val versionLabel: String = "v5.0",
+    val eloRating: Int = 1200,
+    val wins: Int = 0,
+    val draws: Int = 0,
+    val losses: Int = 0,
+    val avgThinkMs: Long = 0L,
+    val personalityCsv: String,
+    val weightsCsv: String,
+    val updatedAtMs: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "evolution_generations")
+data class EvolutionGenerationEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val generationNumber: Int,
+    val parentId: String,
+    val candidateId: String,
+    val weightsCsv: String,
+    val trainScorePct: Int,
+    val validationScorePct: Int,
+    val validationGames: Int,
+    val verdict: String, // VERIFIED_PROMOTED, UNVERIFIED, REJECTED
+    val summaryId: String,
+    val createdAtMs: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "tournament_records")
+data class TournamentRecordEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val modeName: String,
+    val participantCount: Int,
+    val winnerName: String,
+    val gamesPlayed: Int,
+    val standingsSummary: String,
+    val seed: Long,
+    val completedAtMs: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "player_learning")
+data class PlayerLearningEntity(
+    @PrimaryKey val id: Int = 1,
+    val gamesAnalyzed: Int = 0,
+    val favoriteOpeningsCsv: String = "",
+    val totalBlunders: Int = 0,
+    val totalMistakes: Int = 0,
+    val openingAvgCpLoss: Int = 0,
+    val middlegameAvgCpLoss: Int = 0,
+    val endgameAvgCpLoss: Int = 0,
+    val updatedAtMs: Long = System.currentTimeMillis()
 )
 
 @Dao
@@ -110,16 +187,69 @@ interface BzoneDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun markPuzzleSolved(entity: SolvedPuzzleEntity)
+    @Query("UPDATE match_history SET isFavorite = :favorite WHERE id = :id")
+    suspend fun setMatchFavorite(id: Long, favorite: Int)
+
+    @Query("SELECT * FROM save_slots ORDER BY slotId ASC")
+    fun observeSaveSlots(): Flow<List<SaveSlotEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSaveSlot(slot: SaveSlotEntity)
+
+    @Query("DELETE FROM save_slots WHERE slotId = :slotId")
+    suspend fun deleteSaveSlot(slotId: Int)
+
+    // V5 AI Characters, Evolution, Tournaments & Player Learning
+    @Query("SELECT * FROM ai_characters ORDER BY eloRating DESC, name ASC")
+    fun observeAiCharacters(): Flow<List<AiCharacterEntity>>
+
+    @Query("SELECT * FROM ai_characters WHERE id = :id")
+    suspend fun getAiCharacterOnce(id: String): AiCharacterEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAiCharacter(entity: AiCharacterEntity)
+
+    @Query("DELETE FROM ai_characters WHERE id = :id AND isBuiltIn = 0")
+    suspend fun deleteCustomAiCharacter(id: String)
+
+    @Query("SELECT * FROM evolution_generations ORDER BY generationNumber DESC, id DESC LIMIT 50")
+    fun observeEvolutionGenerations(): Flow<List<EvolutionGenerationEntity>>
+
+    @Insert
+    suspend fun insertEvolutionGeneration(entity: EvolutionGenerationEntity)
+
+    @Query("SELECT * FROM tournament_records ORDER BY completedAtMs DESC LIMIT 30")
+    fun observeTournamentRecords(): Flow<List<TournamentRecordEntity>>
+
+    @Insert
+    suspend fun insertTournamentRecord(entity: TournamentRecordEntity)
+
+    @Query("SELECT * FROM player_learning WHERE id = 1")
+    fun observePlayerLearning(): Flow<PlayerLearningEntity?>
+
+    @Query("SELECT * FROM player_learning WHERE id = 1")
+    suspend fun getPlayerLearningOnce(): PlayerLearningEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPlayerLearning(entity: PlayerLearningEntity)
+
+    @Query("DELETE FROM player_learning")
+    suspend fun clearPlayerLearning()
 }
 
 @Database(
     entities = [
         MatchRecordEntity::class,
         SavedGameEntity::class,
+        SaveSlotEntity::class,
         PlayerProfileEntity::class,
-        SolvedPuzzleEntity::class
+        SolvedPuzzleEntity::class,
+        AiCharacterEntity::class,
+        EvolutionGenerationEntity::class,
+        TournamentRecordEntity::class,
+        PlayerLearningEntity::class
     ],
-    version = 2,
+    version = 4,
     exportSchema = false
 )
 abstract class BzoneDatabase : RoomDatabase() {
@@ -137,6 +267,103 @@ abstract class BzoneDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE match_history ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN completedAcademyIdsCsv TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS save_slots (
+                        slotId INTEGER NOT NULL PRIMARY KEY,
+                        label TEXT NOT NULL,
+                        modeId TEXT NOT NULL,
+                        fen TEXT NOT NULL,
+                        pgnMoves TEXT NOT NULL,
+                        playerSide TEXT NOT NULL,
+                        whiteTimeSec INTEGER NOT NULL,
+                        blackTimeSec INTEGER NOT NULL,
+                        aiDifficulty TEXT NOT NULL,
+                        aiPersonality TEXT NOT NULL,
+                        bossStage INTEGER NOT NULL DEFAULT 1,
+                        survivalWave INTEGER NOT NULL DEFAULT 1,
+                        savedAtMs INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS ai_characters (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        taglineId TEXT NOT NULL,
+                        isBuiltIn INTEGER NOT NULL DEFAULT 0,
+                        generation INTEGER NOT NULL DEFAULT 0,
+                        versionLabel TEXT NOT NULL,
+                        eloRating INTEGER NOT NULL DEFAULT 1200,
+                        wins INTEGER NOT NULL DEFAULT 0,
+                        draws INTEGER NOT NULL DEFAULT 0,
+                        losses INTEGER NOT NULL DEFAULT 0,
+                        avgThinkMs INTEGER NOT NULL DEFAULT 0,
+                        personalityCsv TEXT NOT NULL,
+                        weightsCsv TEXT NOT NULL,
+                        updatedAtMs INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS evolution_generations (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        generationNumber INTEGER NOT NULL,
+                        parentId TEXT NOT NULL,
+                        candidateId TEXT NOT NULL,
+                        weightsCsv TEXT NOT NULL,
+                        trainScorePct INTEGER NOT NULL,
+                        validationScorePct INTEGER NOT NULL,
+                        validationGames INTEGER NOT NULL,
+                        verdict TEXT NOT NULL,
+                        summaryId TEXT NOT NULL,
+                        createdAtMs INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS tournament_records (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        modeName TEXT NOT NULL,
+                        participantCount INTEGER NOT NULL,
+                        winnerName TEXT NOT NULL,
+                        gamesPlayed INTEGER NOT NULL,
+                        standingsSummary TEXT NOT NULL,
+                        seed INTEGER NOT NULL,
+                        completedAtMs INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS player_learning (
+                        id INTEGER NOT NULL PRIMARY KEY,
+                        gamesAnalyzed INTEGER NOT NULL DEFAULT 0,
+                        favoriteOpeningsCsv TEXT NOT NULL DEFAULT '',
+                        totalBlunders INTEGER NOT NULL DEFAULT 0,
+                        totalMistakes INTEGER NOT NULL DEFAULT 0,
+                        openingAvgCpLoss INTEGER NOT NULL DEFAULT 0,
+                        middlegameAvgCpLoss INTEGER NOT NULL DEFAULT 0,
+                        endgameAvgCpLoss INTEGER NOT NULL DEFAULT 0,
+                        updatedAtMs INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): BzoneDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -144,7 +371,7 @@ abstract class BzoneDatabase : RoomDatabase() {
                     BzoneDatabase::class.java,
                     "bzone_chess_offline.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build().also { INSTANCE = it }
             }
     }
@@ -170,8 +397,13 @@ object EloCalculator {
 class BzoneRepository(private val dao: BzoneDao) {
     val matchHistory: Flow<List<MatchRecordEntity>> = dao.observeMatchHistory()
     val savedGame: Flow<SavedGameEntity?> = dao.observeSavedGame()
+    val saveSlots: Flow<List<SaveSlotEntity>> = dao.observeSaveSlots()
     val profile: Flow<PlayerProfileEntity?> = dao.observeProfile()
     val solvedPuzzleIds: Flow<List<String>> = dao.observeSolvedPuzzleIds()
+    val aiCharacters: Flow<List<AiCharacterEntity>> = dao.observeAiCharacters()
+    val evolutionGenerations: Flow<List<EvolutionGenerationEntity>> = dao.observeEvolutionGenerations()
+    val tournamentRecords: Flow<List<TournamentRecordEntity>> = dao.observeTournamentRecords()
+    val playerLearning: Flow<PlayerLearningEntity?> = dao.observePlayerLearning()
 
     suspend fun ensureProfile() {
         if (dao.getProfileOnce() == null) {
@@ -292,4 +524,86 @@ class BzoneRepository(private val dao: BzoneDao) {
         val p = dao.getProfileOnce() ?: PlayerProfileEntity()
         dao.upsertProfile(p.copy(puzzleStreak = 0))
     }
+
+    suspend fun toggleFavoriteMatch(id: Long, favorite: Boolean) {
+        dao.setMatchFavorite(id, if (favorite) 1 else 0)
+    }
+
+    suspend fun saveGameToSlot(slot: SaveSlotEntity) {
+        dao.upsertSaveSlot(slot)
+    }
+
+    suspend fun deleteSaveSlot(slotId: Int) {
+        dao.deleteSaveSlot(slotId)
+    }
+
+    suspend fun clearMatchHistory() {
+        dao.clearMatchHistory()
+    }
+
+    suspend fun markAcademyCompleted(lessonId: String, xpReward: Int) {
+        val p = dao.getProfileOnce() ?: PlayerProfileEntity()
+        val done = p.completedAcademyIdsCsv.split(',').filter { it.isNotBlank() }.toMutableSet()
+        val newlyAdded = done.add(lessonId)
+        dao.upsertProfile(
+            p.copy(
+                xp = if (newlyAdded) p.xp + xpReward else p.xp,
+                completedAcademyIdsCsv = done.joinToString(",")
+            )
+        )
+    }
+
+    // ---- V5 AI Characters, Evolution, Tournaments & Learning ----
+    suspend fun upsertAiCharacter(entity: AiCharacterEntity) = dao.upsertAiCharacter(entity)
+    suspend fun getAiCharacterOnce(id: String): AiCharacterEntity? = dao.getAiCharacterOnce(id)
+    suspend fun deleteCustomAiCharacter(id: String) = dao.deleteCustomAiCharacter(id)
+    suspend fun recordEvolutionGeneration(entity: EvolutionGenerationEntity) = dao.insertEvolutionGeneration(entity)
+    suspend fun recordTournament(entity: TournamentRecordEntity) = dao.insertTournamentRecord(entity)
+
+    suspend fun recordPlayerLearningSample(
+        blunders: Int,
+        mistakes: Int,
+        openCp: Int,
+        midCp: Int,
+        endCp: Int,
+        openingTag: String? = null
+    ) {
+        val cur = dao.getPlayerLearningOnce() ?: PlayerLearningEntity()
+        val n = cur.gamesAnalyzed + 1
+        val nextOpenings = if (!openingTag.isNullOrBlank()) {
+            val counts = linkedMapOf<String, Int>()
+            cur.favoriteOpeningsCsv.split(';').forEach { entry ->
+                val parts = entry.split(':')
+                if (parts.size == 2) {
+                    val key = parts[0].trim()
+                    val v = parts[1].trim().toIntOrNull() ?: 0
+                    if (key.isNotEmpty() && v > 0) counts[key] = v
+                }
+            }
+            val cleanTag = openingTag.replace(';', ' ').replace(':', ' ').trim().take(24)
+            if (cleanTag.isNotEmpty()) {
+                counts[cleanTag] = (counts[cleanTag] ?: 0) + 1
+            }
+            counts.entries
+                .sortedByDescending { it.value }
+                .take(5)
+                .joinToString(";") { "${it.key}:${it.value}" }
+        } else {
+            cur.favoriteOpeningsCsv
+        }
+        dao.upsertPlayerLearning(
+            cur.copy(
+                gamesAnalyzed = n,
+                favoriteOpeningsCsv = nextOpenings,
+                totalBlunders = cur.totalBlunders + blunders,
+                totalMistakes = cur.totalMistakes + mistakes,
+                openingAvgCpLoss = ((cur.openingAvgCpLoss * cur.gamesAnalyzed) + openCp) / n,
+                middlegameAvgCpLoss = ((cur.middlegameAvgCpLoss * cur.gamesAnalyzed) + midCp) / n,
+                endgameAvgCpLoss = ((cur.endgameAvgCpLoss * cur.gamesAnalyzed) + endCp) / n,
+                updatedAtMs = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun resetPlayerLearning() = dao.clearPlayerLearning()
 }

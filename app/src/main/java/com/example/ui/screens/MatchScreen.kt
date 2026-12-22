@@ -28,14 +28,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Handshake
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -44,9 +50,14 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.ViewInAr
+import com.example.ai.BzoneCoach
+import com.example.core.ui.ChessNotationFormatter
+import com.example.engine.ChessEngine
+import com.example.ui.components.ChessDictionarySheet
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -131,17 +142,35 @@ fun MatchScreen(
     onSelectPieceTheme: (PieceTheme) -> Unit,
     onResign: () -> Unit = {},
     onOfferDraw: () -> Unit = {},
+    onClaimDraw: () -> Unit = {},
+    onToggleMute: () -> Unit = {},
+    onToggleCoordinates: () -> Unit = {},
+    onSaveToSlot: (Int) -> Unit = {},
     onDismissDrawMessage: () -> Unit = {},
+    onUpdateSettings: ((PlayerSettings) -> PlayerSettings) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val s = LocalBzoneStrings.current
     val glassConfig = LocalGlassConfig.current
     val gs = uiState.gameState
     var showSkinPicker by remember { mutableStateOf(false) }
+    var showDictionarySheet by remember { mutableStateOf(false) }
     var showMenuSheet by remember { mutableStateOf(false) }
+    var showHistorySheet by remember { mutableStateOf(false) }
+    var showSaveSlotSheet by remember { mutableStateOf(false) }
     var showResignConfirm by remember { mutableStateOf(false) }
     var showCameraControls by remember { mutableStateOf(false) }
+    var focusMode by remember { mutableStateOf(false) }
     var glFallback2D by remember { mutableStateOf(false) }
+    val claimableDrawReason = remember(gs.halfMoveClock, gs.positionCounts, gs.board, gs.mode) {
+        ChessEngine.canClaimDrawReason(gs)
+    }
+    val isCompetitive = settings.competitiveMode && !gs.mode.isAiVsAi
+    val hangingSquares = remember(gs.board, gs.sideToMove, isCompetitive) {
+        if (isCompetitive || gs.status.isTerminal) emptyList() else BzoneCoach.findHangingPieces(gs, gs.sideToMove)
+    }
+    val whiteMaterialAdv = remember(gs.board) { ChessNotationFormatter.materialAdvantagePoints(gs.board, PieceColor.WHITE) }
+    val blackMaterialAdv = remember(gs.board) { ChessNotationFormatter.materialAdvantagePoints(gs.board, PieceColor.BLACK) }
 
     val effectiveMode = if (glFallback2D) RenderMode.MODE_2D else uiState.renderMode
     val flipped = if (gs.mode.isLocalPvp && settings.autoRotateBoard) {
@@ -175,11 +204,17 @@ fun MatchScreen(
                     pieceTheme = settings.pieceTheme,
                     flipped = flipped,
                     showLegalHints = settings.showLegalHints,
+                    showCoordinates = settings.showCoordinates,
+                    reduceAnimations = settings.reduceAnimations,
                     viewerColor = viewerColor,
                     hintMove = uiState.hint?.move,
+                    threatSquares = hangingSquares,
                     swapSource = uiState.swapFirstSquare,
                     premoveFrom = uiState.premoveFrom,
                     premoveTo = uiState.premoveTo,
+                    coordinateStyle = settings.coordinateStyle,
+                    pieceLabelStyle = settings.pieceLabelStyle,
+                    useIndonesianNotation = settings.useIndonesianNotation,
                     onSquareTap = onSquareTap,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -188,8 +223,8 @@ fun MatchScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(GrandmasterBg)
-                        .border(1.dp, GrandmasterDivider, RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.background)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
                 ) {
                     ChessBoard3D(
                         state = gs,
@@ -199,6 +234,8 @@ fun MatchScreen(
                         pieceTheme = settings.pieceTheme,
                         flipped = flipped,
                         showLegalHints = settings.showLegalHints,
+                        showCoordinates = settings.showCoordinates,
+                        fpsLimit = settings.fpsLimit,
                         viewerColor = viewerColor,
                         autoOrbit = false,
                         shadowsEnabled = settings.shadowsEnabled,
@@ -210,60 +247,94 @@ fun MatchScreen(
                     )
                     if (showCameraControls) {
                         val solidFallback = glassConfig.reduceTransparency || glassConfig.highContrast
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(10.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(if (solidFallback) GrandmasterSurface else GrandmasterGlassSurface)
+                                .background(if (solidFallback) MaterialTheme.colorScheme.surface else GrandmasterGlassSurface)
                                 .border(1.dp, GrandmasterGlassBorder, RoundedCornerShape(14.dp))
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalAlignment = Alignment.End
                         ) {
-                            Surface(
-                                onClick = { cameraController.resetCamera() },
-                                shape = RoundedCornerShape(10.dp),
-                                color = GrandmasterSurfaceSecondary,
-                                modifier = Modifier.height(48.dp)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                Surface(
+                                    onClick = { cameraController.resetCamera() },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = GrandmasterSurfaceSecondary,
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("camera_reset_button")
                                 ) {
-                                    Icon(
-                                        Icons.Rounded.CenterFocusStrong,
-                                        contentDescription = s.resetCamera,
-                                        tint = GrandmasterAccent,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Reset", style = MaterialTheme.typography.labelMedium, color = GrandmasterTextPrimary)
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.CenterFocusStrong,
+                                            contentDescription = s.resetCamera,
+                                            tint = GrandmasterAccent,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Reset", style = MaterialTheme.typography.labelMedium, color = GrandmasterTextPrimary)
+                                    }
+                                }
+                                Surface(
+                                    onClick = {
+                                        val next = !uiState.topDown3D
+                                        onToggleTopDown()
+                                        cameraController.setTopDown(next)
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (uiState.topDown3D) GrandmasterAccent.copy(alpha = 0.2f) else GrandmasterSurfaceSecondary,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (uiState.topDown3D) GrandmasterAccent.copy(alpha = 0.55f) else GrandmasterDivider
+                                    ),
+                                    modifier = Modifier.height(48.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 12.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = if (uiState.topDown3D) "Perspektif" else "Top-Down",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = GrandmasterTextPrimary
+                                        )
+                                    }
                                 }
                             }
-                            Surface(
-                                onClick = {
-                                    val next = !uiState.topDown3D
-                                    onToggleTopDown()
-                                    cameraController.setTopDown(next)
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (uiState.topDown3D) GrandmasterAccent.copy(alpha = 0.2f) else GrandmasterSurfaceSecondary,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (uiState.topDown3D) GrandmasterAccent.copy(alpha = 0.55f) else GrandmasterDivider
-                                ),
-                                modifier = Modifier.height(48.dp)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier.padding(horizontal = 12.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (uiState.topDown3D) "Perspektif" else "Top-Down",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = GrandmasterTextPrimary
-                                    )
+                                listOf(30f, 45f, 60f, 90f).forEach { deg ->
+                                    Surface(
+                                        onClick = { cameraController.setPitchPreset(deg) },
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = GrandmasterSurfaceSecondary,
+                                        border = BorderStroke(1.dp, GrandmasterDivider),
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .testTag("camera_preset_${deg.toInt()}")
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(horizontal = 10.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "${deg.toInt()}°",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = GrandmasterAccent
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -275,8 +346,8 @@ fun MatchScreen(
 
     val controlsContent: @Composable (Modifier) -> Unit = { ctrlMod ->
         Column(modifier = ctrlMod) {
-            // Optional Live Evaluation Bar
-            if (settings.showEvalBar && !gs.mode.isAiVsAi) {
+            // Optional Live Evaluation Bar (hidden in Competitive Mode)
+            if (settings.showEvalBar && !settings.competitiveMode && !gs.mode.isAiVsAi) {
                 LiveEvalBar(
                     evalWhiteCp = uiState.evalCentipawns,
                     flipped = flipped,
@@ -311,8 +382,42 @@ fun MatchScreen(
                 }
             }
 
+            // Selected Square & Friendly Piece Name Indicator (helps learn C, F, Raja/Ratu/Pion codes)
+            uiState.selectedSquare?.let { selSq ->
+                val selPiece = gs.pieceAt(selSq)
+                if (selPiece != null) {
+                    val info = ChessNotationFormatter.describeSquareAndPiece(
+                        selSq,
+                        selPiece,
+                        s.isIndonesian,
+                        settings.useIndonesianNotation
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GlassBadge(text = info, color = GrandmasterAccent)
+                        Text(
+                            text = if (settings.useIndonesianNotation) "ID: R/M/B/G/K" else "EN: K/Q/R/B/N",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             // Coach Hint Banner (only when requested)
             uiState.hint?.let { hint ->
+                val displaySan = ChessNotationFormatter.formatSan(hint.san, settings.useIndonesianNotation)
+                val readable = ChessNotationFormatter.describeMoveReadable(
+                    hint.move,
+                    gs.pieceAt(hint.move.from)?.type,
+                    hint.san,
+                    s.isIndonesian
+                )
                 LiquidGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -326,14 +431,14 @@ fun MatchScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "${s.coachAdvice}: ${hint.san}",
+                                text = "${s.coachAdvice}: $displaySan  •  $readable",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = GrandmasterAccent
                             )
                             Text(
                                 text = if (s.isIndonesian) hint.reasonId else hint.reasonEn,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = GrandmasterTextPrimary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 2
                             )
                         }
@@ -448,38 +553,47 @@ fun MatchScreen(
                     tail.forEachIndexed { i, rec ->
                         val actualIdx = baseIdx + i
                         val numPrefix = if (actualIdx % 2 == 0) "${actualIdx / 2 + 1}." else ""
+                        val formattedSan = ChessNotationFormatter.formatSan(rec.san, settings.useIndonesianNotation)
                         Text(
-                            text = "$numPrefix${rec.san}",
+                            text = "$numPrefix$formattedSan",
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (i == tail.lastIndex) GrandmasterAccent else GrandmasterTextSecondary
+                            color = if (i == tail.lastIndex) GrandmasterAccent else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             }
 
-            // V3 Compact Control Panel: Undo, Hint, Menu, Camera
+            // V6 Compact Control Panel (hides Undo & Hint in Competitive Mode)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 4.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(GrandmasterSurface)
-                    .border(1.dp, GrandmasterDivider, RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
                     .padding(horizontal = 4.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (!isCompetitive) {
+                    MatchControlItem(
+                        icon = Icons.AutoMirrored.Rounded.Undo,
+                        label = s.undo,
+                        onClick = onUndo,
+                        testTag = "toolbar_undo"
+                    )
+                    MatchControlItem(
+                        icon = Icons.Rounded.Lightbulb,
+                        label = s.hint,
+                        onClick = onHint,
+                        testTag = "toolbar_hint"
+                    )
+                }
                 MatchControlItem(
-                    icon = Icons.AutoMirrored.Rounded.Undo,
-                    label = s.undo,
-                    onClick = onUndo,
-                    testTag = "toolbar_undo"
-                )
-                MatchControlItem(
-                    icon = Icons.Rounded.Lightbulb,
-                    label = s.hint,
-                    onClick = onHint,
-                    testTag = "toolbar_hint"
+                    icon = Icons.AutoMirrored.Rounded.MenuBook,
+                    label = if (s.isIndonesian) "Kamus" else "Guide",
+                    onClick = { showDictionarySheet = true },
+                    testTag = "toolbar_dictionary"
                 )
                 MatchControlItem(
                     icon = Icons.Rounded.Menu,
@@ -588,6 +702,14 @@ fun MatchScreen(
                         )
                     }
                 }
+                Spacer(modifier = Modifier.width(6.dp))
+                GlassIconCircleButton(
+                    icon = if (focusMode) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                    contentDescription = if (s.isIndonesian) "Mode Fokus" else "Focus Mode",
+                    active = focusMode,
+                    onClick = { focusMode = !focusMode },
+                    testTag = "focus_mode_button"
+                )
             }
         }
 
@@ -615,6 +737,8 @@ fun MatchScreen(
                             isThinking = uiState.isAiThinking && gs.sideToMove == (if (flipped) PieceColor.WHITE else PieceColor.BLACK),
                             timeSec = if (uiState.hasClock) (if (flipped) uiState.whiteTimeSec else uiState.blackTimeSec) else null,
                             captured = if (flipped) gs.capturedByWhite else gs.capturedByBlack,
+                            materialAdvantage = if (flipped) whiteMaterialAdv else blackMaterialAdv,
+                            useIndonesianNotation = settings.useIndonesianNotation,
                             checksCount = if (gs.mode == GameMode.THREE_CHECK) (if (flipped) gs.whiteChecksGiven else gs.blackChecksGiven) else null,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                         )
@@ -625,6 +749,8 @@ fun MatchScreen(
                             isThinking = false,
                             timeSec = if (uiState.hasClock) (if (flipped) uiState.blackTimeSec else uiState.whiteTimeSec) else null,
                             captured = if (flipped) gs.capturedByBlack else gs.capturedByWhite,
+                            materialAdvantage = if (flipped) blackMaterialAdv else whiteMaterialAdv,
+                            useIndonesianNotation = settings.useIndonesianNotation,
                             checksCount = if (gs.mode == GameMode.THREE_CHECK) (if (flipped) gs.blackChecksGiven else gs.whiteChecksGiven) else null,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                         )
@@ -639,31 +765,39 @@ fun MatchScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 headerRow()
-                PlayerInfoStrip(
-                    name = if (flipped) bottomName else oppName,
-                    colorSide = if (flipped) PieceColor.WHITE else PieceColor.BLACK,
-                    isActive = gs.sideToMove == (if (flipped) PieceColor.WHITE else PieceColor.BLACK) && !gs.status.isTerminal,
-                    isThinking = uiState.isAiThinking && gs.sideToMove == (if (flipped) PieceColor.WHITE else PieceColor.BLACK),
-                    timeSec = if (uiState.hasClock) (if (flipped) uiState.whiteTimeSec else uiState.blackTimeSec) else null,
-                    captured = if (flipped) gs.capturedByWhite else gs.capturedByBlack,
-                    checksCount = if (gs.mode == GameMode.THREE_CHECK) (if (flipped) gs.whiteChecksGiven else gs.blackChecksGiven) else null,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
-                )
+                if (!focusMode) {
+                    PlayerInfoStrip(
+                        name = if (flipped) bottomName else oppName,
+                        colorSide = if (flipped) PieceColor.WHITE else PieceColor.BLACK,
+                        isActive = gs.sideToMove == (if (flipped) PieceColor.WHITE else PieceColor.BLACK) && !gs.status.isTerminal,
+                        isThinking = uiState.isAiThinking && gs.sideToMove == (if (flipped) PieceColor.WHITE else PieceColor.BLACK),
+                        timeSec = if (uiState.hasClock) (if (flipped) uiState.whiteTimeSec else uiState.blackTimeSec) else null,
+                        captured = if (flipped) gs.capturedByWhite else gs.capturedByBlack,
+                        materialAdvantage = if (flipped) whiteMaterialAdv else blackMaterialAdv,
+                        useIndonesianNotation = settings.useIndonesianNotation,
+                        checksCount = if (gs.mode == GameMode.THREE_CHECK) (if (flipped) gs.whiteChecksGiven else gs.blackChecksGiven) else null,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                    )
+                }
                 boardContent(
                     Modifier
                         .fillMaxWidth()
                         .weight(1f, fill = true)
                 )
-                PlayerInfoStrip(
-                    name = if (flipped) oppName else bottomName,
-                    colorSide = if (flipped) PieceColor.BLACK else PieceColor.WHITE,
-                    isActive = gs.sideToMove == (if (flipped) PieceColor.BLACK else PieceColor.WHITE) && !gs.status.isTerminal,
-                    isThinking = false,
-                    timeSec = if (uiState.hasClock) (if (flipped) uiState.blackTimeSec else uiState.whiteTimeSec) else null,
-                    captured = if (flipped) gs.capturedByBlack else gs.capturedByWhite,
-                    checksCount = if (gs.mode == GameMode.THREE_CHECK) (if (flipped) gs.blackChecksGiven else gs.whiteChecksGiven) else null,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
-                )
+                if (!focusMode) {
+                    PlayerInfoStrip(
+                        name = if (flipped) oppName else bottomName,
+                        colorSide = if (flipped) PieceColor.BLACK else PieceColor.WHITE,
+                        isActive = gs.sideToMove == (if (flipped) PieceColor.BLACK else PieceColor.WHITE) && !gs.status.isTerminal,
+                        isThinking = false,
+                        timeSec = if (uiState.hasClock) (if (flipped) uiState.blackTimeSec else uiState.whiteTimeSec) else null,
+                        captured = if (flipped) gs.capturedByBlack else gs.capturedByWhite,
+                        materialAdvantage = if (flipped) blackMaterialAdv else whiteMaterialAdv,
+                        useIndonesianNotation = settings.useIndonesianNotation,
+                        checksCount = if (gs.mode == GameMode.THREE_CHECK) (if (flipped) gs.blackChecksGiven else gs.whiteChecksGiven) else null,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                    )
+                }
                 controlsContent(Modifier.fillMaxWidth())
             }
         }
@@ -680,6 +814,9 @@ fun MatchScreen(
             Spacer(modifier = Modifier.height(12.dp))
             HorizontalDivider(color = GrandmasterDivider)
             Spacer(modifier = Modifier.height(8.dp))
+            SheetMenuRow(Icons.Rounded.History, s.moveHistory) {
+                showMenuSheet = false; showHistorySheet = true
+            }
             SheetMenuRow(Icons.AutoMirrored.Rounded.Redo, if (s.isIndonesian) "Ulangi Langkah (Redo)" else "Redo Move") {
                 showMenuSheet = false; onRedo()
             }
@@ -689,6 +826,33 @@ fun MatchScreen(
             SheetMenuRow(Icons.Rounded.Palette, if (s.isIndonesian) "Material & Model Bidak" else "Board & Piece Skins") {
                 showMenuSheet = false; showSkinPicker = true
             }
+            SheetMenuRow(Icons.AutoMirrored.Rounded.MenuBook, if (s.isIndonesian) "Kamus Catur & Kode Notasi" else "Chess Dictionary & Notation") {
+                showMenuSheet = false; showDictionarySheet = true
+            }
+            SheetMenuRow(
+                if (settings.audioMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                if (settings.audioMuted) {
+                    if (s.isIndonesian) "Aktifkan Suara" else "Unmute Audio"
+                } else {
+                    if (s.isIndonesian) "Bisukan Suara" else "Mute Audio"
+                }
+            ) {
+                onToggleMute()
+            }
+            SheetMenuRow(
+                Icons.Rounded.Info,
+                if (s.isIndonesian) "Koordinat Papan: ${if (settings.showCoordinates) "Aktif" else "Mati"}" else "Board Coordinates: ${if (settings.showCoordinates) "On" else "Off"}"
+            ) {
+                onToggleCoordinates()
+            }
+            if (!gs.status.isTerminal && !gs.mode.isAiVsAi) {
+                SheetMenuRow(
+                    Icons.Rounded.Save,
+                    if (s.isIndonesian) "Simpan ke Slot" else "Save to Slot"
+                ) {
+                    showMenuSheet = false; showSaveSlotSheet = true
+                }
+            }
             SheetMenuRow(Icons.Rounded.Info, s.rulesInfo) {
                 showMenuSheet = false; onToggleRules(true)
             }
@@ -697,6 +861,14 @@ fun MatchScreen(
             }
             SheetMenuRow(Icons.Rounded.Refresh, s.restart) {
                 showMenuSheet = false; onRestart()
+            }
+            if (claimableDrawReason != null && !gs.status.isTerminal) {
+                SheetMenuRow(
+                    Icons.Rounded.Handshake,
+                    if (s.isIndonesian) "Klaim Remis ($claimableDrawReason)" else "Claim Draw ($claimableDrawReason)"
+                ) {
+                    showMenuSheet = false; onClaimDraw()
+                }
             }
             if (!gs.status.isTerminal && !gs.mode.isAiVsAi) {
                 SheetMenuRow(
@@ -717,6 +889,89 @@ fun MatchScreen(
             Spacer(modifier = Modifier.height(8.dp))
             SheetMenuRow(Icons.Rounded.Home, s.saveExit) {
                 showMenuSheet = false; onExitMenu()
+            }
+        }
+    }
+
+    // Move History Sheet
+    if (showHistorySheet) {
+        GlassBottomSheet(onDismiss = { showHistorySheet = false }) {
+            Text(
+                text = "${s.moveHistory} (${gs.history.size})",
+                style = MaterialTheme.typography.headlineMedium,
+                color = GrandmasterTextPrimary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            if (gs.history.isEmpty()) {
+                Text(
+                    text = if (s.isIndonesian) "Belum ada langkah dimainkan." else "No moves played yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = GrandmasterTextSecondary
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(260.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    gs.history.chunked(2).forEachIndexed { idx, pair ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (idx % 2 == 0) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.background)
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text("${idx + 1}.", style = MaterialTheme.typography.labelLarge, color = GrandmasterAccent, modifier = Modifier.width(34.dp))
+                            Text(
+                                pair.getOrNull(0)?.san?.let { ChessNotationFormatter.formatSan(it, settings.useIndonesianNotation) } ?: "",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                pair.getOrNull(1)?.san?.let { ChessNotationFormatter.formatSan(it, settings.useIndonesianNotation) } ?: "",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            LiquidGlassButton(
+                text = if (s.isIndonesian) "Tutup" else "Close",
+                primary = false,
+                onClick = { showHistorySheet = false },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+
+    // Save to Slot Sheet (3 local slots)
+    if (showSaveSlotSheet) {
+        GlassBottomSheet(onDismiss = { showSaveSlotSheet = false }) {
+            Text(
+                text = if (s.isIndonesian) "Simpan ke Slot Lokal" else "Save to Local Slot",
+                style = MaterialTheme.typography.headlineMedium,
+                color = GrandmasterTextPrimary
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            (1..3).forEach { slotId ->
+                LiquidGlassButton(
+                    text = if (s.isIndonesian) "Simpan di Slot $slotId" else "Save to Slot $slotId",
+                    icon = Icons.Rounded.Save,
+                    primary = slotId == 1,
+                    onClick = {
+                        onSaveToSlot(slotId)
+                        showSaveSlotSheet = false
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
             }
         }
     }
@@ -762,11 +1017,13 @@ fun MatchScreen(
             ) {
                 promos.take(4).forEach { move ->
                     val pt = move.promotion ?: PieceType.QUEEN
+                    val promoCode = if (settings.useIndonesianNotation) ChessNotationFormatter.codeId(pt) else ChessNotationFormatter.codeEn(pt)
+                    val promoLabel = "$promoCode\n${ChessNotationFormatter.shortNameId(pt)}"
                     LiquidGlassButton(
-                        text = pt.symbol.toString(),
+                        text = promoLabel,
                         onClick = { onSelectPromotion(move) },
                         primary = pt == PieceType.QUEEN,
-                        height = 52.dp,
+                        height = 56.dp,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -795,6 +1052,15 @@ fun MatchScreen(
             onSelectBoardTheme = onSelectBoardTheme,
             onSelectPieceTheme = onSelectPieceTheme,
             onDismiss = { showSkinPicker = false }
+        )
+    }
+
+    // V6 Chess Dictionary & Notation Sheet
+    if (showDictionarySheet) {
+        ChessDictionarySheet(
+            settings = settings,
+            onUpdateSettings = onUpdateSettings,
+            onDismiss = { showDictionarySheet = false }
         )
     }
 
@@ -886,6 +1152,8 @@ private fun PlayerInfoStrip(
     isThinking: Boolean,
     timeSec: Int?,
     captured: List<PieceType>,
+    materialAdvantage: Int = 0,
+    useIndonesianNotation: Boolean = false,
     checksCount: Int?,
     modifier: Modifier = Modifier
 ) {
@@ -893,10 +1161,10 @@ private fun PlayerInfoStrip(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(if (isActive) GrandmasterSurfaceSecondary else GrandmasterSurface)
+            .background(if (isActive) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
             .border(
                 1.dp,
-                if (isActive) GrandmasterAccent.copy(alpha = 0.55f) else GrandmasterDivider,
+                if (isActive) GrandmasterAccent.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline,
                 RoundedCornerShape(12.dp)
             )
             .padding(horizontal = 12.dp, vertical = 9.dp),
@@ -906,8 +1174,8 @@ private fun PlayerInfoStrip(
             modifier = Modifier
                 .size(14.dp)
                 .clip(CircleShape)
-                .background(if (colorSide == PieceColor.WHITE) GrandmasterTextPrimary else Color(0xFF1D1C18))
-                .border(1.dp, if (colorSide == PieceColor.WHITE) GrandmasterDivider else GrandmasterAccent.copy(alpha = 0.6f), CircleShape)
+                .background(if (colorSide == PieceColor.WHITE) Color(0xFFF4F6FA) else Color(0xFF1D1C18))
+                .border(1.dp, if (colorSide == PieceColor.WHITE) MaterialTheme.colorScheme.outline else GrandmasterAccent.copy(alpha = 0.6f), CircleShape)
         )
         Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -915,10 +1183,14 @@ private fun PlayerInfoStrip(
                 Text(
                     text = name,
                     style = MaterialTheme.typography.titleMedium,
-                    color = GrandmasterTextPrimary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (materialAdvantage > 0) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    GlassBadge("+$materialAdvantage", color = EmeraldWin)
+                }
                 if (isThinking) {
                     Spacer(modifier = Modifier.width(8.dp))
                     CircularProgressIndicator(
@@ -929,10 +1201,13 @@ private fun PlayerInfoStrip(
                 }
             }
             if (captured.isNotEmpty()) {
+                val capText = captured.takeLast(8).joinToString(" ") {
+                    if (useIndonesianNotation) ChessNotationFormatter.codeId(it) else ChessNotationFormatter.codeEn(it)
+                }
                 Text(
-                    text = captured.takeLast(8).joinToString(" ") { it.symbol.toString() },
+                    text = capText,
                     style = MaterialTheme.typography.labelSmall,
-                    color = GrandmasterTextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
             }
@@ -945,18 +1220,31 @@ private fun PlayerInfoStrip(
         if (timeSec != null) {
             val mins = timeSec / 60
             val secs = timeSec % 60
+            val critical = timeSec in 1..10
             val urgent = timeSec < 20
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (urgent) CrimsonCheck.copy(alpha = 0.18f) else GrandmasterBg)
-                    .border(1.dp, if (urgent) CrimsonCheck else GrandmasterDivider, RoundedCornerShape(8.dp))
+                    .background(
+                        when {
+                            critical -> CrimsonCheck.copy(alpha = 0.28f)
+                            urgent -> CrimsonCheck.copy(alpha = 0.16f)
+                            else -> MaterialTheme.colorScheme.background
+                        }
+                    )
+                    .border(
+                        if (critical) 1.5.dp else 1.dp,
+                        if (urgent) CrimsonCheck else MaterialTheme.colorScheme.outline,
+                        RoundedCornerShape(8.dp)
+                    )
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
                 Text(
                     text = "%02d:%02d".format(mins, secs),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (urgent) CrimsonCheck else GrandmasterTextPrimary
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = if (critical) FontWeight.ExtraBold else FontWeight.SemiBold
+                    ),
+                    color = if (urgent) CrimsonCheck else MaterialTheme.colorScheme.onSurface
                 )
             }
         }
@@ -973,10 +1261,10 @@ private fun MatchControlItem(
 ) {
     Column(
         modifier = Modifier
-            .size(width = 74.dp, height = 50.dp)
+            .size(width = 66.dp, height = 50.dp)
             .testTag(testTag)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (active) GrandmasterAccent.copy(alpha = 0.14f) else Color.Transparent)
+            .background(if (active) GrandmasterAccent.copy(alpha = 0.16f) else Color.Transparent)
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -984,14 +1272,14 @@ private fun MatchControlItem(
         Icon(
             icon,
             contentDescription = label,
-            tint = if (active) GrandmasterAccent else GrandmasterTextPrimary,
+            tint = if (active) GrandmasterAccent else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = if (active) GrandmasterAccent else GrandmasterTextSecondary,
+            color = if (active) GrandmasterAccent else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1015,7 +1303,7 @@ private fun SheetMenuRow(
     ) {
         Icon(icon, contentDescription = null, tint = GrandmasterAccent, modifier = Modifier.size(20.dp))
         Spacer(modifier = Modifier.width(14.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = GrandmasterTextPrimary)
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 

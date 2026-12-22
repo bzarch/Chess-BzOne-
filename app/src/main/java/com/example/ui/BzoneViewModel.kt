@@ -4,9 +4,13 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ai.BzoneAiEngine
+import com.example.ai.BzoneAiLevel
 import com.example.ai.CoachHint
+import com.example.ai.EvalWeights
 import com.example.ai.OpeningBook
 import com.example.ai.OpeningLine
+import com.example.ai.PerformanceProfile
+import com.example.ai.PersonalityProfile
 import com.example.audio.BzoneAudio
 import com.example.ui.screens.OpeningTrainerUiState
 import com.example.core.model.AiDifficulty
@@ -27,14 +31,18 @@ import com.example.core.model.Square
 import com.example.engine.ChessEngine
 import com.example.engine.FenCodec
 import com.example.engine.PgnCodec
+import com.example.puzzle.AcademyCatalog
 import com.example.puzzle.PuzzleCatalog
 import com.example.storage.BzoneDatabase
 import com.example.storage.BzoneRepository
 import com.example.storage.EloCalculator
 import com.example.storage.MatchRecordEntity
 import com.example.storage.PlayerProfileEntity
+import com.example.storage.SaveSlotEntity
 import com.example.storage.SavedGameEntity
 import com.example.storage.SettingsStore
+import com.example.ai.MatchSummary
+import com.example.core.model.AcademyLesson
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,7 +55,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 enum class AppRoute {
-    HOME, PLAY, PUZZLE, STATS, SETTINGS, MATCH, CUSTOM_ARENA, ANALYSIS, OPENING_TRAINER
+    HOME, PLAY, PUZZLE, STATS, SETTINGS, MATCH, CUSTOM_ARENA, ANALYSIS, OPENING_TRAINER,
+    AI_ARENA, TRAINING_LAB, AI_CHARACTERS
 }
 
 data class MatchUiState(
@@ -97,10 +106,21 @@ data class PuzzleUiState(
     val solvedNow: Boolean = false
 )
 
+data class AcademyUiState(
+    val activeLesson: AcademyLesson = AcademyCatalog.LESSONS.first(),
+    val gameState: GameState = FenCodec.fromFen(AcademyCatalog.LESSONS.first().fen, GameMode.STANDARD),
+    val selectedSquare: Square? = null,
+    val legalMoves: List<ChessMove> = emptyList(),
+    val showHint: Boolean = false,
+    val feedback: String? = null, // "done", "wrong", null
+    val completedNow: Boolean = false
+)
+
 data class AnalysisUiState(
     val mode: GameMode = GameMode.STANDARD,
     val history: List<com.example.core.model.MoveRecord> = emptyList(),
     val items: List<MoveAnalysisItem> = emptyList(),
+    val summary: MatchSummary? = null,
     val currentStep: Int = 0, // 0 = initial, 1..n = after move i
     val displayState: GameState = ChessEngine.newGame(GameMode.STANDARD),
     val isLoading: Boolean = false,
@@ -141,6 +161,9 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
     val savedGame: StateFlow<SavedGameEntity?> = repository.savedGame
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    val saveSlots: StateFlow<List<SaveSlotEntity>> = repository.saveSlots
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val solvedPuzzles: StateFlow<List<String>> = repository.solvedPuzzleIds
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -149,6 +172,9 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _puzzle = MutableStateFlow(PuzzleUiState())
     val puzzle: StateFlow<PuzzleUiState> = _puzzle.asStateFlow()
+
+    private val _academy = MutableStateFlow(AcademyUiState())
+    val academy: StateFlow<AcademyUiState> = _academy.asStateFlow()
 
     private val _analysis = MutableStateFlow(AnalysisUiState())
     val analysis: StateFlow<AnalysisUiState> = _analysis.asStateFlow()
@@ -162,6 +188,11 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
     private val _pgnExportDialog = MutableStateFlow<String?>(null)
     val pgnExportDialog: StateFlow<String?> = _pgnExportDialog.asStateFlow()
 
+    @Volatile private var appInForeground = true
+
+    /** Optional hook supplied by V5LabViewModel so human-vs-AI uses the selected V5 character & evolved weights. */
+    var activeAiProfileProvider: ((String) -> Pair<PersonalityProfile, EvalWeights>)? = null
+
     init {
         viewModelScope.launch {
             repository.ensureProfile()
@@ -173,9 +204,28 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
                 audio.sfxVolume = s.sfxVolume
                 audio.ambientVolume = s.ambientVolume
                 audio.vibrationEnabled = s.vibrationEnabled
-                audio.updateAmbient(s.ambientVolume > 0.04f && !s.batterySaver)
+                audio.muted = s.audioMuted
+                audio.updateAmbient(appInForeground && !s.audioMuted && s.ambientVolume > 0.04f && !s.batterySaver)
             }
         }
+    }
+
+    fun onAppPaused() {
+        appInForeground = false
+        audio.updateAmbient(false)
+        if (_route.value == AppRoute.MATCH) {
+            saveCurrentMatchSnapshot()
+        }
+    }
+
+    fun onAppResumed() {
+        appInForeground = true
+        val s = settings.value
+        audio.updateAmbient(!s.audioMuted && s.ambientVolume > 0.04f && !s.batterySaver)
+    }
+
+    fun toggleAudioMute() {
+        updateSettings { it.copy(audioMuted = !it.audioMuted) }
     }
 
     fun navigate(target: AppRoute) {
@@ -255,33 +305,116 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
 
     fun resumeSavedMatch() {
         val sg = savedGame.value ?: return
-        val mode = GameMode.entries.firstOrNull { it.name == sg.modeId } ?: GameMode.STANDARD
-        val rebuilt = if (sg.pgnMoves.isNotBlank()) {
-            PgnCodec.importSanMoves(sg.pgnMoves, mode) ?: FenCodec.fromFen(sg.fen, mode)
+        restoreMatchState(
+            modeId = sg.modeId,
+            fen = sg.fen,
+            pgnMoves = sg.pgnMoves,
+            playerSideStr = sg.playerSide,
+            whiteTimeSec = sg.whiteTimeSec,
+            blackTimeSec = sg.blackTimeSec,
+            aiDifficultyStr = sg.aiDifficulty,
+            aiPersonalityStr = sg.aiPersonality,
+            bossStage = sg.bossStage,
+            survivalWave = sg.survivalWave
+        )
+    }
+
+    fun resumeFromSlot(slot: SaveSlotEntity) {
+        restoreMatchState(
+            modeId = slot.modeId,
+            fen = slot.fen,
+            pgnMoves = slot.pgnMoves,
+            playerSideStr = slot.playerSide,
+            whiteTimeSec = slot.whiteTimeSec,
+            blackTimeSec = slot.blackTimeSec,
+            aiDifficultyStr = slot.aiDifficulty,
+            aiPersonalityStr = slot.aiPersonality,
+            bossStage = slot.bossStage,
+            survivalWave = slot.survivalWave
+        )
+    }
+
+    private fun restoreMatchState(
+        modeId: String,
+        fen: String,
+        pgnMoves: String,
+        playerSideStr: String,
+        whiteTimeSec: Int,
+        blackTimeSec: Int,
+        aiDifficultyStr: String,
+        aiPersonalityStr: String,
+        bossStage: Int,
+        survivalWave: Int
+    ) {
+        aiJob?.cancel()
+        clockJob?.cancel()
+        val mode = GameMode.entries.firstOrNull { it.name == modeId } ?: GameMode.STANDARD
+        val rebuilt = if (pgnMoves.isNotBlank()) {
+            PgnCodec.importSanMoves(pgnMoves, mode) ?: FenCodec.fromFen(fen, mode)
         } else {
-            FenCodec.fromFen(sg.fen, mode)
+            FenCodec.fromFen(fen, mode)
         }
-        val side = if (sg.playerSide == "BLACK") PieceColor.BLACK else PieceColor.WHITE
-        val diff = AiDifficulty.entries.firstOrNull { it.name == sg.aiDifficulty } ?: settings.value.aiDifficulty
-        val pers = AiPersonality.entries.firstOrNull { it.name == sg.aiPersonality } ?: settings.value.aiPersonality
+        val side = if (playerSideStr == "BLACK") PieceColor.BLACK else PieceColor.WHITE
+        val diff = AiDifficulty.entries.firstOrNull { it.name == aiDifficultyStr } ?: settings.value.aiDifficulty
+        val pers = AiPersonality.entries.firstOrNull { it.name == aiPersonalityStr } ?: settings.value.aiPersonality
         _match.value = MatchUiState(
             gameState = rebuilt.copy(
-                bossStage = sg.bossStage,
-                survivalWave = sg.survivalWave,
+                bossStage = bossStage,
+                survivalWave = survivalWave,
                 status = ChessEngine.computeStatus(rebuilt)
             ),
             playerSide = side,
             aiDifficulty = diff,
             aiPersonality = pers,
             renderMode = settings.value.renderMode,
-            whiteTimeSec = sg.whiteTimeSec,
-            blackTimeSec = sg.blackTimeSec,
+            whiteTimeSec = whiteTimeSec,
+            blackTimeSec = blackTimeSec,
             timeIncrementSec = mode.defaultIncrementSec,
-            hasClock = mode.defaultTimeSec > 0
+            hasClock = whiteTimeSec > 0 || blackTimeSec > 0
         )
         _route.value = AppRoute.MATCH
         startClockLoop()
         maybeTriggerAiMove()
+    }
+
+    fun saveCurrentToSlot(slotId: Int) {
+        val m = _match.value
+        if (m.gameState.mode.isAiVsAi || m.gameState.status.isTerminal) return
+        val pgnMoves = PgnCodec.exportPgn(m.gameState)
+        val label = "${m.gameState.mode.titleEn} • ${m.gameState.history.size} langkah"
+        viewModelScope.launch {
+            repository.saveGameToSlot(
+                SaveSlotEntity(
+                    slotId = slotId,
+                    label = label,
+                    modeId = m.gameState.mode.name,
+                    fen = FenCodec.toFen(m.gameState),
+                    pgnMoves = pgnMoves,
+                    playerSide = m.playerSide.name,
+                    whiteTimeSec = m.whiteTimeSec,
+                    blackTimeSec = m.blackTimeSec,
+                    aiDifficulty = m.aiDifficulty.name,
+                    aiPersonality = m.aiPersonality.name,
+                    bossStage = m.gameState.bossStage,
+                    survivalWave = m.gameState.survivalWave
+                )
+            )
+            audio.playSuccess()
+        }
+    }
+
+    fun deleteSaveSlot(slotId: Int) {
+        viewModelScope.launch { repository.deleteSaveSlot(slotId) }
+    }
+
+    fun toggleFavoriteMatch(record: MatchRecordEntity) {
+        viewModelScope.launch {
+            repository.toggleFavoriteMatch(record.id, record.isFavorite == 0)
+        }
+    }
+
+    fun clearAllHistory() {
+        viewModelScope.launch { repository.clearMatchHistory() }
     }
 
     fun toggleRenderMode() {
@@ -380,6 +513,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
         val piece = gs.pieceAt(square)
         if (piece != null && piece.color == gs.sideToMove) {
             val legal = ChessEngine.legalMovesFrom(gs, square)
+            audio.playSelect()
             _match.update {
                 it.copy(selectedSquare = square, legalMovesForSelected = legal)
             }
@@ -476,7 +610,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
                 else -> audio.playMove()
             }
         }
-        if (settings.value.showEvalBar && !next.mode.isAiVsAi) {
+        if (settings.value.showEvalBar && !settings.value.competitiveMode && !next.mode.isAiVsAi) {
             viewModelScope.launch {
                 val cp = aiEngine.evaluateWhitePerspective(next)
                 _match.update { it.copy(evalCentipawns = cp) }
@@ -566,6 +700,18 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
         _match.update { it.copy(drawOfferMessage = null) }
     }
 
+    fun claimDraw(): Boolean {
+        val m = _match.value
+        val gs = m.gameState
+        val reason = ChessEngine.canClaimDrawReason(gs) ?: return false
+        aiJob?.cancel()
+        clockJob?.cancel()
+        val drawn = gs.copy(status = GameStatus.Draw(reason))
+        _match.update { it.copy(gameState = drawn, isAiThinking = false, drawOfferMessage = null) }
+        onMatchFinished(drawn)
+        return true
+    }
+
     private fun maybeTriggerAiMove() {
         val m = _match.value
         val gs = m.gameState
@@ -579,11 +725,38 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
             _match.update { it.copy(isAiThinking = true) }
             val delayStart = if (gs.mode.isAiVsAi) m.aiVsAiDelayMs else 240L
             delay(delayStart)
-            val best = aiEngine.chooseBestMove(
-                state = _match.value.gameState,
-                difficulty = _match.value.aiDifficulty,
-                personality = _match.value.aiPersonality
+            val curSettings = settings.value
+            val currentMatch = _match.value
+            val perfProfile = PerformanceProfile.entries.firstOrNull { it.name == curSettings.performanceProfileId }
+                ?: PerformanceProfile.BALANCED
+            val useV5Profile = currentMatch.gameState.mode != GameMode.BOSS_RUSH &&
+                currentMatch.gameState.mode != GameMode.SURVIVAL &&
+                !currentMatch.gameState.mode.isAiVsAi
+            val (v5Personality, v5Weights) = if (useV5Profile) {
+                activeAiProfileProvider?.invoke(curSettings.activeAiProfileId)
+                    ?: (PersonalityProfile.fromLegacy(currentMatch.aiPersonality) to EvalWeights.DEFAULT)
+            } else {
+                PersonalityProfile.fromLegacy(currentMatch.aiPersonality) to EvalWeights.DEFAULT
+            }
+            val bzoneLevel = if (currentMatch.aiDifficulty == AiDifficulty.ADAPTIVE) {
+                BzoneAiLevel.fromLegacy(AiDifficulty.ADAPTIVE, curSettings.adaptiveAiLevel)
+            } else if (useV5Profile && curSettings.bzoneLevelIndex in 1..10) {
+                BzoneAiLevel.entries[curSettings.bzoneLevelIndex - 1]
+            } else {
+                BzoneAiLevel.fromLegacy(currentMatch.aiDifficulty, curSettings.adaptiveAiLevel)
+            }
+            val cappedDepth = minOf(bzoneLevel.searchDepth, perfProfile.maxDepthCap)
+            val cappedTime = minOf(bzoneLevel.thinkTimeMs, perfProfile.maxThinkMsCap)
+            val searchResult = aiEngine.searchWithStats(
+                state = currentMatch.gameState,
+                profile = v5Personality,
+                weights = v5Weights,
+                level = bzoneLevel,
+                maxTimeMs = cappedTime,
+                maxDepthOverride = cappedDepth,
+                memoryEntriesCap = perfProfile.maxTtEntries
             )
+            val best = searchResult.bestMove
             _match.update { it.copy(isAiThinking = false) }
             if (best != null && !_match.value.isPaused && !_match.value.gameState.status.isTerminal) {
                 executeMove(best, fromAi = !gs.mode.isAiVsAi)
@@ -606,7 +779,10 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
                         _match.update { it.copy(whiteTimeSec = 0, gameState = timed) }
                         onMatchFinished(timed)
                         break
-                    } else _match.update { it.copy(whiteTimeSec = t) }
+                    } else {
+                        if (t in 1..10) audio.playLowTimeTick()
+                        _match.update { it.copy(whiteTimeSec = t) }
+                    }
                 } else {
                     val t = (m.blackTimeSec - 1).coerceAtLeast(0)
                     if (t == 0) {
@@ -614,7 +790,10 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
                         _match.update { it.copy(blackTimeSec = 0, gameState = timed) }
                         onMatchFinished(timed)
                         break
-                    } else _match.update { it.copy(blackTimeSec = t) }
+                    } else {
+                        if (t in 1..10) audio.playLowTimeTick()
+                        _match.update { it.copy(blackTimeSec = t) }
+                    }
                 }
             }
         }
@@ -635,14 +814,26 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
             "DRAW" -> 25
             else -> 12
         }
+        val effectiveDiff = BzoneAiEngine.resolveEffectiveDifficulty(m.aiDifficulty, settings.value.adaptiveAiLevel)
         val opponentElo = if (!finalState.mode.isLocalPvp && !finalState.mode.isAiVsAi) {
-            EloCalculator.opponentRatingForLevel(m.aiDifficulty.level)
+            EloCalculator.opponentRatingForLevel(effectiveDiff.level)
         } else null
         val curElo = profile.value?.eloRating ?: 1000
         val eloDelta = if (opponentElo != null) {
             val sc = if (result == "WIN") 1.0 else if (result == "DRAW") 0.5 else 0.0
             EloCalculator.computeNewElo(curElo, opponentElo, sc) - curElo
         } else null
+
+        if (m.aiDifficulty == AiDifficulty.ADAPTIVE && !settings.value.lockDifficulty && !finalState.mode.isLocalPvp && !finalState.mode.isAiVsAi) {
+            val nextAdaptive = when (result) {
+                "WIN" -> (settings.value.adaptiveAiLevel + 1).coerceAtMost(10)
+                "LOSS" -> (settings.value.adaptiveAiLevel - 1).coerceAtLeast(1)
+                else -> settings.value.adaptiveAiLevel
+            }
+            if (nextAdaptive != settings.value.adaptiveAiLevel) {
+                updateSettings { it.copy(adaptiveAiLevel = nextAdaptive) }
+            }
+        }
 
         _match.update { it.copy(showSummary = true, lastXpEarned = xp, lastEloDelta = eloDelta, matchRecorded = true) }
 
@@ -672,6 +863,33 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
                 nextBossStage = if (result == "WIN" && finalState.mode == GameMode.BOSS_RUSH) (finalState.bossStage + 1).coerceAtMost(4) else null,
                 nextSurvivalWave = if (result == "WIN" && finalState.mode == GameMode.SURVIVAL) finalState.survivalWave + 1 else null
             )
+
+            // Real local player learning analytics when enabled (vs AI matches with at least 4 plies)
+            if (settings.value.learningEnabled &&
+                !finalState.mode.isLocalPvp &&
+                !finalState.mode.isAiVsAi &&
+                finalState.history.size >= 4
+            ) {
+                try {
+                    val sampleHist = finalState.history.take(36)
+                    val analyzed = aiEngine.analyzeMatch(sampleHist, finalState.mode)
+                    val playerItems = analyzed.filter { it.mover == m.playerSide }
+                    if (playerItems.isNotEmpty()) {
+                        val blunders = playerItems.count { it.label == "Blunder" }
+                        val mistakes = playerItems.count { it.label == "Mistake" }
+                        val openList = playerItems.filter { it.moveIndex <= 12 }
+                        val midList = playerItems.filter { it.moveIndex in 13..30 }
+                        val endList = playerItems.filter { it.moveIndex > 30 }
+                        val openCp = if (openList.isNotEmpty()) openList.sumOf { it.centipawnLoss } / openList.size else 0
+                        val midCp = if (midList.isNotEmpty()) midList.sumOf { it.centipawnLoss } / midList.size else 0
+                        val endCp = if (endList.isNotEmpty()) endList.sumOf { it.centipawnLoss } / endList.size else 0
+                        val openingTag = finalState.history.take(2).joinToString(" ") { it.san }
+                        repository.recordPlayerLearningSample(blunders, mistakes, openCp, midCp, endCp, openingTag)
+                    }
+                } catch (_: Exception) {
+                    // Never disrupt post-match flow if learning pass is cancelled
+                }
+            }
         }
     }
 
@@ -700,6 +918,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
     fun undoMove() {
         val m = _match.value
         if (m.gameState.history.isEmpty()) return
+        if (settings.value.competitiveMode && !m.gameState.mode.isAiVsAi) return
         aiJob?.cancel()
         val steps = if (!m.gameState.mode.isLocalPvp && !m.gameState.mode.isAiVsAi && m.gameState.history.size >= 2 && m.gameState.sideToMove == m.playerSide) 2 else 1
         val removed = m.gameState.history.takeLast(steps).map { it.move }
@@ -738,6 +957,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
     fun requestHint() {
         val m = _match.value
         if (m.gameState.status.isTerminal) return
+        if (settings.value.competitiveMode && !m.gameState.mode.isAiVsAi) return
         viewModelScope.launch {
             val h = aiEngine.getCoachHint(m.gameState, m.aiPersonality)
             _match.update { it.copy(hint = h) }
@@ -812,7 +1032,8 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
         if (history.isNotEmpty()) {
             viewModelScope.launch {
                 val items = aiEngine.analyzeMatch(history, mode)
-                _analysis.update { it.copy(items = items, isLoading = false) }
+                val summary = aiEngine.summarizeAnalysis(items)
+                _analysis.update { it.copy(items = items, summary = summary, isLoading = false) }
             }
         }
     }
@@ -831,6 +1052,23 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
                 displayState = FenCodec.fromFen(fen, a.mode)
             )
         }
+    }
+
+    /** Launches a fresh game vs AI directly from the selected analysis position (e.g. before a blunder). */
+    fun retryAnalysisAtStep(step: Int) {
+        val a = _analysis.value
+        val clamped = step.coerceIn(0, a.history.size)
+        val fen = if (clamped == 0) {
+            a.history.firstOrNull()?.fenBefore ?: FenCodec.STANDARD_START_FEN
+        } else {
+            a.history[clamped - 1].fenAfter
+        }
+        val stateAtStep = FenCodec.fromFen(fen, a.mode)
+        startNewMatch(
+            mode = if (a.mode.isLocalPvp || a.mode.isAiVsAi) GameMode.STANDARD else a.mode,
+            playerSide = stateAtStep.sideToMove,
+            customFen = fen
+        )
     }
 
     // ---- Puzzle ----
@@ -854,8 +1092,10 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
         if (matchMoves.isNotEmpty()) {
             val chosen = matchMoves.firstOrNull { it.promotion == PieceType.QUEEN } ?: matchMoves.first()
             val expected = p.activePuzzle.solutionUci.getOrNull(p.stepIndex)
-            if (chosen.toUci() == expected || chosen.toUci().take(4) == expected?.take(4)) {
-                var after = ChessEngine.makeMove(p.gameState, chosen)
+            val candidateAfter = ChessEngine.makeMove(p.gameState, chosen)
+            val isAltMateInOne = p.activePuzzle.solutionUci.size == 1 && candidateAfter.status is GameStatus.Checkmate
+            if (chosen.toUci() == expected || chosen.toUci().take(4) == expected?.take(4) || isAltMateInOne) {
+                var after = candidateAfter
                 var nextIdx = p.stepIndex + 1
                 // Auto-play forced opponent reply for multi-step Mate in 2 / 3!
                 if (nextIdx < p.activePuzzle.solutionUci.size) {
@@ -951,6 +1191,67 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
         val idx = list.indexOfFirst { it.id == _puzzle.value.activePuzzle.id }
         val next = list[(idx + 1) % list.size]
         loadPuzzle(next)
+    }
+
+    // ---- Chess Academy ----
+    fun selectAcademyLesson(lesson: AcademyLesson) {
+        _academy.value = AcademyUiState(
+            activeLesson = lesson,
+            gameState = FenCodec.fromFen(lesson.fen, GameMode.STANDARD)
+        )
+    }
+
+    fun onAcademySquareTap(square: Square) {
+        val a = _academy.value
+        if (a.completedNow) return
+        val matchMoves = a.legalMoves.filter { it.to == square }
+        if (matchMoves.isNotEmpty()) {
+            val chosen = matchMoves.firstOrNull { it.promotion == PieceType.QUEEN } ?: matchMoves.first()
+            val accepted = a.activeLesson.acceptedMovesUci.any {
+                chosen.toUci() == it || chosen.toUci().take(4) == it.take(4)
+            }
+            if (accepted) {
+                val after = ChessEngine.makeMove(a.gameState, chosen)
+                audio.playSuccess()
+                _academy.update {
+                    it.copy(
+                        gameState = after,
+                        selectedSquare = null,
+                        legalMoves = emptyList(),
+                        feedback = "done",
+                        completedNow = true
+                    )
+                }
+                viewModelScope.launch {
+                    repository.markAcademyCompleted(a.activeLesson.id, a.activeLesson.xpReward)
+                }
+            } else {
+                audio.playError()
+                _academy.update { it.copy(selectedSquare = null, legalMoves = emptyList(), feedback = "wrong") }
+            }
+            return
+        }
+        val piece = a.gameState.pieceAt(square)
+        if (piece != null && piece.color == a.gameState.sideToMove) {
+            audio.playSelect()
+            _academy.update {
+                it.copy(
+                    selectedSquare = square,
+                    legalMoves = ChessEngine.legalMovesFrom(it.gameState, square),
+                    feedback = null
+                )
+            }
+        } else {
+            _academy.update { it.copy(selectedSquare = null, legalMoves = emptyList()) }
+        }
+    }
+
+    fun revealAcademyHint() = _academy.update { it.copy(showHint = true) }
+
+    fun nextAcademyLesson() {
+        val list = AcademyCatalog.LESSONS
+        val idx = list.indexOfFirst { it.id == _academy.value.activeLesson.id }
+        selectAcademyLesson(list[(idx + 1) % list.size])
     }
 
     // ---- Opening Trainer ----

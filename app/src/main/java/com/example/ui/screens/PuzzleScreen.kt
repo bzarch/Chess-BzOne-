@@ -26,21 +26,28 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.core.model.AcademyLesson
 import com.example.core.model.PieceColor
 import com.example.core.model.PlayerSettings
 import com.example.core.model.PuzzleItem
 import com.example.core.model.Square
 import com.example.core.ui.GlassBadge
 import com.example.core.ui.GlassNavigationBar
+import com.example.core.ui.GlassSegmentedControl
 import com.example.core.ui.LiquidGlassButton
 import com.example.core.ui.LiquidGlassCard
 import com.example.core.ui.LocalBzoneStrings
+import com.example.puzzle.AcademyCatalog
 import com.example.puzzle.PuzzleCatalog
 import com.example.renderer2d.ChessBoard2D
+import com.example.ui.AcademyUiState
 import com.example.ui.PuzzleUiState
 import com.example.ui.theme.AmberWarn
 import com.example.ui.theme.CrimsonCheck
@@ -54,8 +61,10 @@ import com.example.ui.theme.GrandmasterTextSecondary
 @Composable
 fun PuzzleScreen(
     uiState: PuzzleUiState,
+    academyState: AcademyUiState = AcademyUiState(),
     settings: PlayerSettings,
     solvedIds: List<String>,
+    completedAcademyIds: List<String> = emptyList(),
     missedIds: List<String> = emptyList(),
     puzzleStreak: Int,
     onSelectCategory: (String) -> Unit,
@@ -64,9 +73,14 @@ fun PuzzleScreen(
     onHint: () -> Unit,
     onSolution: () -> Unit,
     onNext: () -> Unit,
+    onSelectAcademyLesson: (AcademyLesson) -> Unit = {},
+    onAcademySquareTap: (Square) -> Unit = {},
+    onAcademyHint: () -> Unit = {},
+    onNextAcademyLesson: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val s = LocalBzoneStrings.current
+    var activeTab by remember { mutableIntStateOf(0) } // 0 = Puzzle, 1 = Academy
     val filtered = remember(uiState.selectedCategory, missedIds) {
         when (uiState.selectedCategory) {
             "All" -> PuzzleCatalog.ALL_PUZZLES
@@ -76,6 +90,7 @@ fun PuzzleScreen(
     }
     val active = uiState.activePuzzle
     val dailyId = remember { PuzzleCatalog.getDailyPuzzle().id }
+    val lesson = academyState.activeLesson
 
     Column(
         modifier = modifier
@@ -84,15 +99,205 @@ fun PuzzleScreen(
             .padding(top = 8.dp, bottom = 104.dp)
     ) {
         GlassNavigationBar(
-            title = s.navPuzzle,
-            subtitle = "${solvedIds.size}/${PuzzleCatalog.ALL_PUZZLES.size} selesai  •  Streak $puzzleStreak",
+            title = if (activeTab == 0) s.navPuzzle else if (s.isIndonesian) "Akademi Catur" else "Chess Academy",
+            subtitle = if (activeTab == 0) {
+                "${solvedIds.size}/${PuzzleCatalog.ALL_PUZZLES.size} selesai  •  Streak $puzzleStreak"
+            } else {
+                "${completedAcademyIds.size}/${AcademyCatalog.LESSONS.size} modul selesai"
+            },
             trailing = {
-                GlassBadge(text = "+${active.xpReward} XP", color = GrandmasterAccent)
+                GlassBadge(
+                    text = if (activeTab == 0) "+${active.xpReward} XP" else "+${lesson.xpReward} XP",
+                    color = GrandmasterAccent
+                )
             }
         )
         HorizontalDivider(color = GrandmasterDivider, modifier = Modifier.padding(horizontal = 16.dp))
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Puzzle | Academy Segmented Tabs
+        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+            GlassSegmentedControl(
+                options = listOf("Puzzle", if (s.isIndonesian) "Akademi" else "Academy"),
+                selectedIndex = activeTab,
+                onSelect = { activeTab = it },
+                testTagPrefix = "puzzle_tab"
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        if (activeTab == 1) {
+            // Academy Module Selector Chips
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AcademyCatalog.LESSONS.forEachIndexed { idx, item ->
+                    val isSelected = item.id == lesson.id
+                    val isDone = item.id in completedAcademyIds
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onSelectAcademyLesson(item) },
+                        leadingIcon = if (isDone) {
+                            { Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = EmeraldWin) }
+                        } else null,
+                        label = { Text("${idx + 1}. ${item.moduleTag}", maxLines = 1) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = GrandmasterAccent.copy(alpha = 0.2f),
+                            selectedLabelColor = GrandmasterTextPrimary,
+                            containerColor = GrandmasterBg,
+                            labelColor = GrandmasterTextSecondary
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSelected,
+                            borderColor = GrandmasterDivider,
+                            selectedBorderColor = GrandmasterAccent.copy(alpha = 0.65f)
+                        )
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Active Lesson Card
+            LiquidGlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (s.isIndonesian) lesson.titleId else lesson.titleEn,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = GrandmasterTextPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    GlassBadge(text = lesson.moduleTag, color = GrandmasterAccent)
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (s.isIndonesian) lesson.summaryId else lesson.summaryEn,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = GrandmasterTextSecondary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = if (s.isIndonesian) "Tugas: ${lesson.instructionId}" else "Task: ${lesson.instructionEn}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = GrandmasterAccent
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                ChessBoard2D(
+                    state = academyState.gameState,
+                    selectedSquare = academyState.selectedSquare,
+                    legalMoves = academyState.legalMoves,
+                    theme = settings.boardTheme,
+                    pieceTheme = settings.pieceTheme,
+                    flipped = false,
+                    showLegalHints = true,
+                    showCoordinates = settings.showCoordinates,
+                    reduceAnimations = settings.reduceAnimations,
+                    onSquareTap = onAcademySquareTap,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            when (academyState.feedback) {
+                "done" -> LiquidGlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    accentBorder = true,
+                    accentColor = EmeraldWin,
+                    contentPadding = PaddingValues(14.dp)
+                ) {
+                    Text(
+                        text = if (s.isIndonesian) "Pelajaran Selesai!" else "Lesson Complete!",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = EmeraldWin
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = if (s.isIndonesian) lesson.completionId else lesson.completionEn,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = GrandmasterTextPrimary
+                    )
+                }
+                "wrong" -> LiquidGlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    accentBorder = true,
+                    accentColor = CrimsonCheck,
+                    contentPadding = PaddingValues(14.dp)
+                ) {
+                    Text(
+                        text = if (s.isIndonesian) "Belum sesuai instruksi. Coba lagi atau buka petunjuk." else "Not quite the instructed move. Try again or tap Hint.",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = CrimsonCheck
+                    )
+                }
+                else -> if (academyState.showHint) {
+                    LiquidGlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        accentBorder = true,
+                        accentColor = AmberWarn,
+                        contentPadding = PaddingValues(14.dp)
+                    ) {
+                        Text(
+                            text = if (s.isIndonesian) lesson.hintId else lesson.hintEn,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = GrandmasterTextPrimary
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                LiquidGlassButton(
+                    text = s.puzzleHint,
+                    icon = Icons.Rounded.Lightbulb,
+                    primary = false,
+                    onClick = onAcademyHint,
+                    testTag = "academy_hint_button",
+                    modifier = Modifier.weight(1f)
+                )
+                LiquidGlassButton(
+                    text = if (s.isIndonesian) "Modul Berikutnya" else "Next Lesson",
+                    icon = Icons.Rounded.SkipNext,
+                    onClick = onNextAcademyLesson,
+                    testTag = "academy_next_button",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            return@Column
+        }
 
         // Category Filter Row
         Row(
@@ -234,6 +439,8 @@ fun PuzzleScreen(
                 pieceTheme = settings.pieceTheme,
                 flipped = false,
                 showLegalHints = true,
+                showCoordinates = settings.showCoordinates,
+                reduceAnimations = settings.reduceAnimations,
                 onSquareTap = onSquareTap,
                 modifier = Modifier.fillMaxWidth()
             )
