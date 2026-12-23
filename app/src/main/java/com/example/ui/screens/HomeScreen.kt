@@ -119,7 +119,7 @@ fun HomeScreen(
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = "V7.5",
+                            text = "V8.0",
                             style = MaterialTheme.typography.labelSmall,
                             color = V4Gold
                         )
@@ -173,6 +173,9 @@ fun HomeScreen(
                         legalMoves = emptyList(),
                         theme = settings.boardTheme,
                         pieceTheme = settings.pieceTheme,
+                        tableTheme = settings.tableTheme,
+                        robotSkin = settings.robotSkin,
+                        showTableAndRobot = settings.show3DRobotAndTable,
                         flipped = false,
                         showLegalHints = false,
                         showCoordinates = settings.showCoordinates,
@@ -263,7 +266,7 @@ fun HomeScreen(
 
             // 7. Compact V7.5 AI Lab Hub (Arena, Training/Evolution, Characters/Leaderboard)
             Text(
-                text = "BZONE AI CORE • V7.5",
+                text = "BZONE AI CORE • V8.0",
                 style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.1.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

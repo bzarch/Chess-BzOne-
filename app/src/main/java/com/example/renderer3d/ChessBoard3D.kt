@@ -32,13 +32,19 @@ import com.example.core.model.GraphicsQuality
 import com.example.core.model.PieceColor
 import com.example.core.model.PieceTheme
 import com.example.core.model.PieceType
+import com.example.core.model.RobotSkin
 import com.example.core.model.Square
+import com.example.core.model.TableTheme
 import com.example.engine.ChessEngine
 import com.example.renderer2d.BoardPalette
 import com.example.renderer2d.BoardTextureStyle
 import com.example.renderer2d.PieceStyle
+import com.example.renderer2d.RobotStyle
+import com.example.renderer2d.TableStyle
 import com.example.renderer2d.paletteFor
 import com.example.renderer2d.pieceStyleFor
+import com.example.renderer2d.robotStyleFor
+import com.example.renderer2d.tableStyleFor
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -55,14 +61,16 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Controller handle allowing Compose UI to reset camera or switch perspective/top-down */
+/** Controller handle allowing Compose UI to reset camera or switch perspective/top-down/robot view */
 class Camera3DController {
     internal var onReset: (() -> Unit)? = null
     internal var onToggleTopDown: ((Boolean) -> Unit)? = null
     internal var onSetPitchPreset: ((Float) -> Unit)? = null
+    internal var onFocusRobot: (() -> Unit)? = null
     fun resetCamera() = onReset?.invoke() ?: Unit
     fun setTopDown(topDown: Boolean) = onToggleTopDown?.invoke(topDown) ?: Unit
     fun setPitchPreset(degrees: Float) = onSetPitchPreset?.invoke(degrees) ?: Unit
+    fun focusRobot() = onFocusRobot?.invoke() ?: Unit
 }
 
 @Composable
@@ -72,6 +80,11 @@ fun ChessBoard3D(
     legalMoves: List<ChessMove>,
     theme: BoardTheme,
     pieceTheme: PieceTheme = PieceTheme.CLASSIC_STAUNTON,
+    tableTheme: TableTheme = TableTheme.WALNUT_CLUB,
+    robotSkin: RobotSkin = RobotSkin.CHROME_TITAN,
+    showTableAndRobot: Boolean = true,
+    showRobotOpponent: Boolean = true,
+    isAiThinking: Boolean = false,
     flipped: Boolean,
     showLegalHints: Boolean,
     showCoordinates: Boolean = true,
@@ -95,6 +108,11 @@ fun ChessBoard3D(
             legalMoves = legalMoves,
             theme = theme,
             pieceTheme = pieceTheme,
+            tableTheme = tableTheme,
+            robotSkin = robotSkin,
+            showTableAndRobot = showTableAndRobot,
+            showRobotOpponent = showRobotOpponent,
+            isAiThinking = isAiThinking,
             flipped = flipped,
             showLegalHints = showLegalHints,
             showCoordinates = showCoordinates,
@@ -113,6 +131,11 @@ fun ChessBoard3D(
     holder.legalMoves = legalMoves
     holder.theme = theme
     holder.pieceTheme = pieceTheme
+    holder.tableTheme = tableTheme
+    holder.robotSkin = robotSkin
+    holder.showTableAndRobot = showTableAndRobot
+    holder.showRobotOpponent = showRobotOpponent
+    holder.isAiThinking = isAiThinking
     holder.flipped = flipped
     holder.showLegalHints = showLegalHints
     holder.showCoordinates = showCoordinates
@@ -136,11 +159,14 @@ fun ChessBoard3D(
                 cameraController?.onReset = { view.resetCamera() }
                 cameraController?.onToggleTopDown = { td -> view.setTopDown(td) }
                 cameraController?.onSetPitchPreset = { deg -> view.setPitchPreset(deg) }
+                cameraController?.onFocusRobot = { view.focusRobot() }
             }
         },
         update = { view ->
             cameraController?.onReset = { view.resetCamera() }
             cameraController?.onToggleTopDown = { td -> view.setTopDown(td) }
+            cameraController?.onSetPitchPreset = { deg -> view.setPitchPreset(deg) }
+            cameraController?.onFocusRobot = { view.focusRobot() }
             view.setLifecycleOwner(lifecycleOwner)
         }
     )
@@ -149,6 +175,8 @@ fun ChessBoard3D(
         onDispose {
             cameraController?.onReset = null
             cameraController?.onToggleTopDown = null
+            cameraController?.onSetPitchPreset = null
+            cameraController?.onFocusRobot = null
         }
     }
 }
@@ -159,6 +187,11 @@ private class SceneStateHolder(
     @Volatile var legalMoves: List<ChessMove>,
     @Volatile var theme: BoardTheme,
     @Volatile var pieceTheme: PieceTheme,
+    @Volatile var tableTheme: TableTheme = TableTheme.WALNUT_CLUB,
+    @Volatile var robotSkin: RobotSkin = RobotSkin.CHROME_TITAN,
+    @Volatile var showTableAndRobot: Boolean = true,
+    @Volatile var showRobotOpponent: Boolean = true,
+    @Volatile var isAiThinking: Boolean = false,
     @Volatile var flipped: Boolean,
     @Volatile var showLegalHints: Boolean,
     @Volatile var showCoordinates: Boolean = true,
@@ -305,6 +338,10 @@ private class ChessTextureView(
 
     fun setPitchPreset(degrees: Float) {
         glThread?.enqueue { renderer.setPitchPreset(degrees) }
+    }
+
+    fun focusRobot() {
+        glThread?.enqueue { renderer.focusRobot(holder.flipped) }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -557,6 +594,18 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
     private var cachedPalette: BoardPalette? = null
     private var cachedPieceTheme: PieceTheme? = null
     private var cachedPieceStyle: PieceStyle? = null
+    private var cachedTableTheme: TableTheme? = null
+    private var cachedTableStyle: TableStyle? = null
+    private var cachedRobotSkin: RobotSkin? = null
+    private var cachedRobotStyle: RobotStyle? = null
+    private val clockFaceColor = floatArrayOf(0.95f, 0.93f, 0.88f)
+    private val clockHandColor = floatArrayOf(0.14f, 0.14f, 0.16f)
+    private val cupColor = floatArrayOf(0.88f, 0.85f, 0.79f)
+    private val coffeeColor = floatArrayOf(0.18f, 0.11f, 0.06f)
+    private val trayFeltColor = floatArrayOf(0.11f, 0.16f, 0.13f)
+    private val visorDarkColor = floatArrayOf(0.06f, 0.08f, 0.11f)
+    private val activeLampColor = floatArrayOf(0.24f, 0.90f, 0.56f)
+    private val thinkLampColor = floatArrayOf(0.98f, 0.72f, 0.18f)
 
     // Smooth 3D move slide animation & capture burst FX state
     private var lastObservedHistorySize = -1
@@ -687,10 +736,12 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         )
         if (holder.autoOrbit) {
             yawDeg = 28f
-            pitchDeg = 35f
-            distance = 12.6f
-        } else if (holder.flipped) {
-            yawDeg = 180f
+            pitchDeg = 32f
+            distance = if (holder.showTableAndRobot) 15.2f else 12.6f
+        } else {
+            yawDeg = if (holder.flipped) 180f else 0f
+            pitchDeg = if (holder.showTableAndRobot) 36f else 46f
+            distance = if (holder.showTableAndRobot) 14.8f else 12.2f
         }
         targetYawDeg = yawDeg
         targetPitchDeg = pitchDeg
@@ -750,43 +801,74 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
     fun orbitBy(dx: Float, dy: Float) {
         animatingCamera = false
         yawDeg += dx
-        pitchDeg = (pitchDeg + dy).coerceIn(18f, 84f)
+        pitchDeg = (pitchDeg + dy).coerceIn(14f, 84f)
         targetYawDeg = yawDeg
         targetPitchDeg = pitchDeg
     }
 
     fun zoomBy(scaleFactor: Float) {
         animatingCamera = false
-        distance = (distance / scaleFactor).coerceIn(7.0f, 19.0f)
+        distance = (distance / scaleFactor).coerceIn(6.8f, 24.0f)
         targetDistance = distance
     }
 
     fun resetCamera(flipped: Boolean) {
         targetYawDeg = if (flipped) 180f else 0f
-        targetPitchDeg = 46f
-        targetDistance = if (viewportAspect < 1.0f) 13.4f else 12.0f
-        animatingCamera = true
-    }
-
-    fun setTopDown(topDown: Boolean) {
-        targetPitchDeg = if (topDown) 83f else 46f
-        targetDistance = if (topDown) {
-            if (viewportAspect < 1.0f) 13.6f else 12.4f
+        targetPitchDeg = if (holder.showTableAndRobot) 36f else 46f
+        targetDistance = if (holder.showTableAndRobot) {
+            if (viewportAspect < 1.0f) 15.8f else 14.0f
         } else {
             if (viewportAspect < 1.0f) 13.4f else 12.0f
         }
         animatingCamera = true
     }
 
+    fun setTopDown(topDown: Boolean) {
+        targetPitchDeg = if (topDown) 83f else if (holder.showTableAndRobot) 36f else 46f
+        targetDistance = if (topDown) {
+            if (viewportAspect < 1.0f) 13.6f else 12.4f
+        } else {
+            if (holder.showTableAndRobot) {
+                if (viewportAspect < 1.0f) 15.8f else 14.0f
+            } else {
+                if (viewportAspect < 1.0f) 13.4f else 12.0f
+            }
+        }
+        animatingCamera = true
+    }
+
     fun setPitchPreset(degrees: Float) {
-        val clamped = degrees.coerceIn(24f, 88f)
+        val clamped = degrees.coerceIn(18f, 88f)
         targetPitchDeg = clamped
         targetDistance = when {
             clamped >= 80f -> if (viewportAspect < 1.0f) 13.6f else 12.4f
-            clamped <= 34f -> if (viewportAspect < 1.0f) 13.8f else 12.2f
-            else -> if (viewportAspect < 1.0f) 13.4f else 12.0f
+            clamped <= 30f -> if (holder.showTableAndRobot) (if (viewportAspect < 1.0f) 16.5f else 15.2f) else 13.2f
+            else -> if (holder.showTableAndRobot) (if (viewportAspect < 1.0f) 15.4f else 13.8f) else (if (viewportAspect < 1.0f) 13.4f else 12.0f)
         }
         animatingCamera = true
+    }
+
+    fun focusRobot(flipped: Boolean) {
+        targetYawDeg = if (flipped) 186f else 6f
+        targetPitchDeg = 20f
+        targetDistance = if (viewportAspect < 1.0f) 16.2f else 14.8f
+        animatingCamera = true
+    }
+
+    private fun resolveTableStyle(theme: TableTheme): TableStyle {
+        if (cachedTableTheme != theme || cachedTableStyle == null) {
+            cachedTableTheme = theme
+            cachedTableStyle = tableStyleFor(theme)
+        }
+        return cachedTableStyle!!
+    }
+
+    private fun resolveRobotStyle(skin: RobotSkin): RobotStyle {
+        if (cachedRobotSkin != skin || cachedRobotStyle == null) {
+            cachedRobotSkin = skin
+            cachedRobotStyle = robotStyleFor(skin)
+        }
+        return cachedRobotStyle!!
     }
 
     private fun resolvePalette(theme: BoardTheme): BoardPalette {
@@ -904,6 +986,20 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         val bh = gs.height.toFloat()
         val halfW = (bw - 1f) / 2f
         val halfH = (bh - 1f) / 2f
+
+        // 0. V8.0 Realistic 3D Chess Table, Props & Seated AI Robot Opponent
+        if (holder.showTableAndRobot) {
+            val tStyle = resolveTableStyle(holder.tableTheme)
+            drawRealisticTableAndProps(bw, bh, halfW, halfH, tStyle, gs, now)
+            if (holder.showRobotOpponent) {
+                val rStyle = resolveRobotStyle(holder.robotSkin)
+                drawSeatedAiRobot(halfH, rStyle, holder.flipped, holder.isAiThinking, gs.status is GameStatus.Checkmate, now)
+            }
+            // Restore board shader settings
+            GLES20.glUniform1f(uShininess, pal.shininess)
+            GLES20.glUniform1f(uMetallic, 0f)
+            GLES20.glUniform1f(uTextureMode, texMode)
+        }
 
         // 1. Beveled Board Frame Base
         drawMesh(boxMesh, 0f, -0.26f, 0f, bw + 0.96f, 0.36f, bh + 0.96f, pal.glFrameRgb, 1f)
@@ -1151,6 +1247,221 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         return if (gs.inBounds(file, rank)) Square(file, rank) else null
     }
 
+    private fun drawRealisticTableAndProps(
+        bw: Float,
+        bh: Float,
+        halfW: Float,
+        halfH: Float,
+        tStyle: TableStyle,
+        gs: GameState,
+        nowNs: Long
+    ) {
+        val tableW = bw + 5.8f
+        val tableD = bh + 5.2f
+
+        // Studio floor plane far below the table legs
+        GLES20.glUniform1f(uShininess, 10f)
+        GLES20.glUniform1f(uMetallic, 0f)
+        GLES20.glUniform1f(uTextureMode, 0f)
+        drawMesh(boxMesh, 0f, -4.42f, 0f, 44f, 0.14f, 44f, tStyle.glFloorRgb, 1f)
+
+        // Realistic tabletop slab grounded directly under board frame (y=-0.44)
+        GLES20.glUniform1f(uShininess, tStyle.glShininess)
+        GLES20.glUniform1f(uMetallic, if (tStyle.glTextureMode == 2f) 0.35f else 0.06f)
+        GLES20.glUniform1f(uTextureMode, tStyle.glTextureMode)
+        drawMesh(boxMesh, 0f, -0.60f, 0f, tableW, 0.34f, tableD, tStyle.glTopRgb, 1f)
+
+        // Beveled inlaid brass / accent trim framing the tabletop perimeter
+        val trimH = 0.08f
+        val trimW = 0.18f
+        val trimY = -0.46f
+        GLES20.glUniform1f(uMetallic, 0.75f)
+        GLES20.glUniform1f(uShininess, 80f)
+        drawMesh(boxMesh, 0f, trimY, tableD / 2f - 0.09f, tableW, trimH, trimW, tStyle.glTrimRgb, 1f)
+        drawMesh(boxMesh, 0f, trimY, -tableD / 2f + 0.09f, tableW, trimH, trimW, tStyle.glTrimRgb, 1f)
+        drawMesh(boxMesh, tableW / 2f - 0.09f, trimY, 0f, trimW, trimH, tableD, tStyle.glTrimRgb, 1f)
+        drawMesh(boxMesh, -tableW / 2f + 0.09f, trimY, 0f, trimW, trimH, tableD, tStyle.glTrimRgb, 1f)
+
+        // Table apron skirt underneath
+        GLES20.glUniform1f(uMetallic, 0.10f)
+        GLES20.glUniform1f(uShininess, 24f)
+        drawMesh(boxMesh, 0f, -1.02f, 0f, tableW - 1.2f, 0.50f, tableD - 1.2f, tStyle.glLegRgb, 1f)
+
+        // Pedestal column or 4 sturdy corner legs down to studio floor
+        if (tStyle.isPedestal) {
+            drawMesh(boxMesh, 0f, -2.65f, 0f, 1.95f, 2.95f, 1.95f, tStyle.glLegRgb, 1f)
+            drawMesh(boxMesh, 0f, -4.18f, 0f, 5.2f, 0.34f, 5.2f, tStyle.glLegRgb, 1f)
+            drawMesh(boxMesh, 0f, -4.00f, 0f, 5.3f, 0.08f, 5.3f, tStyle.glTrimRgb, 0.85f)
+        } else {
+            val lx = tableW / 2f - 0.95f
+            val lz = tableD / 2f - 0.95f
+            drawMesh(boxMesh, -lx, -2.70f, -lz, 0.46f, 3.30f, 0.46f, tStyle.glLegRgb, 1f)
+            drawMesh(boxMesh,  lx, -2.70f, -lz, 0.46f, 3.30f, 0.46f, tStyle.glLegRgb, 1f)
+            drawMesh(boxMesh, -lx, -2.70f,  lz, 0.46f, 3.30f, 0.46f, tStyle.glLegRgb, 1f)
+            drawMesh(boxMesh,  lx, -2.70f,  lz, 0.46f, 3.30f, 0.46f, tStyle.glLegRgb, 1f)
+        }
+
+        // Tabletop Prop 1: Classic Dual Chess Clock (right side)
+        val clockX = halfW + 1.85f
+        val clockZ = 0f
+        drawMesh(boxMesh, clockX, -0.17f, clockZ, 0.86f, 0.54f, 2.05f, tStyle.glClockRgb, 1f)
+        drawMesh(boxMesh, clockX - 0.44f, -0.15f, -0.50f, 0.04f, 0.34f, 0.68f, clockFaceColor, 1f)
+        drawMesh(boxMesh, clockX - 0.44f, -0.15f,  0.50f, 0.04f, 0.34f, 0.68f, clockFaceColor, 1f)
+        drawMesh(boxMesh, clockX - 0.46f, -0.15f, -0.50f, 0.03f, 0.22f, 0.04f, clockHandColor, 1f)
+        drawMesh(boxMesh, clockX - 0.46f, -0.15f,  0.50f, 0.03f, 0.22f, 0.04f, clockHandColor, 1f)
+        // Brass buttons on top + active turn lamp
+        drawMesh(boxMesh, clockX, 0.14f, -0.50f, 0.34f, 0.10f, 0.34f, tStyle.glTrimRgb, 1f)
+        drawMesh(boxMesh, clockX, 0.14f,  0.50f, 0.34f, 0.10f, 0.34f, tStyle.glTrimRgb, 1f)
+        val lampZ = if (gs.sideToMove == PieceColor.WHITE) 0.50f else -0.50f
+        val blink = 0.72f + 0.28f * sin(nowNs * 4.5e-9).toFloat()
+        drawMesh(discMesh, clockX - 0.36f, 0.11f, lampZ, 0.10f, 0.03f, 0.10f, if (holder.isAiThinking) thinkLampColor else activeLampColor, blink)
+
+        // Tabletop Prop 2: Captured-piece recessed felt tray (left side)
+        val trayX = -halfW - 1.85f
+        drawMesh(boxMesh, trayX, -0.39f, 0f, 1.38f, 0.09f, bh - 0.8f, tStyle.glTrimRgb, 1f)
+        drawMesh(boxMesh, trayX, -0.36f, 0f, 1.18f, 0.06f, bh - 1.0f, trayFeltColor, 1f)
+        val whiteCapCount = gs.capturedByWhite.size.coerceAtMost(8)
+        val blackCapCount = gs.capturedByBlack.size.coerceAtMost(8)
+        for (i in 0 until whiteCapCount) {
+            val cz = -((bh - 1.6f) / 2f) + (i * 0.44f)
+            drawMesh(discMesh, trayX - 0.26f, -0.31f, cz, 0.15f, 0.10f, 0.15f, clockHandColor, 1f)
+        }
+        for (i in 0 until blackCapCount) {
+            val cz = ((bh - 1.6f) / 2f) - (i * 0.44f)
+            drawMesh(discMesh, trayX + 0.26f, -0.31f, cz, 0.15f, 0.10f, 0.15f, clockFaceColor, 1f)
+        }
+
+        // Tabletop Prop 3: Studio Espresso Mug on Coaster (front-right corner)
+        val mugX = halfW + 1.85f
+        val mugZ = halfH + 1.25f
+        drawMesh(discMesh, mugX, -0.415f, mugZ, 0.56f, 0.03f, 0.56f, tStyle.glTrimRgb, 0.92f)
+        drawMesh(boxMesh, mugX, -0.05f, mugZ, 0.54f, 0.68f, 0.54f, cupColor, 1f)
+        drawMesh(discMesh, mugX, 0.30f, mugZ, 0.23f, 0.02f, 0.23f, coffeeColor, 1f)
+        // Mug handle
+        drawMesh(boxMesh, mugX + 0.34f, -0.05f, mugZ, 0.16f, 0.38f, 0.10f, cupColor, 1f)
+    }
+
+    private fun drawSeatedAiRobot(
+        halfH: Float,
+        rStyle: RobotStyle,
+        flipped: Boolean,
+        isThinking: Boolean,
+        isGameOver: Boolean,
+        nowNs: Long
+    ) {
+        val tSec = nowNs * 1.0e-9
+        val breath = (sin(tSec * 2.0) * 0.055).toFloat()
+        val thinkPulse = (sin(tSec * if (isThinking) 9.5 else 2.8) * 0.5 + 0.5).toFloat()
+        val headScanYaw = if (isThinking) {
+            (sin(tSec * 2.4) * 18.0).toFloat()
+        } else {
+            (sin(tSec * 0.85) * 12.0).toFloat()
+        }
+        val thinkLean = if (isThinking) 11f else 2f
+        val celebBounce = if (isGameOver) abs(sin(tSec * 5.0)).toFloat() * 0.22f else 0f
+
+        // Place robot & chair always opposite the player's viewing side
+        val seatZ = if (flipped) (halfH + 4.35f) else -(halfH + 4.35f)
+        val facingYaw = if (flipped) 180f else 0f
+
+        fun part(
+            lx: Float, ly: Float, lz: Float,
+            sx: Float, sy: Float, sz: Float,
+            rgb: FloatArray,
+            alpha: Float = 1f,
+            rotX: Float = 0f,
+            rotY: Float = 0f
+        ) {
+            val dir = if (flipped) -1f else 1f
+            val wx = lx * dir
+            val wz = seatZ + lz * dir
+            drawMesh(boxMesh, wx, ly, wz, sx, sy, sz, rgb, alpha, rotYDeg = facingYaw + rotY, rotXDeg = rotX)
+        }
+
+        // --- HIGH-BACK CHESS CHAIR ---
+        GLES20.glUniform1f(uShininess, 22f)
+        GLES20.glUniform1f(uMetallic, 0.08f)
+        GLES20.glUniform1f(uTextureMode, 0f)
+        // Seat cushion
+        part(0f, -2.05f, 0f, 2.7f, 0.34f, 2.35f, rStyle.glChairRgb)
+        // Tall backrest tilted slightly backward
+        part(0f, -0.05f, -1.12f, 2.7f, 3.85f, 0.34f, rStyle.glChairRgb, rotX = -6f)
+        // Headrest trim pad
+        part(0f, 1.85f, -1.25f, 2.0f, 0.65f, 0.38f, rStyle.glSecondaryRgb, rotX = -6f)
+        // Left & right armrests
+        part(-1.42f, -1.18f, 0.05f, 0.28f, 0.24f, 2.1f, rStyle.glChairRgb)
+        part( 1.42f, -1.18f, 0.05f, 0.28f, 0.24f, 2.1f, rStyle.glChairRgb)
+        part(-1.42f, -1.62f, -0.75f, 0.24f, 0.72f, 0.24f, rStyle.glSecondaryRgb)
+        part( 1.42f, -1.62f, -0.75f, 0.24f, 0.72f, 0.24f, rStyle.glSecondaryRgb)
+        // 4 sturdy chair legs reaching floor
+        part(-1.12f, -3.22f, -0.92f, 0.26f, 2.25f, 0.26f, rStyle.glSecondaryRgb)
+        part( 1.12f, -3.22f, -0.92f, 0.26f, 2.25f, 0.26f, rStyle.glSecondaryRgb)
+        part(-1.12f, -3.22f,  0.92f, 0.26f, 2.25f, 0.26f, rStyle.glSecondaryRgb)
+        part( 1.12f, -3.22f,  0.92f, 0.26f, 2.25f, 0.26f, rStyle.glSecondaryRgb)
+
+        // --- SEATED ANIMATED AI ROBOT ---
+        GLES20.glUniform1f(uShininess, rStyle.glShininess)
+        GLES20.glUniform1f(uMetallic, rStyle.glMetallic)
+
+        // Hips / pelvis resting cleanly on seat
+        part(0f, -1.62f, -0.05f, 1.55f, 0.56f, 1.05f, rStyle.glSecondaryRgb)
+        // Seated thighs extending forward under table
+        part(-0.54f, -1.62f, 0.85f, 0.54f, 0.48f, 1.55f, rStyle.glPrimaryRgb)
+        part( 0.54f, -1.62f, 0.85f, 0.54f, 0.48f, 1.55f, rStyle.glPrimaryRgb)
+        // Knee joints
+        part(-0.54f, -1.68f, 1.62f, 0.46f, 0.46f, 0.46f, rStyle.glSecondaryRgb)
+        part( 0.54f, -1.68f, 1.62f, 0.46f, 0.46f, 0.46f, rStyle.glSecondaryRgb)
+        // Lower legs / shins & metallic boots resting on floor
+        part(-0.54f, -2.92f, 1.62f, 0.44f, 2.20f, 0.44f, rStyle.glPrimaryRgb)
+        part( 0.54f, -2.92f, 1.62f, 0.44f, 2.20f, 0.44f, rStyle.glPrimaryRgb)
+        part(-0.54f, -4.12f, 1.88f, 0.56f, 0.34f, 0.86f, rStyle.glSecondaryRgb)
+        part( 0.54f, -4.12f, 1.88f, 0.56f, 0.34f, 0.86f, rStyle.glSecondaryRgb)
+
+        // Armored upper torso (with breathing rise & thinking forward lean!)
+        val torsoY = -0.18f + breath + celebBounce
+        val torsoZ = if (isThinking) 0.16f else 0.0f
+        part(0f, torsoY - 0.58f, torsoZ, 1.28f, 0.82f, 0.82f, rStyle.glSecondaryRgb, rotX = thinkLean * 0.5f)
+        part(0f, torsoY + 0.32f, torsoZ + 0.05f, 2.02f, 1.38f, 1.06f, rStyle.glPrimaryRgb, rotX = thinkLean)
+        // Chest armor plate + glowing AI reactor core
+        part(0f, torsoY + 0.36f, torsoZ + 0.58f, 1.28f, 0.86f, 0.16f, rStyle.glSecondaryRgb, rotX = thinkLean)
+        val coreRgb = if (isThinking) blendInto(rStyle.glVisorRgb, thinkLampColor, thinkPulse * 0.6f) else rStyle.glVisorRgb
+        part(0f, torsoY + 0.38f, torsoZ + 0.69f, 0.48f, 0.48f, 0.10f, coreRgb, alpha = 0.85f + 0.15f * thinkPulse, rotX = thinkLean)
+
+        // Shoulder pauldrons & articulated arms reaching toward table rim
+        val armHover = if (isThinking) (sin(tSec * 6.0) * 0.07).toFloat() else (sin(tSec * 1.4) * 0.03).toFloat()
+        part(-1.26f, torsoY + 0.68f, torsoZ + 0.02f, 0.62f, 0.62f, 0.72f, rStyle.glSecondaryRgb)
+        part( 1.26f, torsoY + 0.68f, torsoZ + 0.02f, 0.62f, 0.62f, 0.72f, rStyle.glSecondaryRgb)
+        // Upper arms angled forward
+        part(-1.28f, torsoY - 0.05f, torsoZ + 0.36f, 0.44f, 1.12f, 0.44f, rStyle.glPrimaryRgb, rotX = -28f)
+        part( 1.28f, torsoY - 0.05f, torsoZ + 0.36f, 0.44f, 1.12f, 0.44f, rStyle.glPrimaryRgb, rotX = -28f)
+        // Forearms & robotic hands hovering near board side
+        part(-1.12f, -0.32f + armHover, torsoZ + 1.26f, 0.38f, 0.34f, 1.38f, rStyle.glPrimaryRgb, rotX = 6f)
+        part( 1.12f, -0.32f - armHover, torsoZ + 1.26f, 0.38f, 0.34f, 1.38f, rStyle.glPrimaryRgb, rotX = 6f)
+        part(-1.02f, -0.30f + armHover, torsoZ + 2.02f, 0.44f, 0.24f, 0.42f, rStyle.glSecondaryRgb)
+        part( 1.02f, -0.30f - armHover, torsoZ + 2.02f, 0.44f, 0.24f, 0.42f, rStyle.glSecondaryRgb)
+
+        // Neck column
+        val headY = 1.88f + breath + celebBounce
+        val headZ = torsoZ + if (isThinking) 0.26f else 0.06f
+        val headPitch = if (isThinking) 18f else 8f
+        part(0f, 1.22f + breath + celebBounce, headZ - 0.06f, 0.56f, 0.52f, 0.56f, rStyle.glSecondaryRgb)
+
+        // Expressive Robot Head (gently scanning board!)
+        part(0f, headY, headZ, 1.26f, 1.08f, 1.16f, rStyle.glPrimaryRgb, rotX = headPitch, rotY = headScanYaw)
+        // Recessed dark visor housing
+        part(0f, headY + 0.04f, headZ + 0.52f, 1.04f, 0.52f, 0.22f, visorDarkColor, rotX = headPitch, rotY = headScanYaw)
+        // Glowing curved visor eyes (shifting left/right as robot thinks!)
+        val eyeShift = (sin(tSec * if (isThinking) 4.2 else 1.2) * 0.08).toFloat()
+        part(-0.24f + eyeShift, headY + 0.06f, headZ + 0.65f, 0.28f, 0.16f, 0.08f, coreRgb, alpha = 0.92f, rotX = headPitch, rotY = headScanYaw)
+        part( 0.24f + eyeShift, headY + 0.06f, headZ + 0.65f, 0.28f, 0.16f, 0.08f, coreRgb, alpha = 0.92f, rotX = headPitch, rotY = headScanYaw)
+        // Crown crest fin (chess grandmaster silhouette!) + ear antennae
+        part(0f, headY + 0.66f, headZ - 0.04f, 0.22f, 0.34f, 0.88f, rStyle.glSecondaryRgb, rotX = headPitch, rotY = headScanYaw)
+        part(-0.70f, headY + 0.10f, headZ, 0.18f, 0.48f, 0.32f, rStyle.glSecondaryRgb, rotX = headPitch, rotY = headScanYaw)
+        part( 0.70f, headY + 0.10f, headZ, 0.18f, 0.48f, 0.32f, rStyle.glSecondaryRgb, rotX = headPitch, rotY = headScanYaw)
+        part(-0.70f, headY + 0.52f, headZ, 0.08f, 0.52f, 0.08f, coreRgb, rotX = headPitch, rotY = headScanYaw)
+        part( 0.70f, headY + 0.52f, headZ, 0.08f, 0.52f, 0.08f, coreRgb, rotX = headPitch, rotY = headScanYaw)
+    }
+
     private fun drawMesh(
         mesh: Mesh,
         tx: Float,
@@ -1161,11 +1472,13 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         sz: Float,
         rgb: FloatArray,
         alpha: Float,
-        rotYDeg: Float = 0f
+        rotYDeg: Float = 0f,
+        rotXDeg: Float = 0f
     ) {
         Matrix.setIdentityM(modelMat, 0)
         Matrix.translateM(modelMat, 0, tx, ty, tz)
         if (rotYDeg != 0f) Matrix.rotateM(modelMat, 0, rotYDeg, 0f, 1f, 0f)
+        if (rotXDeg != 0f) Matrix.rotateM(modelMat, 0, rotXDeg, 1f, 0f, 0f)
         Matrix.scaleM(modelMat, 0, sx, sy, sz)
         Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
 

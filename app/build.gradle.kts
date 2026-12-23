@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.bzonechess.kxmqvr"
     minSdk = 24
     targetSdk = 37
-    versionCode = 7
-    versionName = "7.5"
+    versionCode = 8
+    versionName = "8.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

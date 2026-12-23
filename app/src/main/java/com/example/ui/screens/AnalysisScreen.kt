@@ -479,7 +479,11 @@ fun AnalysisScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = GrandmasterAccent
                     )
-                    GlassBadge(text = "Hybrid", color = V4Gold)
+                    val usingCustomKey = settings.customGeminiApiKey.isNotBlank()
+                    GlassBadge(
+                        text = if (usingCustomKey) "Custom Key" else "Hybrid",
+                        color = if (usingCustomKey) EmeraldWin else V4Gold
+                    )
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(

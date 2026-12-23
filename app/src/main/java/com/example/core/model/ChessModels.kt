@@ -332,7 +332,15 @@ enum class BoardTheme(
     CRIMSON_IMPERIAL("crimson_imperial", "Crimson", 1),
     ARCTIC_MARBLE("arctic_marble", "Marble", 1),
     SAKURA_NIGHT("sakura_night", "Sakura", 1),
-    ANCIENT_KINGDOM("ancient_kingdom", "Stone", 1)
+    ANCIENT_KINGDOM("ancient_kingdom", "Stone", 1),
+    MAHOGANY_LUXURY("mahogany_luxury", "Mahogany", 1),
+    ROSE_QUARTZ("rose_quartz", "Rose Quartz", 1),
+    JADE_IMPERIAL("jade_imperial", "Imperial Jade", 1),
+    DESERT_SAND("desert_sand", "Desert Sand", 1),
+    VOLCANIC_LAVA("volcanic_lava", "Volcanic", 1),
+    MIDNIGHT_SAPPHIRE("midnight_sapphire", "Sapphire", 1),
+    BAMBOO_ZEN("bamboo_zen", "Bamboo Zen", 1),
+    TITANIUM_PRO("titanium_pro", "Titanium", 1)
 }
 
 enum class PieceTheme(val id: String, val title: String) {
@@ -341,7 +349,46 @@ enum class PieceTheme(val id: String, val title: String) {
     OBSIDIAN_METAL("obsidian_metal", "Metal"),
     CRYSTAL("crystal", "Crystal"),
     ROYAL_GOLD_SET("royal_gold_set", "Gold Set"),
-    CYBER_HOLO("cyber_holo", "Holo Neon")
+    CYBER_HOLO("cyber_holo", "Holo Neon"),
+    IVORY_EBONY("ivory_ebony", "Ivory Ebony"),
+    ROSE_GOLD("rose_gold", "Rose Gold"),
+    EMERALD_GLASS("emerald_glass", "Emerald Glass"),
+    OBSIDIAN_CRIMSON("obsidian_crimson", "Blood Onyx"),
+    BRONZE_ANTIQUE("bronze_antique", "Antique Bronze"),
+    ARCTIC_ICE("arctic_ice", "Arctic Ice")
+}
+
+enum class TableTheme(val id: String, val titleId: String, val titleEn: String) {
+    WALNUT_CLUB("walnut_club", "Kayu Walnut", "Walnut Club"),
+    OAK_CAFE("oak_cafe", "Kayu Oak", "Oak Café"),
+    MARBLE_LOUNGE("marble_lounge", "Marmer Putih", "Marble Lounge"),
+    MAHOGANY_STUDY("mahogany_study", "Mahoni Klasik", "Mahogany Study"),
+    CYBER_DESK("cyber_desk", "Meja Cyber", "Cyber Desk"),
+    BAMBOO_TATAMI("bamboo_tatami", "Bambu Zen", "Bamboo Zen"),
+    SLATE_ARENA("slate_arena", "Batu Slate", "Slate Arena"),
+    CREAM_STUDIO("cream_studio", "Studio Krem", "Cream Studio")
+}
+
+enum class RobotSkin(val id: String, val titleId: String, val titleEn: String) {
+    CHROME_TITAN("chrome_titan", "Chrome Titan", "Chrome Titan"),
+    CYBER_CYAN("cyber_cyan", "Cyber Cyan", "Cyber Cyan"),
+    GOLD_GRANDMASTER("gold_gm", "Gold Master", "Gold Master"),
+    OBSIDIAN_STEALTH("obsidian_stealth", "Stealth Hitam", "Obsidian Stealth"),
+    CRIMSON_MECHA("crimson_mecha", "Mecha Merah", "Crimson Mecha"),
+    SAKURA_ANDROID("sakura_android", "Sakura Droid", "Sakura Droid"),
+    EMERALD_SENTINEL("emerald_sentinel", "Sentinel Hijau", "Emerald Sentinel"),
+    RETRO_BRONZE("retro_bronze", "Perunggu Retro", "Retro Bronze")
+}
+
+enum class ScreenOrientationMode(val id: String, val labelId: String, val labelEn: String) {
+    AUTO("auto", "Otomatis", "Auto"),
+    PORTRAIT("portrait", "Potret", "Portrait"),
+    LANDSCAPE("landscape", "Lanskap", "Landscape");
+
+    companion object {
+        fun fromId(id: String): ScreenOrientationMode =
+            entries.firstOrNull { it.id == id || it.name == id } ?: AUTO
+    }
 }
 
 enum class RenderMode(val title: String) {
@@ -508,7 +555,15 @@ data class PlayerSettings(
     val player1Name: String = "",
     val player2Name: String = "",
     val onlineCoachEnabled: Boolean = true,
-    val coordTrainerBestScore: Int = 0
+    val coordTrainerBestScore: Int = 0,
+    // V8.0 Fullscreen, Orientation, 3D Table & AI Robot, Expanded Skins & BYOK Gemini Key
+    val fullscreenMode: Boolean = false,
+    val orientationMode: ScreenOrientationMode = ScreenOrientationMode.AUTO,
+    val tableTheme: TableTheme = TableTheme.WALNUT_CLUB,
+    val robotSkin: RobotSkin = RobotSkin.CHROME_TITAN,
+    val show3DRobotAndTable: Boolean = true,
+    val customGeminiApiKey: String = "",
+    val customGeminiModel: String = "gemini-2.5-flash"
 )
 
 data class AcademyLesson(

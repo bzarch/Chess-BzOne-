@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -25,22 +26,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.model.BoardTheme
 import com.example.core.model.PieceTheme
+import com.example.core.model.RobotSkin
+import com.example.core.model.TableTheme
 import com.example.core.ui.GlassBottomSheet
 import com.example.core.ui.LocalBzoneStrings
 import com.example.renderer2d.MiniBoardPreview
 import com.example.renderer2d.MiniPiecePreview
+import com.example.renderer2d.robotStyleFor
+import com.example.renderer2d.tableStyleFor
 import com.example.ui.theme.GrandmasterAccent
-import com.example.ui.theme.GrandmasterBg
-import com.example.ui.theme.GrandmasterDivider
-import com.example.ui.theme.GrandmasterTextPrimary
-import com.example.ui.theme.GrandmasterTextSecondary
 
 @Composable
 fun BoardSkinCarousel(
@@ -59,15 +64,15 @@ fun BoardSkinCarousel(
             val selected = selectedTheme == theme
             val shape = RoundedCornerShape(16.dp)
             Surface(
-                color = if (selected) GrandmasterAccent.copy(alpha = 0.14f) else GrandmasterBg,
+                color = if (selected) GrandmasterAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.background,
                 shape = shape,
                 modifier = Modifier
-                    .width(90.dp)
+                    .width(92.dp)
                     .testTag("board_skin_${theme.id}")
                     .clip(shape)
                     .border(
                         width = if (selected) 1.5.dp else 1.dp,
-                        color = if (selected) GrandmasterAccent else GrandmasterDivider,
+                        color = if (selected) GrandmasterAccent else MaterialTheme.colorScheme.outline,
                         shape = shape
                     )
                     .clickable { onSelect(theme) }
@@ -79,32 +84,11 @@ fun BoardSkinCarousel(
                     MiniBoardPreview(
                         theme = theme,
                         pieceTheme = pieceTheme,
-                        accent = if (selected) GrandmasterAccent else GrandmasterDivider,
+                        accent = if (selected) GrandmasterAccent else MaterialTheme.colorScheme.outline,
                         modifier = Modifier.size(68.dp)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        if (selected) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = GrandmasterAccent,
-                                modifier = Modifier.size(13.dp)
-                            )
-                        }
-                        Text(
-                            text = theme.title,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                            ),
-                            color = if (selected) GrandmasterTextPrimary else GrandmasterTextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    SkinItemLabel(title = theme.title, selected = selected)
                 }
             }
         }
@@ -128,15 +112,15 @@ fun PieceSkinCarousel(
             val selected = selectedPieceTheme == pt
             val shape = RoundedCornerShape(16.dp)
             Surface(
-                color = if (selected) GrandmasterAccent.copy(alpha = 0.14f) else GrandmasterBg,
+                color = if (selected) GrandmasterAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.background,
                 shape = shape,
                 modifier = Modifier
-                    .width(96.dp)
+                    .width(98.dp)
                     .testTag("piece_skin_${pt.id}")
                     .clip(shape)
                     .border(
                         width = if (selected) 1.5.dp else 1.dp,
-                        color = if (selected) GrandmasterAccent else GrandmasterDivider,
+                        color = if (selected) GrandmasterAccent else MaterialTheme.colorScheme.outline,
                         shape = shape
                     )
                     .clickable { onSelect(pt) }
@@ -148,34 +132,13 @@ fun PieceSkinCarousel(
                     MiniPiecePreview(
                         boardTheme = boardTheme,
                         pieceTheme = pt,
-                        accent = if (selected) GrandmasterAccent else GrandmasterDivider,
+                        accent = if (selected) GrandmasterAccent else MaterialTheme.colorScheme.outline,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        if (selected) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = GrandmasterAccent,
-                                modifier = Modifier.size(13.dp)
-                            )
-                        }
-                        Text(
-                            text = pt.title,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                            ),
-                            color = if (selected) GrandmasterTextPrimary else GrandmasterTextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    SkinItemLabel(title = pt.title, selected = selected)
                 }
             }
         }
@@ -183,11 +146,210 @@ fun PieceSkinCarousel(
 }
 
 @Composable
+fun TableSkinCarousel(
+    selectedTable: TableTheme,
+    onSelect: (TableTheme) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val s = LocalBzoneStrings.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        TableTheme.entries.forEach { table ->
+            val selected = selectedTable == table
+            val st = tableStyleFor(table)
+            val shape = RoundedCornerShape(16.dp)
+            Surface(
+                color = if (selected) GrandmasterAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.background,
+                shape = shape,
+                modifier = Modifier
+                    .width(102.dp)
+                    .testTag("table_skin_${table.id}")
+                    .clip(shape)
+                    .border(
+                        width = if (selected) 1.5.dp else 1.dp,
+                        color = if (selected) GrandmasterAccent else MaterialTheme.colorScheme.outline,
+                        shape = shape
+                    )
+                    .clickable { onSelect(table) }
+            ) {
+                Column(
+                    modifier = Modifier.padding(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                    ) {
+                        val w = size.width
+                        val h = size.height
+                        // Table top slab
+                        drawRoundRect(
+                            color = st.previewTop,
+                            topLeft = Offset(w * 0.08f, h * 0.18f),
+                            size = Size(w * 0.84f, h * 0.40f),
+                            cornerRadius = CornerRadius(6f, 6f)
+                        )
+                        // Trim inlay
+                        drawRoundRect(
+                            color = st.previewTrim,
+                            topLeft = Offset(w * 0.08f, h * 0.18f),
+                            size = Size(w * 0.84f, h * 0.40f),
+                            cornerRadius = CornerRadius(6f, 6f),
+                            style = Stroke(width = 3f)
+                        )
+                        // Legs or pedestal
+                        val legColor = Color(st.glLegRgb[0], st.glLegRgb[1], st.glLegRgb[2])
+                        if (st.isPedestal) {
+                            drawRect(legColor, Offset(w * 0.42f, h * 0.58f), Size(w * 0.16f, h * 0.28f))
+                            drawRoundRect(legColor, Offset(w * 0.24f, h * 0.84f), Size(w * 0.52f, h * 0.10f), CornerRadius(3f, 3f))
+                        } else {
+                            drawRect(legColor, Offset(w * 0.16f, h * 0.58f), Size(w * 0.10f, h * 0.34f))
+                            drawRect(legColor, Offset(w * 0.74f, h * 0.58f), Size(w * 0.10f, h * 0.34f))
+                        }
+                        // Tiny board silhouette sitting on table
+                        drawRect(st.previewTrim.copy(alpha = 0.75f), Offset(w * 0.28f, h * 0.08f), Size(w * 0.44f, h * 0.12f))
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SkinItemLabel(
+                        title = if (s.isIndonesian) table.titleId else table.titleEn,
+                        selected = selected
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RobotSkinCarousel(
+    selectedRobot: RobotSkin,
+    onSelect: (RobotSkin) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val s = LocalBzoneStrings.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        RobotSkin.entries.forEach { robot ->
+            val selected = selectedRobot == robot
+            val rs = robotStyleFor(robot)
+            val shape = RoundedCornerShape(16.dp)
+            Surface(
+                color = if (selected) GrandmasterAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.background,
+                shape = shape,
+                modifier = Modifier
+                    .width(102.dp)
+                    .testTag("robot_skin_${robot.id}")
+                    .clip(shape)
+                    .border(
+                        width = if (selected) 1.5.dp else 1.dp,
+                        color = if (selected) GrandmasterAccent else MaterialTheme.colorScheme.outline,
+                        shape = shape
+                    )
+                    .clickable { onSelect(robot) }
+            ) {
+                Column(
+                    modifier = Modifier.padding(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                    ) {
+                        val w = size.width
+                        val h = size.height
+                        val cx = w / 2f
+                        // Antennae + crown crest
+                        drawRect(rs.previewVisor, Offset(cx - w * 0.22f, h * 0.04f), Size(3f, h * 0.20f))
+                        drawRect(rs.previewVisor, Offset(cx + w * 0.22f - 3f, h * 0.04f), Size(3f, h * 0.20f))
+                        drawRect(rs.previewSecondary, Offset(cx - w * 0.04f, h * 0.05f), Size(w * 0.08f, h * 0.12f))
+                        // Robot head
+                        drawRoundRect(
+                            color = rs.previewPrimary,
+                            topLeft = Offset(cx - w * 0.20f, h * 0.16f),
+                            size = Size(w * 0.40f, h * 0.34f),
+                            cornerRadius = CornerRadius(8f, 8f)
+                        )
+                        // Visor bar + glowing eyes
+                        drawRoundRect(
+                            color = Color(0xFF0E131B),
+                            topLeft = Offset(cx - w * 0.15f, h * 0.24f),
+                            size = Size(w * 0.30f, h * 0.14f),
+                            cornerRadius = CornerRadius(4f, 4f)
+                        )
+                        drawCircle(rs.previewVisor, radius = h * 0.05f, center = Offset(cx - w * 0.07f, h * 0.31f))
+                        drawCircle(rs.previewVisor, radius = h * 0.05f, center = Offset(cx + w * 0.07f, h * 0.31f))
+                        // Shoulders & torso
+                        drawRoundRect(
+                            color = rs.previewSecondary,
+                            topLeft = Offset(cx - w * 0.30f, h * 0.56f),
+                            size = Size(w * 0.60f, h * 0.38f),
+                            cornerRadius = CornerRadius(8f, 8f)
+                        )
+                        // Chest core glow
+                        drawRoundRect(
+                            color = rs.previewVisor,
+                            topLeft = Offset(cx - w * 0.07f, h * 0.66f),
+                            size = Size(w * 0.14f, h * 0.14f),
+                            cornerRadius = CornerRadius(4f, 4f)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SkinItemLabel(
+                        title = if (s.isIndonesian) robot.titleId else robot.titleEn,
+                        selected = selected
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SkinItemLabel(title: String, selected: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.CheckCircle,
+                contentDescription = null,
+                tint = GrandmasterAccent,
+                modifier = Modifier.size(13.dp)
+            )
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+            ),
+            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
 fun SkinPickerSheet(
     boardTheme: BoardTheme,
     pieceTheme: PieceTheme,
+    tableTheme: TableTheme = TableTheme.WALNUT_CLUB,
+    robotSkin: RobotSkin = RobotSkin.CHROME_TITAN,
     onSelectBoardTheme: (BoardTheme) -> Unit,
     onSelectPieceTheme: (PieceTheme) -> Unit,
+    onSelectTableTheme: (TableTheme) -> Unit = {},
+    onSelectRobotSkin: (RobotSkin) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val s = LocalBzoneStrings.current
@@ -204,45 +366,48 @@ fun SkinPickerSheet(
             )
             Column {
                 Text(
-                    text = if (s.isIndonesian) "Material & Model Bidak" else "Board & Piece Skins",
+                    text = if (s.isIndonesian) "Galeri Skin Lengkap" else "Full Skin Gallery",
                     style = MaterialTheme.typography.headlineMedium,
-                    color = GrandmasterTextPrimary
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = if (s.isIndonesian) {
-                        "${BoardTheme.entries.size} papan  •  ${PieceTheme.entries.size} set bidak (2D & 3D)"
+                        "${BoardTheme.entries.size} papan • ${PieceTheme.entries.size} bidak • ${TableTheme.entries.size} meja • ${RobotSkin.entries.size} robot AI"
                     } else {
-                        "${BoardTheme.entries.size} boards  •  ${PieceTheme.entries.size} piece sets (2D & 3D)"
+                        "${BoardTheme.entries.size} boards • ${PieceTheme.entries.size} pieces • ${TableTheme.entries.size} tables • ${RobotSkin.entries.size} AI robots"
                     },
                     style = MaterialTheme.typography.labelMedium,
-                    color = GrandmasterTextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
+        Text("${s.boardTheme} (${BoardTheme.entries.size})", style = MaterialTheme.typography.labelLarge, color = GrandmasterAccent)
+        Spacer(modifier = Modifier.height(8.dp))
+        BoardSkinCarousel(selectedTheme = boardTheme, pieceTheme = pieceTheme, onSelect = onSelectBoardTheme)
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Text("${s.pieceTheme} (${PieceTheme.entries.size})", style = MaterialTheme.typography.labelLarge, color = GrandmasterAccent)
+        Spacer(modifier = Modifier.height(8.dp))
+        PieceSkinCarousel(boardTheme = boardTheme, selectedPieceTheme = pieceTheme, onSelect = onSelectPieceTheme)
+
+        Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = s.boardTheme,
+            if (s.isIndonesian) "Skin Meja 3D (${TableTheme.entries.size})" else "3D Table Skins (${TableTheme.entries.size})",
             style = MaterialTheme.typography.labelLarge,
             color = GrandmasterAccent
         )
         Spacer(modifier = Modifier.height(8.dp))
-        BoardSkinCarousel(
-            selectedTheme = boardTheme,
-            pieceTheme = pieceTheme,
-            onSelect = onSelectBoardTheme
-        )
-        Spacer(modifier = Modifier.height(16.dp))
+        TableSkinCarousel(selectedTable = tableTheme, onSelect = onSelectTableTheme)
+
+        Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = s.pieceTheme,
+            if (s.isIndonesian) "Skin Robot AI 3D (${RobotSkin.entries.size})" else "3D AI Robot Skins (${RobotSkin.entries.size})",
             style = MaterialTheme.typography.labelLarge,
             color = GrandmasterAccent
         )
         Spacer(modifier = Modifier.height(8.dp))
-        PieceSkinCarousel(
-            boardTheme = boardTheme,
-            selectedPieceTheme = pieceTheme,
-            onSelect = onSelectPieceTheme
-        )
+        RobotSkinCarousel(selectedRobot = robotSkin, onSelect = onSelectRobotSkin)
         Spacer(modifier = Modifier.height(8.dp))
     }
 }

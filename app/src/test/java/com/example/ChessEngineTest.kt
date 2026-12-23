@@ -25,7 +25,10 @@ import com.example.core.model.MoveAnalysisItem
 import com.example.core.model.PieceColor
 import com.example.core.model.PieceTheme
 import com.example.core.model.PieceType
+import com.example.core.model.RobotSkin
+import com.example.core.model.ScreenOrientationMode
 import com.example.core.model.Square
+import com.example.core.model.TableTheme
 import com.example.core.ui.ChessNotationFormatter
 import com.example.core.ui.PieceLabelStyle
 import com.example.engine.ChessEngine
@@ -36,6 +39,8 @@ import com.example.puzzle.AcademyCatalog
 import com.example.puzzle.PuzzleCatalog
 import com.example.renderer2d.paletteFor
 import com.example.renderer2d.pieceStyleFor
+import com.example.renderer2d.robotStyleFor
+import com.example.renderer2d.tableStyleFor
 import com.example.storage.EloCalculator
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -248,8 +253,10 @@ class ChessEngineTest {
 
     @Test
     fun allBoardAndPieceSkins_resolveCleanly() {
-        assertEquals(10, BoardTheme.entries.size)
-        assertEquals(6, PieceTheme.entries.size)
+        assertEquals(18, BoardTheme.entries.size)
+        assertEquals(12, PieceTheme.entries.size)
+        assertEquals(8, TableTheme.entries.size)
+        assertEquals(8, RobotSkin.entries.size)
         for (bt in BoardTheme.entries) {
             val pal = paletteFor(bt)
             assertEquals(3, pal.glLightRgb.size)
@@ -261,6 +268,32 @@ class ChessEngineTest {
                 assertTrue(ps.glShininess > 0f)
             }
         }
+        for (tt in TableTheme.entries) {
+            val ts = tableStyleFor(tt)
+            assertEquals(3, ts.glTopRgb.size)
+            assertEquals(3, ts.glTrimRgb.size)
+            assertEquals(3, ts.glLegRgb.size)
+            assertEquals(3, ts.glFloorRgb.size)
+            assertEquals(3, ts.glClockRgb.size)
+            assertTrue(ts.glShininess > 0f)
+        }
+        for (rs in RobotSkin.entries) {
+            val st = robotStyleFor(rs)
+            assertEquals(3, st.glPrimaryRgb.size)
+            assertEquals(3, st.glSecondaryRgb.size)
+            assertEquals(3, st.glVisorRgb.size)
+            assertEquals(3, st.glChairRgb.size)
+            assertTrue(st.glShininess > 0f)
+        }
+    }
+
+    @Test
+    fun screenOrientationMode_fromId_resolvesExpectedValues() {
+        assertEquals(ScreenOrientationMode.AUTO, ScreenOrientationMode.fromId("auto"))
+        assertEquals(ScreenOrientationMode.PORTRAIT, ScreenOrientationMode.fromId("portrait"))
+        assertEquals(ScreenOrientationMode.LANDSCAPE, ScreenOrientationMode.fromId("landscape"))
+        assertEquals(ScreenOrientationMode.LANDSCAPE, ScreenOrientationMode.fromId("LANDSCAPE"))
+        assertEquals(ScreenOrientationMode.AUTO, ScreenOrientationMode.fromId("unknown_value"))
     }
 
     @Test

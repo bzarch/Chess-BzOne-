@@ -3,12 +3,16 @@ package com.example
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -52,6 +56,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.model.GameMode
+import com.example.core.model.ScreenOrientationMode
 import com.example.core.ui.DockNavItem
 import com.example.core.ui.FloatingGlassDock
 import com.example.core.ui.GlassModal
@@ -126,18 +131,38 @@ fun BzoneChessApp(
 
     val activity = LocalContext.current as? ComponentActivity
     SideEffect {
-        activity?.enableEdgeToEdge(
-            statusBarStyle = if (settings.isLightMode) {
-                SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-            } else {
-                SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-            },
-            navigationBarStyle = if (settings.isLightMode) {
-                SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-            } else {
-                SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        activity?.let { act ->
+            act.enableEdgeToEdge(
+                statusBarStyle = if (settings.isLightMode) {
+                    SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                },
+                navigationBarStyle = if (settings.isLightMode) {
+                    SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                }
+            )
+            // Dynamic Portrait / Landscape / Auto orientation control
+            val targetOrientation = when (settings.orientationMode) {
+                ScreenOrientationMode.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                ScreenOrientationMode.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                ScreenOrientationMode.AUTO -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
             }
-        )
+            if (act.requestedOrientation != targetOrientation) {
+                act.requestedOrientation = targetOrientation
+            }
+            // True immersive fullscreen toggle
+            val insetsController = WindowCompat.getInsetsController(act.window, act.window.decorView)
+            if (settings.fullscreenMode) {
+                insetsController.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                insetsController.hide(WindowInsetsCompat.Type.systemBars())
+            } else {
+                insetsController.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
     }
 
     DisposableEffect(vm, v5Vm) {
@@ -197,7 +222,10 @@ fun BzoneChessApp(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .then(
+                            if (settings.fullscreenMode) Modifier
+                            else Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                        )
                 ) {
                     Crossfade(
                         targetState = route,

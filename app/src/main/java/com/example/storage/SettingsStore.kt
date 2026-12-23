@@ -15,6 +15,9 @@ import com.example.core.model.GraphicsQuality
 import com.example.core.model.PieceTheme
 import com.example.core.model.PlayerSettings
 import com.example.core.model.RenderMode
+import com.example.core.model.RobotSkin
+import com.example.core.model.ScreenOrientationMode
+import com.example.core.model.TableTheme
 import com.example.core.ui.AppLanguage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -67,6 +70,13 @@ class SettingsStore(private val context: Context) {
         val PLAYER2_NAME = stringPreferencesKey("player2_name")
         val ONLINE_COACH = booleanPreferencesKey("online_coach")
         val COORD_BEST_SCORE = intPreferencesKey("coord_best_score")
+        val FULLSCREEN_MODE = booleanPreferencesKey("fullscreen_mode")
+        val ORIENTATION_MODE = stringPreferencesKey("orientation_mode")
+        val TABLE_THEME = stringPreferencesKey("table_theme")
+        val ROBOT_SKIN = stringPreferencesKey("robot_skin")
+        val SHOW_3D_TABLE_ROBOT = booleanPreferencesKey("show_3d_table_robot")
+        val CUSTOM_GEMINI_KEY = stringPreferencesKey("custom_gemini_api_key")
+        val CUSTOM_GEMINI_MODEL = stringPreferencesKey("custom_gemini_model")
     }
 
     val settingsFlow: Flow<PlayerSettings> = context.dataStore.data.map { p ->
@@ -113,7 +123,14 @@ class SettingsStore(private val context: Context) {
             player1Name = p[Keys.PLAYER1_NAME] ?: "",
             player2Name = p[Keys.PLAYER2_NAME] ?: "",
             onlineCoachEnabled = p[Keys.ONLINE_COACH] ?: true,
-            coordTrainerBestScore = p[Keys.COORD_BEST_SCORE] ?: 0
+            coordTrainerBestScore = p[Keys.COORD_BEST_SCORE] ?: 0,
+            fullscreenMode = p[Keys.FULLSCREEN_MODE] ?: false,
+            orientationMode = ScreenOrientationMode.fromId(p[Keys.ORIENTATION_MODE] ?: "auto"),
+            tableTheme = TableTheme.entries.firstOrNull { it.id == p[Keys.TABLE_THEME] } ?: TableTheme.WALNUT_CLUB,
+            robotSkin = RobotSkin.entries.firstOrNull { it.id == p[Keys.ROBOT_SKIN] } ?: RobotSkin.CHROME_TITAN,
+            show3DRobotAndTable = p[Keys.SHOW_3D_TABLE_ROBOT] ?: true,
+            customGeminiApiKey = p[Keys.CUSTOM_GEMINI_KEY] ?: "",
+            customGeminiModel = (p[Keys.CUSTOM_GEMINI_MODEL] ?: "gemini-2.5-flash").ifBlank { "gemini-2.5-flash" }
         )
     }
 
@@ -162,6 +179,13 @@ class SettingsStore(private val context: Context) {
             p[Keys.PLAYER2_NAME] = s.player2Name
             p[Keys.ONLINE_COACH] = s.onlineCoachEnabled
             p[Keys.COORD_BEST_SCORE] = s.coordTrainerBestScore
+            p[Keys.FULLSCREEN_MODE] = s.fullscreenMode
+            p[Keys.ORIENTATION_MODE] = s.orientationMode.id
+            p[Keys.TABLE_THEME] = s.tableTheme.id
+            p[Keys.ROBOT_SKIN] = s.robotSkin.id
+            p[Keys.SHOW_3D_TABLE_ROBOT] = s.show3DRobotAndTable
+            p[Keys.CUSTOM_GEMINI_KEY] = s.customGeminiApiKey.trim()
+            p[Keys.CUSTOM_GEMINI_MODEL] = s.customGeminiModel.trim().ifBlank { "gemini-2.5-flash" }
         }
     }
 

@@ -53,8 +53,13 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.ScreenLockLandscape
+import androidx.compose.material.icons.rounded.ScreenLockPortrait
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.TableRestaurant
 import androidx.compose.material.icons.rounded.ViewInAr
 import com.example.ai.BzoneCoach
 import com.example.ai.OnlineCoachUiState
@@ -91,6 +96,7 @@ import com.example.core.model.PieceTheme
 import com.example.core.model.PieceType
 import com.example.core.model.PlayerSettings
 import com.example.core.model.RenderMode
+import com.example.core.model.ScreenOrientationMode
 import com.example.core.model.Square
 import com.example.core.ui.GlassBadge
 import com.example.core.ui.GlassBottomSheet
@@ -246,6 +252,11 @@ fun MatchScreen(
                         legalMoves = uiState.legalMovesForSelected,
                         theme = settings.boardTheme,
                         pieceTheme = settings.pieceTheme,
+                        tableTheme = settings.tableTheme,
+                        robotSkin = settings.robotSkin,
+                        showTableAndRobot = settings.show3DRobotAndTable,
+                        showRobotOpponent = settings.show3DRobotAndTable && !uiState.isLocalPvp,
+                        isAiThinking = uiState.isAiThinking,
                         flipped = flipped,
                         showLegalHints = settings.showLegalHints,
                         showCoordinates = settings.showCoordinates,
@@ -351,6 +362,70 @@ fun MatchScreen(
                                                 color = GrandmasterAccent
                                             )
                                         }
+                                    }
+                                }
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    onClick = { cameraController.focusRobot() },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = GrandmasterSurfaceSecondary,
+                                    border = BorderStroke(1.dp, GrandmasterDivider),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("camera_focus_robot_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.SmartToy,
+                                            contentDescription = if (s.isIndonesian) "Lihat Robot AI" else "View AI Robot",
+                                            tint = GrandmasterAccent,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = if (s.isIndonesian) "Lihat AI" else "View AI",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = GrandmasterTextPrimary
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    onClick = {
+                                        onUpdateSettings { it.copy(show3DRobotAndTable = !it.show3DRobotAndTable) }
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (settings.show3DRobotAndTable) GrandmasterAccent.copy(alpha = 0.2f) else GrandmasterSurfaceSecondary,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (settings.show3DRobotAndTable) GrandmasterAccent.copy(alpha = 0.55f) else GrandmasterDivider
+                                    ),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("toggle_table_robot_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.TableRestaurant,
+                                            contentDescription = if (s.isIndonesian) "Meja & Robot AI" else "Table & AI Robot",
+                                            tint = if (settings.show3DRobotAndTable) GrandmasterAccent else GrandmasterTextSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = if (s.isIndonesian) "Meja" else "Table",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = GrandmasterTextPrimary
+                                        )
                                     }
                                 }
                             }
@@ -669,7 +744,7 @@ fun MatchScreen(
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(top = 6.dp, bottom = 10.dp)
     ) {
-        val isWide = maxWidth >= 700.dp
+        val isWide = maxWidth >= 600.dp || maxWidth > maxHeight
 
         val headerRow: @Composable () -> Unit = {
             Row(
@@ -746,11 +821,37 @@ fun MatchScreen(
                     }
                 }
                 Spacer(modifier = Modifier.width(6.dp))
+                val currentOrientation = settings.orientationMode
+                val orientationIcon = when (currentOrientation) {
+                    ScreenOrientationMode.AUTO -> Icons.Rounded.ScreenRotation
+                    ScreenOrientationMode.PORTRAIT -> Icons.Rounded.ScreenLockPortrait
+                    ScreenOrientationMode.LANDSCAPE -> Icons.Rounded.ScreenLockLandscape
+                }
                 GlassIconCircleButton(
-                    icon = if (focusMode) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
-                    contentDescription = if (s.isIndonesian) "Mode Fokus" else "Focus Mode",
-                    active = focusMode,
-                    onClick = { focusMode = !focusMode },
+                    icon = orientationIcon,
+                    contentDescription = if (s.isIndonesian) "Orientasi: ${currentOrientation.labelId}" else "Orientation: ${currentOrientation.labelEn}",
+                    active = currentOrientation != ScreenOrientationMode.AUTO,
+                    onClick = {
+                        val next = when (currentOrientation) {
+                            ScreenOrientationMode.AUTO -> ScreenOrientationMode.PORTRAIT
+                            ScreenOrientationMode.PORTRAIT -> ScreenOrientationMode.LANDSCAPE
+                            ScreenOrientationMode.LANDSCAPE -> ScreenOrientationMode.AUTO
+                        }
+                        onUpdateSettings { it.copy(orientationMode = next) }
+                    },
+                    testTag = "orientation_cycle_button"
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                val isFullscreenActive = focusMode || settings.fullscreenMode
+                GlassIconCircleButton(
+                    icon = if (isFullscreenActive) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                    contentDescription = if (s.isIndonesian) "Mode Layar Penuh" else "Fullscreen Mode",
+                    active = isFullscreenActive,
+                    onClick = {
+                        val nextFull = !isFullscreenActive
+                        focusMode = nextFull
+                        onUpdateSettings { it.copy(fullscreenMode = nextFull) }
+                    },
                     testTag = "focus_mode_button"
                 )
             }
@@ -1174,8 +1275,12 @@ fun MatchScreen(
         SkinPickerSheet(
             boardTheme = settings.boardTheme,
             pieceTheme = settings.pieceTheme,
+            tableTheme = settings.tableTheme,
+            robotSkin = settings.robotSkin,
             onSelectBoardTheme = onSelectBoardTheme,
             onSelectPieceTheme = onSelectPieceTheme,
+            onSelectTableTheme = { t -> onUpdateSettings { it.copy(tableTheme = t) } },
+            onSelectRobotSkin = { r -> onUpdateSettings { it.copy(robotSkin = r) } },
             onDismiss = { showSkinPicker = false }
         )
     }

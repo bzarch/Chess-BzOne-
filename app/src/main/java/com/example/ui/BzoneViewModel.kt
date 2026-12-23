@@ -1160,6 +1160,8 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
                     userQuestion = userQuestion,
                     isIndonesian = isId,
                     useIndonesianNotation = curSettings.useIndonesianNotation,
+                    customApiKey = curSettings.customGeminiApiKey,
+                    customModelName = curSettings.customGeminiModel,
                     onUpdate = { partial ->
                         _onlineCoach.value = OnlineCoachUiState.Streaming(partial)
                     }
@@ -1214,6 +1216,8 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
                     userQuestion = userQuestion,
                     isIndonesian = isId,
                     useIndonesianNotation = curSettings.useIndonesianNotation,
+                    customApiKey = curSettings.customGeminiApiKey,
+                    customModelName = curSettings.customGeminiModel,
                     onUpdate = { partial ->
                         _onlineCoach.value = OnlineCoachUiState.Streaming(partial)
                     }

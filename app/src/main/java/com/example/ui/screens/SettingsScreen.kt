@@ -16,23 +16,41 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.ai.BzoneAiLevel
+import com.example.ai.GeminiChessCoach
 import com.example.ai.PerformanceProfile
 import com.example.core.model.AiDifficulty
 import com.example.core.model.AiPersonality
@@ -41,8 +59,12 @@ import com.example.core.model.GraphicsQuality
 import com.example.core.model.PieceTheme
 import com.example.core.model.PlayerSettings
 import com.example.core.model.RenderMode
+import com.example.core.model.RobotSkin
+import com.example.core.model.ScreenOrientationMode
+import com.example.core.model.TableTheme
 import com.example.core.ui.AppLanguage
 import com.example.core.ui.CoordinateStyle
+import com.example.core.ui.GlassBadge
 import com.example.core.ui.GlassModal
 import com.example.core.ui.GlassNavigationBar
 import com.example.core.ui.GlassSegmentedControl
@@ -54,9 +76,15 @@ import com.example.core.ui.LocalBzoneStrings
 import com.example.core.ui.PieceLabelStyle
 import com.example.ui.components.BoardSkinCarousel
 import com.example.ui.components.ChessDictionarySheet
+import com.example.ui.components.GeminiKeyTutorialSheet
 import com.example.ui.components.PieceSkinCarousel
+import com.example.ui.components.RobotSkinCarousel
+import com.example.ui.components.TableSkinCarousel
 import com.example.ui.theme.CrimsonCheck
+import com.example.ui.theme.EmeraldWin
 import com.example.ui.theme.GrandmasterAccent
+import com.example.ui.theme.V4Gold
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -69,9 +97,25 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val s = LocalBzoneStrings.current
+    val scope = rememberCoroutineScope()
     var showResetConfirm by remember { mutableStateOf(false) }
     var showResetLearningConfirm by remember { mutableStateOf(false) }
     var showDictionarySheet by remember { mutableStateOf(false) }
+    var showGeminiTutorial by remember { mutableStateOf(false) }
+
+    var apiKeyDraft by remember { mutableStateOf(settings.customGeminiApiKey) }
+    var modelDraft by remember { mutableStateOf(settings.customGeminiModel.ifBlank { "gemini-2.5-flash" }) }
+    var showApiKeyText by remember { mutableStateOf(false) }
+    var isTestingKey by remember { mutableStateOf(false) }
+    var keyStatusMsg by remember { mutableStateOf<String?>(null) }
+    var keyStatusOk by remember { mutableStateOf(true) }
+
+    LaunchedEffect(settings.customGeminiApiKey) {
+        apiKeyDraft = settings.customGeminiApiKey
+    }
+    LaunchedEffect(settings.customGeminiModel) {
+        if (settings.customGeminiModel.isNotBlank()) modelDraft = settings.customGeminiModel
+    }
 
     Column(
         modifier = modifier
@@ -81,7 +125,7 @@ fun SettingsScreen(
     ) {
         GlassNavigationBar(
             title = s.settingsTitle,
-            subtitle = "BZONE CHESS  •  V7.5",
+            subtitle = "BZONE CHESS  •  V8.0",
             onBack = onBack,
             backIcon = if (onBack != null) Icons.AutoMirrored.Rounded.ArrowBack else null
         )
@@ -94,9 +138,32 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 0. V7.5 SYSTEM & AI CORE
+            // 0. V8.0 SYSTEM & AI CORE
             LiquidGlassCard {
-                SectionHeader(if (s.isIndonesian) "BZONE V7.5 — Sistem & AI Core" else "BZONE V7.5 — System & AI Core", GrandmasterAccent)
+                SectionHeader(if (s.isIndonesian) "BZONE V8.0 — Sistem & AI Core" else "BZONE V8.0 — System & AI Core", GrandmasterAccent)
+                Spacer(modifier = Modifier.height(8.dp))
+                GlassToggle(
+                    label = if (s.isIndonesian) "Mode Layar Penuh (Immersive)" else "Fullscreen Mode (Immersive)",
+                    subtitle = if (s.isIndonesian) "Sembunyikan status bar & navigasi sistem" else "Hide system status and navigation bars",
+                    checked = settings.fullscreenMode,
+                    onCheckedChange = { v -> onUpdate { it.copy(fullscreenMode = v) } },
+                    testTag = "settings_fullscreen_toggle"
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (s.isIndonesian) "Orientasi Layar" else "Screen Orientation",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                GlassSegmentedControl(
+                    options = ScreenOrientationMode.entries.map { if (s.isIndonesian) it.labelId else it.labelEn },
+                    selectedIndex = settings.orientationMode.ordinal,
+                    onSelect = { idx ->
+                        onUpdate { it.copy(orientationMode = ScreenOrientationMode.entries[idx]) }
+                    },
+                    testTagPrefix = "settings_orientation"
+                )
                 Spacer(modifier = Modifier.height(8.dp))
                 GlassToggle(
                     label = if (s.isIndonesian) "Mode Terang (Light Mode)" else "Light Mode",
@@ -226,6 +293,235 @@ fun SettingsScreen(
                 )
             }
 
+            // 0.2. V8.0 CUSTOM GEMINI API KEY (BYOK) + TUTORIAL
+            LiquidGlassCard {
+                val usingCustomKey = settings.customGeminiApiKey.isNotBlank()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SectionHeader(
+                        if (s.isIndonesian) "API Key Gemini Sendiri (BYOK)" else "Custom Gemini API Key (BYOK)",
+                        GrandmasterAccent
+                    )
+                    GlassBadge(
+                        text = if (usingCustomKey) (if (s.isIndonesian) "Key Sendiri" else "Custom Key")
+                        else (if (s.isIndonesian) "Bawaan" else "Default"),
+                        color = if (usingCustomKey) EmeraldWin else V4Gold
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (s.isIndonesian) {
+                        "Opsional: masukkan API Key Gemini pribadi Anda agar tidak memakai kuota bawaan. Disimpan lokal hanya di perangkat ini. Jika kosong, otomatis memakai Firebase AI Logic."
+                    } else {
+                        "Optional: enter your own Gemini API key. Stored strictly locally on this device. When blank, Firebase AI Logic is used automatically."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = apiKeyDraft,
+                    onValueChange = {
+                        apiKeyDraft = it.trim()
+                        keyStatusMsg = null
+                    },
+                    label = { Text(if (s.isIndonesian) "GEMINI_API_KEY (AIza...)" else "GEMINI_API_KEY (AIza...)") },
+                    placeholder = { Text(if (s.isIndonesian) "Tempel API key dari Google AI Studio" else "Paste API key from Google AI Studio") },
+                    singleLine = true,
+                    visualTransformation = if (showApiKeyText) VisualTransformation.None else PasswordVisualTransformation(),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Key,
+                            contentDescription = null,
+                            tint = GrandmasterAccent
+                        )
+                    },
+                    trailingIcon = {
+                        IconButton(onClick = { showApiKeyText = !showApiKeyText }) {
+                            Icon(
+                                imageVector = if (showApiKeyText) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = if (showApiKeyText) (if (s.isIndonesian) "Sembunyikan key" else "Hide key") else (if (s.isIndonesian) "Tampilkan key" else "Show key")
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_custom_gemini_key_input")
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = if (s.isIndonesian) "Pilih Model Gemini" else "Select Gemini Model",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash").forEach { mdl ->
+                        val sel = modelDraft == mdl
+                        FilterChip(
+                            selected = sel,
+                            onClick = {
+                                modelDraft = mdl
+                                keyStatusMsg = null
+                            },
+                            label = { Text(mdl) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = GrandmasterAccent.copy(alpha = 0.2f),
+                                selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+                                containerColor = MaterialTheme.colorScheme.background,
+                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = sel,
+                                borderColor = MaterialTheme.colorScheme.outline,
+                                selectedBorderColor = GrandmasterAccent.copy(alpha = 0.65f)
+                            )
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = modelDraft,
+                    onValueChange = {
+                        modelDraft = it.trim()
+                        keyStatusMsg = null
+                    },
+                    label = { Text(if (s.isIndonesian) "ID Model Kustom" else "Custom Model ID") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_custom_gemini_model_input")
+                )
+                if (keyStatusMsg != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (keyStatusOk) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = EmeraldWin,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Text(
+                            text = keyStatusMsg.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (keyStatusOk) EmeraldWin else CrimsonCheck
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LiquidGlassButton(
+                        text = if (s.isIndonesian) "Simpan" else "Save",
+                        icon = Icons.Rounded.Save,
+                        onClick = {
+                            val cleanModel = modelDraft.ifBlank { "gemini-2.5-flash" }
+                            onUpdate {
+                                it.copy(
+                                    customGeminiApiKey = apiKeyDraft.trim(),
+                                    customGeminiModel = cleanModel
+                                )
+                            }
+                            keyStatusOk = true
+                            keyStatusMsg = if (apiKeyDraft.isBlank()) {
+                                if (s.isIndonesian) "Key dikosongkan — kembali memakai Firebase AI Logic bawaan."
+                                else "Key cleared — reverted to default Firebase AI Logic."
+                            } else {
+                                if (s.isIndonesian) "API Key & model berhasil disimpan lokal di perangkat."
+                                else "API Key & model saved locally on this device."
+                            }
+                        },
+                        testTag = "settings_save_gemini_key_button",
+                        modifier = Modifier.weight(1f)
+                    )
+                    LiquidGlassButton(
+                        text = if (isTestingKey) (if (s.isIndonesian) "Menguji..." else "Testing...") else (if (s.isIndonesian) "Tes Koneksi" else "Test Key"),
+                        icon = Icons.Rounded.NetworkCheck,
+                        primary = false,
+                        enabled = !isTestingKey,
+                        onClick = {
+                            val targetKey = apiKeyDraft.trim()
+                            val targetModel = modelDraft.ifBlank { "gemini-2.5-flash" }
+                            isTestingKey = true
+                            keyStatusMsg = null
+                            scope.launch {
+                                val res = GeminiChessCoach.testCustomApiKey(
+                                    apiKey = targetKey,
+                                    modelName = targetModel,
+                                    isIndonesian = s.isIndonesian
+                                )
+                                isTestingKey = false
+                                res.onSuccess { msg ->
+                                    keyStatusOk = true
+                                    keyStatusMsg = msg
+                                }.onFailure { err ->
+                                    keyStatusOk = false
+                                    keyStatusMsg = err.message ?: (if (s.isIndonesian) "Gagal menghubungi Gemini API." else "Failed to reach Gemini API.")
+                                }
+                            }
+                        },
+                        testTag = "settings_test_gemini_key_button",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (isTestingKey) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = GrandmasterAccent)
+                        Text(
+                            text = if (s.isIndonesian) "Memeriksa koneksi ke Gemini API..." else "Checking connection to Gemini API...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LiquidGlassButton(
+                        text = if (s.isIndonesian) "Reset Key" else "Clear Key",
+                        icon = Icons.Rounded.DeleteOutline,
+                        primary = false,
+                        accentColor = CrimsonCheck,
+                        onClick = {
+                            apiKeyDraft = ""
+                            modelDraft = "gemini-2.5-flash"
+                            onUpdate { it.copy(customGeminiApiKey = "", customGeminiModel = "gemini-2.5-flash") }
+                            keyStatusOk = true
+                            keyStatusMsg = if (s.isIndonesian) "Direset ke Firebase AI Logic bawaan." else "Reset to default Firebase AI Logic."
+                        },
+                        testTag = "settings_clear_gemini_key_button",
+                        modifier = Modifier.weight(1f)
+                    )
+                    LiquidGlassButton(
+                        text = if (s.isIndonesian) "Tutorial Cara Setting" else "Setup Tutorial",
+                        icon = Icons.Rounded.HelpOutline,
+                        primary = false,
+                        onClick = { showGeminiTutorial = true },
+                        testTag = "settings_gemini_tutorial_button",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
             // 0.5. V6 NOTATION, COORDINATES & PIECE NAMES
             LiquidGlassCard {
                 SectionHeader(
@@ -337,6 +633,36 @@ fun SettingsScreen(
                     boardTheme = settings.boardTheme,
                     selectedPieceTheme = settings.pieceTheme,
                     onSelect = { pt -> onUpdate { it.copy(pieceTheme = pt) } }
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                GlassToggle(
+                    label = if (s.isIndonesian) "Tampilkan Meja & Robot AI 3D" else "Show 3D Table & AI Robot",
+                    subtitle = if (s.isIndonesian) "Meja kayu/marmer realistis + lawan robot duduk di mode 3D" else "Realistic table + seated AI robot opponent in 3D mode",
+                    checked = settings.show3DRobotAndTable,
+                    onCheckedChange = { v -> onUpdate { it.copy(show3DRobotAndTable = v) } },
+                    testTag = "settings_3d_table_robot_toggle"
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    if (s.isIndonesian) "Skin Meja 3D (${TableTheme.entries.size})" else "3D Table Skins (${TableTheme.entries.size})",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                TableSkinCarousel(
+                    selectedTable = settings.tableTheme,
+                    onSelect = { tt -> onUpdate { it.copy(tableTheme = tt) } }
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    if (s.isIndonesian) "Skin Robot AI 3D (${RobotSkin.entries.size})" else "3D AI Robot Skins (${RobotSkin.entries.size})",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                RobotSkinCarousel(
+                    selectedRobot = settings.robotSkin,
+                    onSelect = { rs -> onUpdate { it.copy(robotSkin = rs) } }
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 GlassToggle(s.shadows, settings.shadowsEnabled, { v -> onUpdate { it.copy(shadowsEnabled = v) } })
@@ -530,9 +856,9 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = if (s.isIndonesian) {
-                    "Preferensi grafis, skin papan, audio, dan bahasa akan dikembalikan ke bawaan V7.5. Progres & riwayat pertandingan tetap aman."
+                    "Preferensi grafis, skin papan, audio, dan bahasa akan dikembalikan ke bawaan V8.0. Progres & riwayat pertandingan tetap aman."
                 } else {
-                    "Graphics, board skins, audio, and language preferences will return to V7.5 defaults. Match history and profile progress stay safe."
+                    "Graphics, board skins, audio, and language preferences will return to V8.0 defaults. Match history and profile progress stay safe."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -603,6 +929,12 @@ fun SettingsScreen(
             settings = settings,
             onUpdateSettings = onUpdate,
             onDismiss = { showDictionarySheet = false }
+        )
+    }
+
+    if (showGeminiTutorial) {
+        GeminiKeyTutorialSheet(
+            onDismiss = { showGeminiTutorial = false }
         )
     }
 }
