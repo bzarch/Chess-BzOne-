@@ -21,6 +21,7 @@ import com.example.core.model.ChessMove
 import com.example.core.model.ChessPiece
 import com.example.core.model.GameMode
 import com.example.core.model.GameStatus
+import com.example.core.model.MoveAnalysisItem
 import com.example.core.model.PieceColor
 import com.example.core.model.PieceTheme
 import com.example.core.model.PieceType
@@ -664,5 +665,79 @@ class ChessEngineTest {
         assertTrue(ChessEngine.generateLegalMoves(pos).any { it.toUci() == res.bestMove!!.toUci() })
         assertTrue(res.nodes >= 10L)
         assertTrue(res.depthReached >= 1)
+    }
+
+    @Test
+    fun openingBook_v75_all18LinesAreLegalFromStart() {
+        assertTrue("Expected at least 18 openings, got ${OpeningBook.OPENINGS.size}", OpeningBook.OPENINGS.size >= 18)
+        for (line in OpeningBook.OPENINGS) {
+            assertEquals("SAN/UCI length mismatch in ${line.id}", line.movesSan.size, line.movesUci.size)
+            var state = ChessEngine.newGame(GameMode.STANDARD)
+            for (uci in line.movesUci) {
+                val mv = ChessEngine.generateLegalMoves(state).firstOrNull { it.toUci() == uci }
+                assertNotNull("Illegal move $uci in opening ${line.id}", mv)
+                state = ChessEngine.makeMove(state, mv!!)
+            }
+        }
+    }
+
+    @Test
+    fun puzzleAndAcademyCatalogs_v75_allLinesLegalAndExpanded() {
+        assertTrue("Expected at least 31 puzzles, got ${PuzzleCatalog.ALL_PUZZLES.size}", PuzzleCatalog.ALL_PUZZLES.size >= 31)
+        for (p in PuzzleCatalog.ALL_PUZZLES) {
+            var state = FenCodec.fromFen(p.fen, GameMode.STANDARD)
+            for (uci in p.solutionUci) {
+                val mv = ChessEngine.generateLegalMoves(state).firstOrNull {
+                    it.toUci() == uci || it.toUci().take(4) == uci.take(4)
+                }
+                assertNotNull("Illegal move $uci in puzzle ${p.id}", mv)
+                state = ChessEngine.makeMove(state, mv!!)
+            }
+            if (p.id in listOf("puz_m1_04", "puz_m1_05", "puz_m1_06", "puz_end_kqk_01", "puz_end_krk_01", "puz_m2_04", "puz_tac_03")) {
+                assertTrue("Expected checkmate at end of ${p.id}, got ${state.status}", state.status is GameStatus.Checkmate)
+            }
+        }
+
+        assertTrue("Expected at least 10 academy lessons, got ${AcademyCatalog.LESSONS.size}", AcademyCatalog.LESSONS.size >= 10)
+        for (lesson in AcademyCatalog.LESSONS) {
+            val state = FenCodec.fromFen(lesson.fen, GameMode.STANDARD)
+            val legalUcis = ChessEngine.generateLegalMoves(state).map { it.toUci() }.toSet()
+            for (uci in lesson.acceptedMovesUci) {
+                assertTrue("Illegal move $uci in lesson ${lesson.id}", uci in legalUcis)
+            }
+        }
+    }
+
+    @Test
+    fun summarizeAnalysis_v75_accuracyPercentScalesWithCpLoss() {
+        val ai = BzoneAiEngine()
+        val perfectItems = listOf(
+            MoveAnalysisItem(1, "e4", PieceColor.WHITE, 20, 20, 0, "Best", null),
+            MoveAnalysisItem(2, "e5", PieceColor.BLACK, 20, 20, 0, "Best", null)
+        )
+        val perfectSum = ai.summarizeAnalysis(perfectItems)
+        assertEquals(100, perfectSum.accuracyPercent)
+
+        val blunderItems = listOf(
+            MoveAnalysisItem(1, "f3", PieceColor.WHITE, 20, -120, 140, "Mistake", "e4"),
+            MoveAnalysisItem(2, "g4", PieceColor.WHITE, -120, -520, 400, "Blunder", "Nf3")
+        )
+        val blunderSum = ai.summarizeAnalysis(blunderItems)
+        assertTrue("Expected accuracy < 65 for heavy blunders, got ${blunderSum.accuracyPercent}", blunderSum.accuracyPercent in 0..64)
+    }
+
+    @Test
+    fun positionEvaluator_v75_mopUpAndBzoneOriginalModesWork() {
+        val centeredKing = FenCodec.fromFen("8/8/8/3k4/8/4K3/R7/8 w - - 0 1", GameMode.STANDARD)
+        val corneredKing = FenCodec.fromFen("k7/8/2K5/8/8/8/R7/8 w - - 0 1", GameMode.STANDARD)
+        val sCenter = PositionEvaluator.evaluateSideToMove(centeredKing, PersonalityProfile.BZ_MASTER, EvalWeights.DEFAULT)
+        val sCorner = PositionEvaluator.evaluateSideToMove(corneredKing, PersonalityProfile.BZ_MASTER, EvalWeights.DEFAULT)
+        assertTrue("Cornered KRvK ($sCorner) should score higher than centered ($sCenter)", sCorner > sCenter)
+
+        for (mode in listOf(GameMode.FOG_OF_WAR, GameMode.MYSTERY_CHESS, GameMode.EVOLUTION_CHESS, GameMode.BZONE_POWER)) {
+            val st = ChessEngine.newGame(mode)
+            val score = PositionEvaluator.evaluateSideToMove(st, PersonalityProfile.BZ_TITAN, EvalWeights.DEFAULT)
+            assertTrue("Score should be finite for $mode", score in -50_000..50_000)
+        }
     }
 }

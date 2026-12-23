@@ -62,6 +62,11 @@ class SettingsStore(private val context: Context) {
         val COORD_STYLE = stringPreferencesKey("coord_style")
         val PIECE_LABEL_STYLE = stringPreferencesKey("piece_label_style")
         val ID_NOTATION = booleanPreferencesKey("id_notation")
+        val TABLETOP_MODE = booleanPreferencesKey("tabletop_mode")
+        val PLAYER1_NAME = stringPreferencesKey("player1_name")
+        val PLAYER2_NAME = stringPreferencesKey("player2_name")
+        val ONLINE_COACH = booleanPreferencesKey("online_coach")
+        val COORD_BEST_SCORE = intPreferencesKey("coord_best_score")
     }
 
     val settingsFlow: Flow<PlayerSettings> = context.dataStore.data.map { p ->
@@ -103,7 +108,12 @@ class SettingsStore(private val context: Context) {
             learningEnabled = p[Keys.LEARNING_ENABLED] ?: true,
             coordinateStyle = p[Keys.COORD_STYLE] ?: "OUTER_BOLD",
             pieceLabelStyle = p[Keys.PIECE_LABEL_STYLE] ?: "OFF",
-            useIndonesianNotation = p[Keys.ID_NOTATION] ?: false
+            useIndonesianNotation = p[Keys.ID_NOTATION] ?: false,
+            tabletopMode = p[Keys.TABLETOP_MODE] ?: false,
+            player1Name = p[Keys.PLAYER1_NAME] ?: "",
+            player2Name = p[Keys.PLAYER2_NAME] ?: "",
+            onlineCoachEnabled = p[Keys.ONLINE_COACH] ?: true,
+            coordTrainerBestScore = p[Keys.COORD_BEST_SCORE] ?: 0
         )
     }
 
@@ -147,6 +157,11 @@ class SettingsStore(private val context: Context) {
             p[Keys.COORD_STYLE] = s.coordinateStyle
             p[Keys.PIECE_LABEL_STYLE] = s.pieceLabelStyle
             p[Keys.ID_NOTATION] = s.useIndonesianNotation
+            p[Keys.TABLETOP_MODE] = s.tabletopMode
+            p[Keys.PLAYER1_NAME] = s.player1Name
+            p[Keys.PLAYER2_NAME] = s.player2Name
+            p[Keys.ONLINE_COACH] = s.onlineCoachEnabled
+            p[Keys.COORD_BEST_SCORE] = s.coordTrainerBestScore
         }
     }
 

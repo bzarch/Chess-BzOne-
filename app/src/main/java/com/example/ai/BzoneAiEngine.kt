@@ -33,7 +33,8 @@ data class MatchSummary(
     val inaccuracy: Int,
     val mistake: Int,
     val blunder: Int,
-    val avgCpLoss: Int
+    val avgCpLoss: Int,
+    val accuracyPercent: Int = 100
 )
 
 /** Deterministic 64-bit Zobrist hash generator for fast offline transposition table lookups */
@@ -185,10 +186,20 @@ class BzoneAiEngine(
 
         if (lastTtMode != state.mode || transpositionTable.size > maxTtEntries) {
             transpositionTable.clear()
+            historyTable.forEach { side -> side.forEach { it.fill(0) } }
             lastTtMode = state.mode
+        } else {
+            // V7.5 History aging: preserve useful cutoff ordering across turns while decaying old scores
+            for (s in 0..1) {
+                for (f in 0 until 80) {
+                    val row = historyTable[s][f]
+                    for (t in 0 until 80) {
+                        row[t] = row[t] shr 1
+                    }
+                }
+            }
         }
         killerMoves.forEach { it.fill(null) }
-        historyTable.forEach { side -> side.forEach { it.fill(0) } }
         nodes = 0L
         deadlineMs = System.currentTimeMillis() + maxTimeMs.coerceAtLeast(60L)
 
@@ -381,7 +392,7 @@ class BzoneAiEngine(
     }
 
     fun summarizeAnalysis(items: List<MoveAnalysisItem>): MatchSummary {
-        if (items.isEmpty()) return MatchSummary(0, 0, 0, 0, 0, 0)
+        if (items.isEmpty()) return MatchSummary(0, 0, 0, 0, 0, 0, 100)
         var best = 0; var good = 0; var inaccuracy = 0; var mistake = 0; var blunder = 0
         var totalCp = 0
         for (it in items) {
@@ -394,7 +405,11 @@ class BzoneAiEngine(
                 "Blunder" -> blunder++
             }
         }
-        return MatchSummary(best, good, inaccuracy, mistake, blunder, totalCp / items.size)
+        val avg = totalCp / items.size
+        // Standard exponential ACPL-to-accuracy estimate clamped to [0, 100]
+        val rawAcc = 103.1668 * kotlin.math.exp(-0.004354 * avg) - 3.1669
+        val accuracy = (rawAcc + 0.5).toInt().coerceIn(0, 100)
+        return MatchSummary(best, good, inaccuracy, mistake, blunder, avg, accuracy)
     }
 
     suspend fun analyzeMatch(
@@ -508,6 +523,13 @@ class BzoneAiEngine(
             if (alpha >= beta) return cached.score
         }
 
+        // Reverse Futility Pruning (RFP) at shallow depths when static eval comfortably exceeds beta
+        if (isClassicLike && !inCheck && depth in 1..2 && ply > 0 && beta < MATE_SCORE - 100) {
+            val staticEval = evaluator.evaluateSideToMove(state, profile, weights)
+            val margin = 135 * depth
+            if (staticEval - margin >= beta) return staticEval
+        }
+
         // Null-Move Pruning (safe classic positions only, outside check and endgame)
         if (allowNull && isClassicLike && !inCheck && depth >= 3 && ply > 0 && state.board.size > 10 && beta < MATE_SCORE - 100) {
             val nullState = state.copy(
@@ -601,7 +623,14 @@ class BzoneAiEngine(
             }
             .take(8)
 
+        val isClassicLike = ChessEngine.isClassicOr960(state.mode) || state.mode == GameMode.THREE_CHECK
+        val deltaMargin = 200
         for (mv in captures) {
+            if (isClassicLike && mv.promotion == null) {
+                val victimValue = state.board[mv.to]?.type?.baseValue ?: 100
+                // Delta pruning: skip captures that cannot plausibly raise alpha
+                if (standPat + victimValue + deltaMargin < alpha) continue
+            }
             val after = ChessEngine.applyMoveRaw(state, mv)
             val score = -quiescence(after, -beta, -alpha, profile, weights, qDepth - 1)
             if (score >= beta) return beta

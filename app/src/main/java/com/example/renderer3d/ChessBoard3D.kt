@@ -2,8 +2,14 @@ package com.example.renderer3d
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.SurfaceTexture
+import android.graphics.Typeface
 import android.opengl.GLES20
+import android.opengl.GLUtils
 import android.opengl.Matrix
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
@@ -44,6 +50,7 @@ import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.egl.EGLSurface
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -73,6 +80,9 @@ fun ChessBoard3D(
     autoOrbit: Boolean = false,
     shadowsEnabled: Boolean = true,
     quality: GraphicsQuality = GraphicsQuality.MEDIUM,
+    hintMove: ChessMove? = null,
+    threatSquares: List<Square> = emptyList(),
+    isLightMode: Boolean = false,
     cameraController: Camera3DController? = null,
     onFallback2D: (() -> Unit)? = null,
     onSquareTap: ((Square) -> Unit)? = null,
@@ -92,7 +102,10 @@ fun ChessBoard3D(
             viewerColor = viewerColor,
             autoOrbit = autoOrbit,
             shadowsEnabled = shadowsEnabled,
-            quality = quality
+            quality = quality,
+            hintMove = hintMove,
+            threatSquares = threatSquares,
+            isLightMode = isLightMode
         )
     }
     holder.state = state
@@ -108,6 +121,9 @@ fun ChessBoard3D(
     holder.autoOrbit = autoOrbit
     holder.shadowsEnabled = shadowsEnabled
     holder.quality = quality
+    holder.hintMove = hintMove
+    holder.threatSquares = threatSquares
+    holder.isLightMode = isLightMode
     holder.onFallback2D = onFallback2D
     holder.onSquareTap = onSquareTap
 
@@ -151,6 +167,9 @@ private class SceneStateHolder(
     @Volatile var autoOrbit: Boolean,
     @Volatile var shadowsEnabled: Boolean,
     @Volatile var quality: GraphicsQuality = GraphicsQuality.MEDIUM,
+    @Volatile var hintMove: ChessMove? = null,
+    @Volatile var threatSquares: List<Square> = emptyList(),
+    @Volatile var isLightMode: Boolean = false,
     @Volatile var onFallback2D: (() -> Unit)? = null,
     @Volatile var onSquareTap: ((Square) -> Unit)? = null
 )
@@ -503,6 +522,20 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
     private var uLightDir = 0
     private var uEyePos = 0
 
+    // V7.5 Procedural coordinate glyph texture shader
+    private var texProgram = 0
+    private var texAPos = 0
+    private var texAUv = 0
+    private var texUMvp = 0
+    private var texUSampler = 0
+    private var texUColor = 0
+    private var texUAlpha = 0
+    private var texUUvOffset = 0
+    private var coordTextureId = 0
+    private lateinit var quadVertBuffer: FloatBuffer
+    private lateinit var quadUvBuffer: FloatBuffer
+    private var lastLightMode: Boolean? = null
+
     private val viewMat = FloatArray(16)
     private val projMat = FloatArray(16)
     private val vpMat = FloatArray(16)
@@ -510,8 +543,10 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
     private val mvpMat = FloatArray(16)
     private val invVpMat = FloatArray(16)
 
-    // Reusable color arrays to avoid per-frame allocations (V3 studio tones)
-    private val checkColor = floatArrayOf(0.79f, 0.41f, 0.38f)
+    // Reusable color arrays to avoid per-frame allocations (V3/V7.5 studio tones)
+    private val checkColor = floatArrayOf(0.84f, 0.31f, 0.30f)
+    private val threatColor = floatArrayOf(0.92f, 0.64f, 0.24f)
+    private val hintArrowColor = floatArrayOf(0.32f, 0.80f, 0.62f)
     private val kothColor = floatArrayOf(0.85f, 0.76f, 0.61f)
     private val fogColor = floatArrayOf(0.11f, 0.11f, 0.10f)
     private val mysteryColor = floatArrayOf(0.55f, 0.49f, 0.40f)
@@ -528,11 +563,12 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
     private var animFrom: Square? = null
     private var animTo: Square? = null
     private var animStartNs = 0L
-    private val moveAnimDurationNs = 220_000_000L
+    private val moveAnimDurationNs = 230_000_000L
     private var burstSq: Square? = null
     private var burstStartNs = 0L
     private val burstDurationNs = 380_000_000L
     private val burstColor = floatArrayOf(0.85f, 0.76f, 0.61f)
+    private val coordColor = floatArrayOf(0.94f, 0.87f, 0.72f)
     private val tickColor = floatArrayOf(0.76f, 0.67f, 0.49f)
 
     @Volatile private var yawDeg = 0f
@@ -551,8 +587,7 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
     private lateinit var pieceMeshes: Map<PieceType, Mesh>
 
     fun onSurfaceCreated() {
-        // Match V3 Grandmaster studio background #171715
-        GLES20.glClearColor(0.063f, 0.082f, 0.114f, 1.0f)
+        applyClearColor(holder.isLightMode)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
@@ -575,6 +610,42 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         uTextureMode = GLES20.glGetUniformLocation(program, "uTextureMode")
         uLightDir = GLES20.glGetUniformLocation(program, "uLightDir")
         uEyePos = GLES20.glGetUniformLocation(program, "uEyePos")
+
+        // V7.5 textured quad shader for crisp 3D frame coordinates (A-H incl. C/F, 1-8)
+        val tvs = compileShader(GLES20.GL_VERTEX_SHADER, TEX_VERTEX_SHADER)
+        val tfs = compileShader(GLES20.GL_FRAGMENT_SHADER, TEX_FRAGMENT_SHADER)
+        texProgram = GLES20.glCreateProgram().also {
+            GLES20.glAttachShader(it, tvs)
+            GLES20.glAttachShader(it, tfs)
+            GLES20.glLinkProgram(it)
+        }
+        texAPos = GLES20.glGetAttribLocation(texProgram, "aPos")
+        texAUv = GLES20.glGetAttribLocation(texProgram, "aUv")
+        texUMvp = GLES20.glGetUniformLocation(texProgram, "uMvp")
+        texUSampler = GLES20.glGetUniformLocation(texProgram, "uSampler")
+        texUColor = GLES20.glGetUniformLocation(texProgram, "uColor")
+        texUAlpha = GLES20.glGetUniformLocation(texProgram, "uAlpha")
+        texUUvOffset = GLES20.glGetUniformLocation(texProgram, "uUvOffset")
+
+        val qv = floatArrayOf(
+            -0.5f, 0f,  0.5f,
+             0.5f, 0f,  0.5f,
+             0.5f, 0f, -0.5f,
+            -0.5f, 0f,  0.5f,
+             0.5f, 0f, -0.5f,
+            -0.5f, 0f, -0.5f
+        )
+        val quv = floatArrayOf(
+            0f, 0.5f,
+            0.125f, 0.5f,
+            0.125f, 0f,
+            0f, 0.5f,
+            0.125f, 0f,
+            0f, 0f
+        )
+        quadVertBuffer = ByteBuffer.allocateDirect(qv.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(qv); position(0) }
+        quadUvBuffer = ByteBuffer.allocateDirect(quv.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(quv); position(0) }
+        coordTextureId = createCoordinateAtlasTexture()
 
         val segs = when (holder.quality) {
             GraphicsQuality.LOW -> 10
@@ -626,6 +697,46 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         targetDistance = distance
         lastObservedHistorySize = holder.state.history.size
         lastFrameNs = System.nanoTime()
+    }
+
+    private fun applyClearColor(isLightMode: Boolean) {
+        if (lastLightMode == isLightMode) return
+        lastLightMode = isLightMode
+        if (isLightMode) {
+            GLES20.glClearColor(0.91f, 0.89f, 0.85f, 1.0f)
+        } else {
+            GLES20.glClearColor(0.063f, 0.082f, 0.114f, 1.0f)
+        }
+    }
+
+    private fun createCoordinateAtlasTexture(): Int {
+        val cell = 64
+        val bmp = Bitmap.createBitmap(cell * 8, cell * 2, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = Paint.Align.CENTER
+            textSize = 44f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        }
+        val fm = paint.fontMetrics
+        val baselineOffset = -(fm.ascent + fm.descent) / 2f
+        for (i in 0 until 8) {
+            val fileChar = ('A' + i).toString()
+            canvas.drawText(fileChar, i * cell + cell / 2f, cell / 2f + baselineOffset, paint)
+            val rankChar = ('1' + i).toString()
+            canvas.drawText(rankChar, i * cell + cell / 2f, cell + cell / 2f + baselineOffset, paint)
+        }
+        val texIds = IntArray(1)
+        GLES20.glGenTextures(1, texIds, 0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texIds[0])
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0)
+        bmp.recycle()
+        return texIds[0]
     }
 
     fun onSurfaceChanged(width: Int, height: Int) {
@@ -763,6 +874,7 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
             } else raw
         } else 1f
 
+        applyClearColor(holder.isLightMode)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glUseProgram(program)
 
@@ -794,22 +906,22 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         val halfH = (bh - 1f) / 2f
 
         // 1. Beveled Board Frame Base
-        drawMesh(boxMesh, 0f, -0.26f, 0f, bw + 0.68f, 0.36f, bh + 0.68f, pal.glFrameRgb, 1f)
+        drawMesh(boxMesh, 0f, -0.26f, 0f, bw + 0.96f, 0.36f, bh + 0.96f, pal.glFrameRgb, 1f)
         // Thin champagne/accent trim rim
         drawMesh(boxMesh, 0f, -0.07f, 0f, bw + 0.16f, 0.06f, bh + 0.16f, pal.glAccentRgb, 0.78f)
-        // Minimal brass coordinate inlay ticks along the walnut frame edges
+        // Subtle brass ticks along frame edge (crisp glyphs drawn right after pieces pass)
         if (holder.showCoordinates) {
-            val frameEdgeZ = halfH + 0.68f
-            val frameEdgeX = halfW + 0.68f
+            val frameEdgeZ = halfH + 0.94f
+            val frameEdgeX = halfW + 0.94f
             for (f in 0 until gs.width) {
                 val wx = f - halfW
-                drawMesh(boxMesh, wx, -0.075f, frameEdgeZ, 0.24f, 0.025f, 0.07f, tickColor, 0.72f)
-                drawMesh(boxMesh, wx, -0.075f, -frameEdgeZ, 0.24f, 0.025f, 0.07f, tickColor, 0.72f)
+                drawMesh(boxMesh, wx, -0.075f, frameEdgeZ, 0.18f, 0.02f, 0.04f, tickColor, 0.55f)
+                drawMesh(boxMesh, wx, -0.075f, -frameEdgeZ, 0.18f, 0.02f, 0.04f, tickColor, 0.55f)
             }
             for (r in 0 until gs.height) {
                 val wz = halfH - r
-                drawMesh(boxMesh, -frameEdgeX, -0.075f, wz, 0.07f, 0.025f, 0.24f, tickColor, 0.72f)
-                drawMesh(boxMesh, frameEdgeX, -0.075f, wz, 0.07f, 0.025f, 0.24f, tickColor, 0.72f)
+                drawMesh(boxMesh, -frameEdgeX, -0.075f, wz, 0.04f, 0.02f, 0.18f, tickColor, 0.55f)
+                drawMesh(boxMesh, frameEdgeX, -0.075f, wz, 0.04f, 0.02f, 0.18f, tickColor, 0.55f)
             }
         }
 
@@ -817,11 +929,13 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         val selected = holder.selectedSquare
         val showHints = holder.showLegalHints
         val legalTargets = if (showHints) holder.legalMoves.map { it.to }.toSet() else emptySet()
+        val threatSet = holder.threatSquares.toSet()
         val visSquares = if (gs.mode == GameMode.FOG_OF_WAR) {
             ChessEngine.computeVisibleSquares(gs, holder.viewerColor)
         } else null
         val checkSq = (gs.status as? GameStatus.Check)?.let { gs.kingSquare(it.side) }
             ?: (gs.status as? GameStatus.Checkmate)?.let { gs.kingSquare(it.winner.opposite()) }
+        val pulse = (sin(now * 6.0e-9) * 0.5 + 0.5).toFloat()
 
         // 2. Board Tiles
         for (r in 0 until gs.height) {
@@ -834,13 +948,22 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
                 if (sq == selected) {
                     tileColor = pal.glAccentRgb
                 } else if (sq == checkSq) {
-                    tileColor = checkColor
+                    tileColor = blendInto(tileColor, checkColor, 0.65f + 0.2f * pulse)
+                } else if (sq in threatSet) {
+                    tileColor = blendInto(tileColor, threatColor, 0.34f)
                 } else if (lastMove != null && (sq == lastMove.from || sq == lastMove.to)) {
                     tileColor = blendInto(tileColor, pal.glAccentRgb, 0.38f)
                 } else if (gs.mode == GameMode.KING_OF_THE_HILL && f in 3..4 && r in 3..4) {
                     tileColor = blendInto(tileColor, kothColor, 0.4f)
                 }
                 drawMesh(boxMesh, wx, -0.04f, wz, 0.98f, 0.09f, 0.98f, tileColor, 1f)
+
+                if (sq == checkSq) {
+                    val rCheck = 0.41f + pulse * 0.07f
+                    drawMesh(ringMesh, wx, 0.022f, wz, rCheck, 0.03f, rCheck, checkColor, 0.65f + 0.25f * pulse)
+                } else if (sq in threatSet) {
+                    drawMesh(ringMesh, wx, 0.017f, wz, 0.44f, 0.02f, 0.44f, threatColor, 0.58f)
+                }
 
                 if (showHints && sq in legalTargets) {
                     val hasEnemy = gs.board[sq] != null
@@ -853,6 +976,32 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
                 if (visSquares != null && sq !in visSquares) {
                     drawMesh(boxMesh, wx, 0.12f, wz, 0.99f, 0.26f, 0.99f, fogColor, 0.82f)
                 }
+            }
+        }
+
+        // V7.5 3D Hint / Best-Move Arrow
+        val hm = holder.hintMove
+        if (hm != null && (visSquares == null || (hm.from in visSquares && hm.to in visSquares))) {
+            val fx = hm.from.file - halfW
+            val fz = halfH - hm.from.rank
+            val tx = hm.to.file - halfW
+            val tz = halfH - hm.to.rank
+            val dx = tx - fx
+            val dz = tz - fz
+            val len = sqrt(dx * dx + dz * dz)
+            if (len > 0.2f) {
+                val angleDeg = Math.toDegrees(atan2(dx.toDouble(), dz.toDouble())).toFloat()
+                val mx = (fx + tx) / 2f
+                val mz = (fz + tz) / 2f
+                drawMesh(boxMesh, mx, 0.06f, mz, 0.11f, 0.035f, (len - 0.30f).coerceAtLeast(0.15f), hintArrowColor, 0.88f, rotYDeg = angleDeg)
+                val headOffset = 0.22f
+                val ux = dx / len
+                val uz = dz / len
+                val hx = tx - ux * headOffset
+                val hz = tz - uz * headOffset
+                drawMesh(boxMesh, hx - uz * 0.12f, 0.062f, hz + ux * 0.12f, 0.09f, 0.035f, 0.34f, hintArrowColor, 0.92f, rotYDeg = angleDeg - 38f)
+                drawMesh(boxMesh, hx + uz * 0.12f, 0.062f, hz - ux * 0.12f, 0.09f, 0.035f, 0.34f, hintArrowColor, 0.92f, rotYDeg = angleDeg + 38f)
+                drawMesh(ringMesh, tx, 0.025f, tz, 0.42f, 0.025f, 0.42f, hintArrowColor, 0.85f)
             }
         }
 
@@ -873,6 +1022,7 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         GLES20.glUniform1f(uTextureMode, 0f)
 
         val shadows = holder.shadowsEnabled && holder.quality != GraphicsQuality.LOW
+        val softDoubleShadow = shadows && holder.quality == GraphicsQuality.HIGH
         val viewerColor = holder.viewerColor
         for ((sq, piece) in gs.board) {
             if (visSquares != null && sq !in visSquares) continue
@@ -886,7 +1036,9 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
                 val fz = halfH - af.rank
                 wx = fx + (wx - fx) * animT
                 wz = fz + (wz - fz) * animT
-                hopLift = sin(animT * PI).toFloat() * 0.28f
+                // Parabolic jump arc — significantly higher leap for Knights!
+                val peak = if (piece.type == PieceType.KNIGHT) 0.82f else 0.28f
+                hopLift = sin(animT * PI).toFloat() * peak
             }
             val isDisguised = gs.mode == GameMode.MYSTERY_CHESS &&
                 piece.color != viewerColor && !piece.revealed
@@ -903,7 +1055,11 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
             }
             val lift = (if (sq == selected) 0.20f else 0.0f) + hopLift
             if (shadows) {
-                drawMesh(discMesh, wx + 0.04f, 0.008f, wz + 0.04f, 0.40f, 0.01f, 0.40f, shadowColor, 0.46f)
+                val shadowScale = (1f - (lift * 0.28f)).coerceIn(0.65f, 1f)
+                drawMesh(discMesh, wx + 0.06f, 0.008f, wz + 0.05f, 0.41f * shadowScale, 0.01f, 0.41f * shadowScale, shadowColor, 0.34f)
+                if (softDoubleShadow) {
+                    drawMesh(discMesh, wx + 0.10f, 0.007f, wz + 0.09f, 0.48f * shadowScale, 0.008f, 0.48f * shadowScale, shadowColor, 0.16f)
+                }
             }
             val rotY = if (piece.type == PieceType.KNIGHT) {
                 if (piece.color == PieceColor.WHITE) 0f else 180f
@@ -913,6 +1069,56 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
                 drawMesh(discMesh, wx, 0.055f + lift, wz, 0.40f, 0.035f, 0.40f, pal.glAccentRgb, 0.65f)
             }
         }
+
+        // 4. V7.5 Crisp procedural 3D coordinate labels (A-H incl. C/F, 1-8) on the walnut frame
+        if (holder.showCoordinates && coordTextureId != 0) {
+            GLES20.glUseProgram(texProgram)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, coordTextureId)
+            GLES20.glUniform1i(texUSampler, 0)
+            GLES20.glUniform3f(texUColor, coordColor[0], coordColor[1], coordColor[2])
+            GLES20.glUniform1f(texUAlpha, 0.90f)
+            val rimY = -0.073f
+            val fileZ = halfH + 0.72f
+            val rankX = halfW + 0.72f
+            val glyphRotY = if (holder.flipped) 180f else 0f
+            for (f in 0 until gs.width.coerceAtMost(8)) {
+                val wx = f - halfW
+                // White-side edge (+Z)
+                drawCoordGlyph(wx, rimY, fileZ, 0.40f, 0f, f * 0.125f, 0f)
+                // Black-side edge (-Z) rotated upright for opposite viewer
+                drawCoordGlyph(wx, rimY, -fileZ, 0.40f, 180f, f * 0.125f, 0f)
+            }
+            for (r in 0 until gs.height.coerceAtMost(8)) {
+                val wz = halfH - r
+                drawCoordGlyph(-rankX, rimY, wz, 0.40f, glyphRotY, r * 0.125f, 0.5f)
+                drawCoordGlyph(rankX, rimY, wz, 0.40f, glyphRotY, r * 0.125f, 0.5f)
+            }
+        }
+    }
+
+    private fun drawCoordGlyph(
+        tx: Float, ty: Float, tz: Float,
+        size: Float,
+        rotYDeg: Float,
+        uOffset: Float,
+        vOffset: Float
+    ) {
+        Matrix.setIdentityM(modelMat, 0)
+        Matrix.translateM(modelMat, 0, tx, ty, tz)
+        if (rotYDeg != 0f) Matrix.rotateM(modelMat, 0, rotYDeg, 0f, 1f, 0f)
+        Matrix.scaleM(modelMat, 0, size, 1f, size)
+        Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+
+        GLES20.glUniformMatrix4fv(texUMvp, 1, false, mvpMat, 0)
+        GLES20.glUniform2f(texUUvOffset, uOffset, vOffset)
+        GLES20.glEnableVertexAttribArray(texAPos)
+        GLES20.glVertexAttribPointer(texAPos, 3, GLES20.GL_FLOAT, false, 0, quadVertBuffer)
+        GLES20.glEnableVertexAttribArray(texAUv)
+        GLES20.glVertexAttribPointer(texAUv, 2, GLES20.GL_FLOAT, false, 0, quadUvBuffer)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6)
+        GLES20.glDisableVertexAttribArray(texAPos)
+        GLES20.glDisableVertexAttribArray(texAUv)
     }
 
     fun pickSquare(touchX: Float, touchY: Float, viewW: Float, viewH: Float): Square? {
@@ -1048,6 +1254,32 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
                 vec3 specTint = mix(vec3(0.98, 0.94, 0.86), baseCol * 1.12 + vec3(0.18), uMetallic * 0.65);
                 vec3 col = baseCol * (hemi + 0.66 * diffKey * keyTint + diffFill * fillTint) + specTint * (spec * (0.42 + uMetallic * 0.25) + rim);
                 gl_FragColor = vec4(col, uAlpha);
+            }
+        """
+
+        private const val TEX_VERTEX_SHADER = """
+            uniform mat4 uMvp;
+            uniform vec2 uUvOffset;
+            attribute vec3 aPos;
+            attribute vec2 aUv;
+            varying vec2 vUv;
+            void main() {
+                vUv = aUv + uUvOffset;
+                gl_Position = uMvp * vec4(aPos, 1.0);
+            }
+        """
+
+        private const val TEX_FRAGMENT_SHADER = """
+            precision mediump float;
+            uniform sampler2D uSampler;
+            uniform vec3 uColor;
+            uniform float uAlpha;
+            varying vec2 vUv;
+            void main() {
+                vec4 tex = texture2D(uSampler, vUv);
+                float a = tex.a * uAlpha;
+                if (a < 0.04) discard;
+                gl_FragColor = vec4(uColor, a);
             }
         """
     }

@@ -66,7 +66,7 @@ fun HomeScreen(
     savedGame: SavedGameEntity?,
     highestBossStage: Int = 1,
     onStartClassic: (twoPlayers: Boolean) -> Unit,
-    onLaunchConfigured: (GameMode, PieceColor, AiDifficulty, AiPersonality, Int, Int, Int, RenderMode) -> Unit,
+    onLaunchConfigured: (GameMode, PieceColor, AiDifficulty, AiPersonality, Int, Int, Int, RenderMode, Boolean) -> Unit,
     onResumeGame: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenArena: () -> Unit = {},
@@ -119,7 +119,7 @@ fun HomeScreen(
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = "V6",
+                            text = "V7.5",
                             style = MaterialTheme.typography.labelSmall,
                             color = V4Gold
                         )
@@ -180,6 +180,7 @@ fun HomeScreen(
                         autoOrbit = false,
                         shadowsEnabled = settings.shadowsEnabled,
                         quality = settings.quality,
+                        isLightMode = settings.isLightMode,
                         onFallback2D = { fallback2D = true },
                         modifier = Modifier.fillMaxSize()
                     )
@@ -260,9 +261,9 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 7. Compact V6 AI Lab Hub (Arena, Training/Evolution, Characters/Leaderboard)
+            // 7. Compact V7.5 AI Lab Hub (Arena, Training/Evolution, Characters/Leaderboard)
             Text(
-                text = "BZONE AI CORE • V6",
+                text = "BZONE AI CORE • V7.5",
                 style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.1.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -302,9 +303,9 @@ fun HomeScreen(
             settings = settings,
             highestBossStage = highestBossStage,
             onDismiss = { showSetupSheet = false },
-            onStart = { finalMode, side, diff, pers, stage, timeSec, incSec, chosenRender ->
+            onStart = { finalMode, side, diff, pers, stage, timeSec, incSec, chosenRender, localPvp ->
                 showSetupSheet = false
-                onLaunchConfigured(finalMode, side, diff, pers, stage, timeSec, incSec, chosenRender)
+                onLaunchConfigured(finalMode, side, diff, pers, stage, timeSec, incSec, chosenRender, localPvp)
             }
         )
     }

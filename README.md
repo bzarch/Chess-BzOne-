@@ -2,25 +2,25 @@
 
 <img src="app/src/main/res/drawable/ic_bzone_chess_fg.jpg" alt="BZONE CHESS Icon" width="128" height="128" />
 
-# BZONE CHESS V6.0
+# BZONE CHESS V7.5
 
-### *Full System Upgrade — Offline 2D & 3D Chess, Koordinat Jelas & Bahasa Catur ID/EN + BZONE AI CORE V6*
+### *Hybrid AI Coach (Tanpa Server), Papan 3D GLES2 Baru, BZONE AI CORE V7.5, 1v1 Offline Tabletop & Coordinate Trainer*
 
-Aplikasi catur Android **100% offline** yang dibangun dengan **Kotlin**, **Jetpack Compose M3**, **OpenGL ES 2.0**, dan **Room v4** — menggabungkan permainan manusia, koordinat papan tegas (`A–H` termasuk `C`, `F`; `1–8`), **Kamus & Notasi Catur Indonesia/Inggris**, AI lokal berkarakter & varian-aware, **AI Arena**, **Training & Evolution Lab**, serta papan 2D/3D Staunton.  
-Tanpa izin internet • Tanpa cloud • Tanpa API key • Tanpa akun • Tanpa iklan.
+Aplikasi catur Android **offline-first** yang dibangun dengan **Kotlin**, **Jetpack Compose M3**, **OpenGL ES 2.0**, dan **Room v4** — kini dilengkapi **Hybrid Online AI Coach** opsional via **Firebase AI Logic (`Firebase.ai` + App Check)** tanpa server custom maupun API key manual.  
+Permainan catur, AI lokal, turnamen, puzzle, analisis mesin, dan 1v1 offline tetap berjalan **100% tanpa internet**, tanpa akun, dan tanpa iklan.
 
 <p>
-  <img src="https://img.shields.io/badge/Version-6.0-71C7E8?style=for-the-badge" alt="Version 6.0" />
+  <img src="https://img.shields.io/badge/Version-7.5-71C7E8?style=for-the-badge" alt="Version 7.5" />
   <img src="https://img.shields.io/badge/Platform-Android%20(API%2024%2B)-0EA5E9?style=for-the-badge&logo=android&logoColor=white" alt="Android API 24+" />
   <img src="https://img.shields.io/badge/Language-Kotlin-7C3AED?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20M3-22D3EE?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
   <img src="https://img.shields.io/badge/3D-OpenGL%20ES%202.0-D8B97D?style=for-the-badge" alt="OpenGL ES 2.0" />
-  <img src="https://img.shields.io/badge/Offline-100%25%20Local-10B981?style=for-the-badge" alt="100% Offline" />
+  <img src="https://img.shields.io/badge/Hybrid%20AI-Firebase%20AI%20Logic-10B981?style=for-the-badge" alt="Firebase AI Logic" />
 </p>
 
 <p>
-  <a href="releases/BZONE-CHESS-v6.0-debug.apk">
-    <img src="https://img.shields.io/badge/Download%20APK-v6.0%20Debug-71C7E8?style=for-the-badge&logo=android&logoColor=10151D" alt="Download APK V6.0" />
+  <a href="releases/BZONE-CHESS-v7.5-debug.apk">
+    <img src="https://img.shields.io/badge/Download%20APK-v7.5%20Debug-71C7E8?style=for-the-badge&logo=android&logoColor=10151D" alt="Download APK V7.5" />
   </a>
 </p>
 
@@ -28,25 +28,33 @@ Tanpa izin internet • Tanpa cloud • Tanpa API key • Tanpa akun • Tanpa i
 
 ---
 
-## Ringkasan Perubahan V5.0 → V6.0
+## Ringkasan Perubahan V6.0 → V7.5
 
-- **Koordinat Papan Jelas, Nama Bidak & Notasi Catur ID/EN (`ChessNotation.kt` & `ChessDictionarySheet.kt`):**
-  - 3 gaya koordinat pada papan 2D: **Tepi Jelas (`OUTER_BOLD`)** di bingkai luar papan (`A–H`, termasuk `C` dan `F`, serta `8–1`), **Sudut Dalam (`INNER`)**, dan **Mati (`OFF`)**.
-  - 4 gaya label bidak: **Mati**, **Kode (`K/Q/R/B/N/P` atau `R/M/B/G/K/P`)**, **Kode ID (`Rj/Rt/Bt/Gj/Kd/Pn`)**, dan **Nama (`Raja/Ratu/Benteng/Gajah/Kuda/Pion`)**.
-  - Indikator petak terpilih di layar pertandingan (contoh: `Petak C4 • Gajah (Bishop) Putih [G]`), banner saran langkah mudah dibaca (`Gajah: C1 → F4`), serta tombol **Kamus** langsung dari layar laga dan Pengaturan.
-  - Selisih material real-time (`+N`), sorotan merah/kuning bidak menggantung (*hanging pieces*), dan panah cyan langkah terbaik (*best move arrow*) di layar Analisis.
-- **Peningkatan Engine AI V6 (`BzoneAiEngine.kt`, `PositionEvaluator.kt`, `TournamentEngine.kt`):**
-  - Pencarian ditingkatkan dengan **Aspiration Windows**, **Null-Move Pruning**, **Late Move Reductions (LMR)**, **Check Extension**, dan **History Heuristic**.
-  - **Classical Evaluator V6** kini memiliki heuristik khusus untuk varian: **Antichess**, **Atomic** (bahaya ledakan raja), **Horde**, **Racing Kings**, **King of the Hill**, **Three Check**, dan **Crazyhouse**.
-  - **AI Arena:** Knockout multi-babak (termasuk *bye* otomatis untuk peserta ganjil), viewer **2D/3D**, serta **Salin PGN** dari daftar pertandingan terbaru.
-  - **Ekspor/Impor Profil AI (JSON)** murni Kotlin (`AiProfileJsonCodec.kt`) tanpa dependensi `org.json` agar konsisten di Android dan pengujian JVM.
-- **Pembelajaran Gaya Main, Analisis Interaktif & Audio:**
-  - Kartu **Profil Gaya Main** di halaman Profil (jumlah laga, blunder/mistake, rata-rata CP loss Pembukaan/Tengah/Akhir, pembukaan favorit, dan saran Coach).
-  - Analisis pasca-laga: grafik evaluasi interaktif (ketuk untuk lompat ke langkah + titik merah blunder), tombol **Lompat Blunder**, dan **Coba Ulang Posisi**.
-  - Peringatan waktu menipis (`playLowTimeTick()` saat tersisa `1–10` detik) dengan warna jam kritis.
-- **Polesan Light Mode & Kompatibilitas:**
-  - Penyesuaian dinamis warna status bar & navigation bar saat beralih Mode Gelap / Terang (`SystemBarStyle.light/dark`).
-  - Migrasi warna hardcoded pada layar `Stats`, `PlayHub`, `Home`, `Match`, `Analysis`, `AiArena`, `Settings`, `AiCharactersLeaderboard`, dan `TrainingEvolution` ke `MaterialTheme.colorScheme`.
+- **Hybrid Online AI Coach — Tanpa Server & Tanpa API Key (`GeminiChessCoach.kt`, `AppCheckInit.kt`):**
+  - Mesin lokal `BzoneAiEngine` menghitung langkah terbaik, evaluasi centipawn, dan **Multi-PV Top 3**.
+  - **Gemini** melalui **Firebase AI Logic (`Firebase.ai` + App Check)** menjelaskan alasan taktik, blunder, rencana posisi, serta menjawab pertanyaan bebas secara **streaming**.
+  - Model utama **`gemini-4-hydrogen`** (`ThinkingLevel.LOW`) dengan failover otomatis ke **`gemini-3.5-flash-lite`** (`ThinkingLevel.MINIMAL`).
+  - Tersedia di layar **Analisis** dan tombol **"Tanya AI"** pada banner petunjuk di layar **Match**, lengkap dengan pesan error jujur + tombol coba ulang saat offline atau layanan gagal.
+  - Dapat dimatikan kapan saja lewat pengaturan (`onlineCoachEnabled`) tanpa mengganggu permainan offline.
+- **Upgrade Engine AI V7.5 (`BzoneAiEngine.kt`, `PositionEvaluator.kt`, `OpeningBook.kt`):**
+  - **History Aging**, **Reverse Futility Pruning (RFP)**, dan **Quiescence Delta Pruning** untuk pencarian lebih tajam.
+  - Skor **Akurasi (`accuracyPercent`)** pada ringkasan analisis pasca-laga (dikalibrasi dengan `0` cp loss = `100%`).
+  - **Endgame Mop-Up** untuk posisi `KRvK`, `KQvK`, dan `KPvK`.
+  - Heuristik evaluator khusus untuk **4 mode original BZONE** (`FOG_OF_WAR`, `MYSTERY_CHESS`, `EVOLUTION_CHESS`, `BZONE_POWER`).
+  - **Opening Book diperluas 8 → 18 jalur ECO** (dilengkapi validasi posisi awal agar tidak salah mengembalikan langkah pembukaan dari FEN tengah/akhir laga).
+- **Upgrade Papan 3D Realistis (`ChessBoard3D.kt` — OpenGL ES 2.0 `TextureView`):**
+  - **Atlas koordinat 3D (`A–H` termasuk `C`/`F`, dan `1–8`)** langsung terukir jelas pada bingkai kayu papan.
+  - **Cincin skak berdenyut**, **panah 3D langkah terbaik/petunjuk (`hintMove`)**, dan **sorotan petak ancaman (`threatSquares`)**.
+  - **Animasi lompatan parabola Kuda**, bayangan ganda lembut (kualitas *HIGH*), serta latar belakang studio adaptif untuk **Light Mode**.
+- **Upgrade 1v1 Offline & Mode Meja (`PlayHubScreen.kt`, `MatchScreen.kt`, `BzoneViewModel.kt`):**
+  - Opsi **Lawan AI vs 1v1 Offline** tersedia di seluruh mode kecuali `AI_VS_AI`, `BOSS_RUSH`, `SURVIVAL`, dan `CUSTOM_ARENA`.
+  - **Mode Meja (Tabletop 180°)** yang memutar panel pemain atas `180°` untuk bermain berhadapan di satu HP/tablet.
+  - Dukungan **nama kustom Pemain 1 & Pemain 2** (tampil di layar pertandingan dan ekspor PGN).
+- **Koordinat, Coordinate Trainer & Konten Diperluas:**
+  - Notasi & label bidak ID/EN konsisten di `PuzzleScreen`, `OpeningTrainerScreen`, dan `CustomArenaScreen`.
+  - **Mini-game Coordinate Trainer (`CoordinateTrainerScreen.kt`)**: kuis 30/60 detik menebak petak (`C4`, `F6`, dll.) dan nama bidak ID/EN lengkap dengan skor tertinggi lokal.
+  - **Multi-PV Top 3** dan lencana **Akurasi %** di layar **Analisis**.
+  - **`PuzzleCatalog`: 19 → 31 puzzle** dan **`AcademyCatalog`: 6 → 10 pelajaran**.
 
 ---
 
@@ -61,55 +69,56 @@ Tanpa izin internet • Tanpa cloud • Tanpa API key • Tanpa akun • Tanpa i
 | Kuda (*Knight*) | Kuda | `N` | `K` | `Kd` |
 | Pion (*Pawn*) | Pion / Bidak | `P` | `P` | `Pn` |
 
-> **Catatan penting kode `R`:** Dalam notasi **Inggris (EN)**, **`R` = Rook (Benteng)** dan **`K` = King (Raja)**. Dalam notasi **Indonesia (ID)**, **`R` = Raja** dan **`B` = Benteng**. Anda dapat mengganti mode notasi kapan saja di **Kamus** atau **Pengaturan**.
+> **Catatan kode `R`:** Pada notasi **EN**, **`R` = Rook (Benteng)** dan **`K` = King (Raja)**. Pada notasi **ID**, **`R` = Raja** dan **`B` = Benteng**. Mode notasi dapat diganti kapan saja di **Kamus** atau **Pengaturan**.
 
 ---
 
 ## Unduh & Instal APK
 
-- **Terbaru:** [`releases/BZONE-CHESS-v6.0-debug.apk`](releases/BZONE-CHESS-v6.0-debug.apk) (`versionCode 6`, `versionName 6.0`, 21 MB)
-- *Arsip rilis sebelumnya:* [`releases/BZONE-CHESS-v5.0-debug.apk`](releases/BZONE-CHESS-v5.0-debug.apk) • [`releases/BZONE-CHESS-v4.0-debug.apk`](releases/BZONE-CHESS-v4.0-debug.apk) • [`releases/BZONE-CHESS-v3.1-debug.apk`](releases/BZONE-CHESS-v3.1-debug.apk) • [`releases/BZONE-CHESS-v1.0-debug.apk`](releases/BZONE-CHESS-v1.0-debug.apk)
+- **Terbaru:** [`releases/BZONE-CHESS-v7.5-debug.apk`](releases/BZONE-CHESS-v7.5-debug.apk) (`versionCode 7`, `versionName 7.5`, 24 MB)
+- *Arsip rilis sebelumnya:* [`releases/BZONE-CHESS-v6.0-debug.apk`](releases/BZONE-CHESS-v6.0-debug.apk) • [`releases/BZONE-CHESS-v5.0-debug.apk`](releases/BZONE-CHESS-v5.0-debug.apk) • [`releases/BZONE-CHESS-v4.0-debug.apk`](releases/BZONE-CHESS-v4.0-debug.apk) • [`releases/BZONE-CHESS-v3.1-debug.apk`](releases/BZONE-CHESS-v3.1-debug.apk) • [`releases/BZONE-CHESS-v1.0-debug.apk`](releases/BZONE-CHESS-v1.0-debug.apk)
 
 **Cara instal di Android:**
-1. Unduh file `BZONE-CHESS-v6.0-debug.apk` ke perangkat Android Anda.
+1. Unduh file `BZONE-CHESS-v7.5-debug.apk` ke perangkat Android Anda.
 2. Buka file APK melalui folder Downloads / File Manager.
 3. Jika diminta, izinkan **Instal aplikasi dari sumber tidak dikenal**.
-4. Jalankan **BZONE CHESS** dan mainkan secara offline tanpa akun.
+4. Jalankan **BZONE CHESS** — permainan utama langsung berjalan offline tanpa akun.
 
-> Aplikasi hanya mendeklarasikan izin `android.permission.VIBRATE` untuk getar haptik opsional. Tidak ada izin `INTERNET` di `AndroidManifest.xml`.
+> **Izin Android (`AndroidManifest.xml`):** `VIBRATE` (haptik opsional), `INTERNET` dan `ACCESS_NETWORK_STATE` (khusus fitur opsional **Hybrid Online AI Coach** via Firebase AI Logic; tidak ada server pribadi dan tidak ada akun wajib).
 
 ---
 
 ## Hasil Pengujian & Verifikasi
 
-Pengujian dijalankan melalui `./gradlew :app:testDebugUnitTest --console=plain` — **45/45 lulus** (`0` gagal, `0` error, `0` dilewati):
+Pengujian dijalankan melalui `./gradlew :app:testDebugUnitTest --console=plain` — **49/49 lulus** (`0` gagal, `0` error, `0` dilewati):
 
-- **`ChessEngineTest` (43 test):** seluruh 36 test V5 + **7 test baru V6**:
-  - `perft_kiwipete_matchesKnownCounts` (`depth 1 = 48`, `depth 2 = 2039`)
-  - `perft_epAndPromotionPos5_matchesKnownCounts` (`depth 1 = 14`, `depth 2 = 191`, `depth 3 = 2812`)
-  - `variantEvaluators_scoreGoalsProperly` (`KING_OF_THE_HILL`, `ANTICHESS`, `ATOMIC`, `RACING_KINGS`, `HORDE`)
-  - `chessNotationFormatter_handlesEnAndIdCodesIncludingR_overlap` (kode EN vs ID, konversi SAN, deskripsi petak & bidak, selisih material)
-  - `aiProfileJsonCodec_roundTripsAndRejectsInvalidJson`
-  - `tournamentEngine_multiRoundKnockoutHandlesOddBye`
-  - `searchWithStats_depth3EnhancedSearch_returnsLegalMove`
+- **`ChessEngineTest` (47 test):** seluruh 43 test V6 + **4 test baru V7.5**:
+  - `openingBook_v75_all18LinesAreLegalFromStart`
+  - `puzzleAndAcademyCatalogs_v75_allLinesLegalAndExpanded` (memverifikasi legalitas semua 31 puzzle & 10 pelajaran + status skakmat pada puzzle mate)
+  - `summarizeAnalysis_v75_accuracyPercentScalesWithCpLoss`
+  - `positionEvaluator_v75_mopUpAndBzoneOriginalModesWork`
 - **`ExampleRobolectricTest` (1 test)** & **`ExampleUnitTest` (1 test)**.
-- **Build & Kompilasi:** `compile_applet` dan `./gradlew assembleDebug` berhasil tanpa error maupun warning Kotlin.
+- **Perbaikan bug nyata yang tertangkap pengujian V7.5:**
+  - `OpeningBook.findBookMoveUci`: kini memastikan posisi awal standar saat `history` kosong agar tidak salah mengembalikan langkah pembukaan pada posisi FEN tengah/akhir laga.
+  - `PuzzleCatalog` (`puz_m1_05`): memperbaiki FEN agar Raja Putih di `g6` tidak berada dalam posisi skak ilegal.
+  - `BzoneAiEngine.summarizeAnalysis`: menggunakan pembulatan `(rawAcc + 0.5).toInt()` sehingga rata-rata cp loss `0` menghasilkan akurasi `100%` (bukan `99%`).
+- **Build & Kompilasi:** `compile_applet` dan `./gradlew assembleDebug` berhasil tanpa error.
 
 ---
 
 ## Keterbatasan & Catatan Kejujuran Teknis
 
-- **Tidak ada Emulator / ADB di lingkungan build:** Uji sentuh multi-jari 3D, FPS aktual OpenGL ES 2.0, suara real-time, serta tampilan piksel-demi-piksel di perangkat fisik belum dapat diverifikasi langsung dalam sesi ini.
-- **Evaluator Neural belum dibundel:** Seluruh evaluasi aktif berjalan menggunakan **BZONE Classical Evaluator V6** (belum ada bobot model neural yang dibundel).
-- **Skala Rating AI Internal:** Angka `550–1980` pada `BzoneAiLevel` adalah skala internal BZONE untuk membandingkan level lokal, bukan kalibrasi rating FIDE resmi.
-- **APK Release bertanda tangan:** APK yang disertakan adalah build `debug`. Build `release` memerlukan keystore eksternal (`KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD`).
+- **Tidak ada Emulator / ADB di lingkungan build:** Visual papan 3D OpenGL ES 2.0 (atlas koordinat, animasi lompatan kuda, cincin skak), sentuh multi-jari, suara real-time, serta streaming langsung **Hybrid Online AI Coach (Gemini)** di perangkat fisik belum dapat diuji secara interaktif dalam sesi ini.
+- **Evaluator Neural belum dibundel:** Evaluasi lokal tetap menggunakan **BZONE Classical Evaluator V7.5** (belum ada bobot model neural yang dibundel).
+- **Skala Rating AI Internal:** Angka rating pada `BzoneAiLevel` adalah skala internal BZONE, bukan rating FIDE resmi.
+- **APK Debug vs Release:** APK yang disertakan adalah build `debug` (menggunakan `debug.keystore`). Build `release` memerlukan keystore eksternal (`KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD`) serta konfigurasi reCAPTCHA App Check rilis pada Firebase.
 
 ---
 
 ## Build & Test Dari Source
 
 ```bash
-# Jalankan seluruh Unit & Robolectric Tests (45 test)
+# Jalankan seluruh Unit & Robolectric Tests (49 test)
 ./gradlew :app:testDebugUnitTest
 
 # Build Debug APK
@@ -120,10 +129,10 @@ Pengujian dijalankan melalui `./gradlew :app:testDebugUnitTest --console=plain` 
 ./gradlew assembleRelease
 ```
 
-**Spesifikasi:** `compileSdk 37` • `minSdk 24` • `targetSdk 37` • `applicationId: com.aistudio.bzonechess.kxmqvr`
+**Spesifikasi:** `compileSdk 37` • `minSdk 24` • `targetSdk 37` • `applicationId: com.aistudio.bzonechess.kxmqvr` • `versionCode: 7` • `versionName: 7.5`
 
 ---
 
 <div align="center">
-  BZONE CHESS V6.0 — Dibangun untuk strategi catur & riset AI 100% offline.
+  BZONE CHESS V7.5 — Dibangun untuk catur offline-first & pelatih AI hibrida tanpa server.
 </div>

@@ -1,16 +1,21 @@
 package com.example.ui
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ai.BzoneAiEngine
 import com.example.ai.BzoneAiLevel
+import com.example.ai.BzoneCoach
 import com.example.ai.CoachHint
 import com.example.ai.EvalWeights
+import com.example.ai.GeminiChessCoach
+import com.example.ai.OnlineCoachUiState
 import com.example.ai.OpeningBook
 import com.example.ai.OpeningLine
 import com.example.ai.PerformanceProfile
 import com.example.ai.PersonalityProfile
+import com.example.ai.PvLine
 import com.example.audio.BzoneAudio
 import com.example.ui.screens.OpeningTrainerUiState
 import com.example.core.model.AiDifficulty
@@ -28,6 +33,7 @@ import com.example.core.model.PlayerSettings
 import com.example.core.model.PuzzleItem
 import com.example.core.model.RenderMode
 import com.example.core.model.Square
+import com.example.core.ui.AppLanguage
 import com.example.engine.ChessEngine
 import com.example.engine.FenCodec
 import com.example.engine.PgnCodec
@@ -43,6 +49,7 @@ import com.example.storage.SavedGameEntity
 import com.example.storage.SettingsStore
 import com.example.ai.MatchSummary
 import com.example.core.model.AcademyLesson
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,7 +63,7 @@ import kotlinx.coroutines.launch
 
 enum class AppRoute {
     HOME, PLAY, PUZZLE, STATS, SETTINGS, MATCH, CUSTOM_ARENA, ANALYSIS, OPENING_TRAINER,
-    AI_ARENA, TRAINING_LAB, AI_CHARACTERS
+    AI_ARENA, TRAINING_LAB, AI_CHARACTERS, COORD_TRAINER
 }
 
 data class MatchUiState(
@@ -65,6 +72,7 @@ data class MatchUiState(
     val aiDifficulty: AiDifficulty = AiDifficulty.MEDIUM,
     val aiPersonality: AiPersonality = AiPersonality.BALANCED,
     val renderMode: RenderMode = RenderMode.MODE_3D,
+    val isLocalPvp: Boolean = false,
     val selectedSquare: Square? = null,
     val legalMovesForSelected: List<ChessMove> = emptyList(),
     val pendingPromotion: List<ChessMove>? = null,
@@ -124,7 +132,9 @@ data class AnalysisUiState(
     val currentStep: Int = 0, // 0 = initial, 1..n = after move i
     val displayState: GameState = ChessEngine.newGame(GameMode.STANDARD),
     val isLoading: Boolean = false,
-    val title: String = "Match Analysis"
+    val title: String = "Match Analysis",
+    val multiPvLines: List<PvLine> = emptyList(),
+    val isMultiPvLoading: Boolean = false
 )
 
 data class CustomArenaUiState(
@@ -187,6 +197,12 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _pgnExportDialog = MutableStateFlow<String?>(null)
     val pgnExportDialog: StateFlow<String?> = _pgnExportDialog.asStateFlow()
+
+    private val _onlineCoach = MutableStateFlow<OnlineCoachUiState>(OnlineCoachUiState.Idle)
+    val onlineCoach: StateFlow<OnlineCoachUiState> = _onlineCoach.asStateFlow()
+
+    private var onlineCoachJob: Job? = null
+    private var multiPvJob: Job? = null
 
     @Volatile private var appInForeground = true
 
@@ -267,10 +283,12 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
         bossStage: Int = 1,
         survivalWave: Int = 1,
         timeControlSec: Int = mode.defaultTimeSec,
-        incrementSec: Int = mode.defaultIncrementSec
+        incrementSec: Int = mode.defaultIncrementSec,
+        isLocalPvp: Boolean = mode.isLocalPvp
     ) {
         aiJob?.cancel()
         clockJob?.cancel()
+        val effectiveLocalPvp = isLocalPvp || mode.isLocalPvp
         val effectiveDiff = when (mode) {
             GameMode.BOSS_RUSH -> (BOSS_ROSTER.firstOrNull { it.stage == bossStage } ?: BOSS_ROSTER.first()).difficulty
             GameMode.SURVIVAL -> AiDifficulty.entries[(survivalWave - 1).coerceIn(0, AiDifficulty.entries.lastIndex)]
@@ -293,6 +311,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
             aiDifficulty = effectiveDiff,
             aiPersonality = effectivePers,
             renderMode = settings.value.renderMode,
+            isLocalPvp = effectiveLocalPvp,
             whiteTimeSec = timeControlSec,
             blackTimeSec = timeControlSec,
             timeIncrementSec = incrementSec,
@@ -367,6 +386,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
             aiDifficulty = diff,
             aiPersonality = pers,
             renderMode = settings.value.renderMode,
+            isLocalPvp = mode.isLocalPvp,
             whiteTimeSec = whiteTimeSec,
             blackTimeSec = blackTimeSec,
             timeIncrementSec = mode.defaultIncrementSec,
@@ -433,7 +453,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
         if (m.isPaused || gs.status.isTerminal || gs.mode.isAiVsAi) return
 
         // Premove queueing while playing vs AI and waiting for AI's move
-        if (!gs.mode.isLocalPvp && (m.isAiThinking || gs.sideToMove != m.playerSide)) {
+        if (!m.isLocalPvp && (m.isAiThinking || gs.sideToMove != m.playerSide)) {
             val tappedPiece = gs.pieceAt(square)
             val from = m.premoveFrom
             if (from == null) {
@@ -665,7 +685,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
         val m = _match.value
         val gs = m.gameState
         if (gs.status.isTerminal || gs.mode.isAiVsAi) return
-        if (gs.mode.isLocalPvp) {
+        if (m.isLocalPvp) {
             val drawn = gs.copy(status = GameStatus.Draw("Remis disepakati"))
             clockJob?.cancel()
             _match.update { it.copy(gameState = drawn, drawOfferMessage = null) }
@@ -716,7 +736,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
         val m = _match.value
         val gs = m.gameState
         if (m.isPaused || gs.status.isTerminal) return
-        val shouldAiMove = gs.mode.isAiVsAi || (!gs.mode.isLocalPvp && gs.sideToMove != m.playerSide)
+        val shouldAiMove = gs.mode.isAiVsAi || (!m.isLocalPvp && gs.sideToMove != m.playerSide)
         if (!shouldAiMove) return
         if (gs.mode.isAiVsAi && m.aiVsAiPaused) return
 
@@ -815,7 +835,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
             else -> 12
         }
         val effectiveDiff = BzoneAiEngine.resolveEffectiveDifficulty(m.aiDifficulty, settings.value.adaptiveAiLevel)
-        val opponentElo = if (!finalState.mode.isLocalPvp && !finalState.mode.isAiVsAi) {
+        val opponentElo = if (!m.isLocalPvp && !finalState.mode.isAiVsAi) {
             EloCalculator.opponentRatingForLevel(effectiveDiff.level)
         } else null
         val curElo = profile.value?.eloRating ?: 1000
@@ -824,7 +844,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
             EloCalculator.computeNewElo(curElo, opponentElo, sc) - curElo
         } else null
 
-        if (m.aiDifficulty == AiDifficulty.ADAPTIVE && !settings.value.lockDifficulty && !finalState.mode.isLocalPvp && !finalState.mode.isAiVsAi) {
+        if (m.aiDifficulty == AiDifficulty.ADAPTIVE && !settings.value.lockDifficulty && !m.isLocalPvp && !finalState.mode.isAiVsAi) {
             val nextAdaptive = when (result) {
                 "WIN" -> (settings.value.adaptiveAiLevel + 1).coerceAtMost(10)
                 "LOSS" -> (settings.value.adaptiveAiLevel - 1).coerceAtLeast(1)
@@ -837,12 +857,22 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
 
         _match.update { it.copy(showSummary = true, lastXpEarned = xp, lastEloDelta = eloDelta, matchRecorded = true) }
 
+        val p1Label = settings.value.player1Name.ifBlank { profile.value?.displayName ?: "Player 1" }
+        val p2Label = settings.value.player2Name.ifBlank { "Player 2" }
         val pgn = PgnCodec.exportPgn(
             finalState,
-            whiteName = if (m.playerSide == PieceColor.WHITE) (profile.value?.displayName ?: "Commander") else "BZONE AI",
-            blackName = if (m.playerSide == PieceColor.BLACK) (profile.value?.displayName ?: "Commander") else "BZONE AI"
+            whiteName = when {
+                m.isLocalPvp -> p1Label
+                m.playerSide == PieceColor.WHITE -> p1Label
+                else -> "BZONE AI"
+            },
+            blackName = when {
+                m.isLocalPvp -> p2Label
+                m.playerSide == PieceColor.BLACK -> p1Label
+                else -> "BZONE AI"
+            }
         )
-        val opponent = if (finalState.mode.isLocalPvp) "Local P2"
+        val opponent = if (m.isLocalPvp) p2Label
         else if (finalState.mode == GameMode.BOSS_RUSH) {
             BOSS_ROSTER.firstOrNull { it.stage == finalState.bossStage }?.name ?: "Boss"
         } else "AI ${m.aiDifficulty.title}"
@@ -866,7 +896,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
 
             // Real local player learning analytics when enabled (vs AI matches with at least 4 plies)
             if (settings.value.learningEnabled &&
-                !finalState.mode.isLocalPvp &&
+                !m.isLocalPvp &&
                 !finalState.mode.isAiVsAi &&
                 finalState.history.size >= 4
             ) {
@@ -920,7 +950,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
         if (m.gameState.history.isEmpty()) return
         if (settings.value.competitiveMode && !m.gameState.mode.isAiVsAi) return
         aiJob?.cancel()
-        val steps = if (!m.gameState.mode.isLocalPvp && !m.gameState.mode.isAiVsAi && m.gameState.history.size >= 2 && m.gameState.sideToMove == m.playerSide) 2 else 1
+        val steps = if (!m.isLocalPvp && !m.gameState.mode.isAiVsAi && m.gameState.history.size >= 2 && m.gameState.sideToMove == m.playerSide) 2 else 1
         val removed = m.gameState.history.takeLast(steps).map { it.move }
         val undone = ChessEngine.undo(m.gameState, steps)
         _match.update {
@@ -992,7 +1022,8 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
             difficulty = m.aiDifficulty,
             personality = m.aiPersonality,
             bossStage = m.gameState.bossStage,
-            survivalWave = m.gameState.survivalWave
+            survivalWave = m.gameState.survivalWave,
+            isLocalPvp = m.isLocalPvp
         )
     }
 
@@ -1049,8 +1080,159 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
         _analysis.update {
             it.copy(
                 currentStep = clamped,
-                displayState = FenCodec.fromFen(fen, a.mode)
+                displayState = FenCodec.fromFen(fen, a.mode),
+                multiPvLines = emptyList()
             )
+        }
+        resetOnlineCoach()
+    }
+
+    /** Computes top-3 candidate moves (Multi-PV) for the currently viewed analysis position using the local engine. */
+    fun runAnalysisMultiPv() {
+        val a = _analysis.value
+        if (a.displayState.status.isTerminal) return
+        multiPvJob?.cancel()
+        multiPvJob = viewModelScope.launch {
+            _analysis.update { it.copy(isMultiPvLoading = true) }
+            try {
+                val res = aiEngine.searchWithStats(
+                    state = a.displayState,
+                    profile = PersonalityProfile.fromLegacy(AiPersonality.BALANCED),
+                    weights = EvalWeights.DEFAULT,
+                    level = BzoneAiLevel.ADVANCED,
+                    maxTimeMs = 900L,
+                    maxDepthOverride = 4,
+                    multiPvCount = 3
+                )
+                _analysis.update { it.copy(multiPvLines = res.multiPv, isMultiPvLoading = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("BzoneViewModel", "Multi-PV analysis failed", e)
+                _analysis.update { it.copy(isMultiPvLoading = false) }
+            }
+        }
+    }
+
+    fun resetOnlineCoach() {
+        onlineCoachJob?.cancel()
+        _onlineCoach.value = OnlineCoachUiState.Idle
+    }
+
+    fun askOnlineCoachForAnalysis(userQuestion: String? = null) {
+        val curSettings = settings.value
+        val isId = curSettings.language == AppLanguage.ID
+        if (!curSettings.onlineCoachEnabled) {
+            _onlineCoach.value = OnlineCoachUiState.Error(
+                if (isId) "Pelatih AI Online sedang dinonaktifkan di Pengaturan."
+                else "Online AI Coach is disabled in Settings."
+            )
+            return
+        }
+        val a = _analysis.value
+        val stepItem = if (a.currentStep > 0) a.items.getOrNull(a.currentStep - 1) else null
+        onlineCoachJob?.cancel()
+        onlineCoachJob = viewModelScope.launch {
+            _onlineCoach.value = OnlineCoachUiState.Loading
+            try {
+                val pvLines = a.multiPvLines.ifEmpty {
+                    aiEngine.searchWithStats(
+                        state = a.displayState,
+                        profile = PersonalityProfile.fromLegacy(AiPersonality.BALANCED),
+                        weights = EvalWeights.DEFAULT,
+                        level = BzoneAiLevel.INTERMEDIATE,
+                        maxTimeMs = 600L,
+                        maxDepthOverride = 3,
+                        multiPvCount = 3
+                    ).multiPv
+                }
+                if (a.multiPvLines.isEmpty() && pvLines.isNotEmpty()) {
+                    _analysis.update { it.copy(multiPvLines = pvLines) }
+                }
+                val evalCp = aiEngine.evaluateWhitePerspective(a.displayState)
+                val finalText = GeminiChessCoach.explainPositionStream(
+                    state = a.displayState,
+                    evalWhiteCp = evalCp,
+                    multiPvLines = pvLines,
+                    lastMoveSan = stepItem?.san,
+                    betterMoveSan = stepItem?.betterMoveSan,
+                    moveLabel = stepItem?.label,
+                    userQuestion = userQuestion,
+                    isIndonesian = isId,
+                    useIndonesianNotation = curSettings.useIndonesianNotation,
+                    onUpdate = { partial ->
+                        _onlineCoach.value = OnlineCoachUiState.Streaming(partial)
+                    }
+                )
+                _onlineCoach.value = OnlineCoachUiState.Success(finalText)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("BzoneViewModel", "Online AI Coach analysis error", e)
+                _onlineCoach.value = OnlineCoachUiState.Error(
+                    GeminiChessCoach.formatErrorMessage(e, isId)
+                )
+            }
+        }
+    }
+
+    fun askOnlineCoachForMatch(userQuestion: String? = null) {
+        val curSettings = settings.value
+        val isId = curSettings.language == AppLanguage.ID
+        if (curSettings.competitiveMode) return
+        if (!curSettings.onlineCoachEnabled) {
+            _onlineCoach.value = OnlineCoachUiState.Error(
+                if (isId) "Pelatih AI Online sedang dinonaktifkan di Pengaturan."
+                else "Online AI Coach is disabled in Settings."
+            )
+            return
+        }
+        val m = _match.value
+        val gs = m.gameState
+        onlineCoachJob?.cancel()
+        onlineCoachJob = viewModelScope.launch {
+            _onlineCoach.value = OnlineCoachUiState.Loading
+            try {
+                val pvLines = aiEngine.searchWithStats(
+                    state = gs,
+                    profile = PersonalityProfile.fromLegacy(m.aiPersonality),
+                    weights = EvalWeights.DEFAULT,
+                    level = BzoneAiLevel.INTERMEDIATE,
+                    maxTimeMs = 600L,
+                    maxDepthOverride = 3,
+                    multiPvCount = 3
+                ).multiPv
+                val evalCp = aiEngine.evaluateWhitePerspective(gs)
+                val lastRec = gs.history.lastOrNull()
+                val finalText = GeminiChessCoach.explainPositionStream(
+                    state = gs,
+                    evalWhiteCp = evalCp,
+                    multiPvLines = pvLines,
+                    lastMoveSan = lastRec?.san,
+                    betterMoveSan = m.hint?.san,
+                    moveLabel = null,
+                    userQuestion = userQuestion,
+                    isIndonesian = isId,
+                    useIndonesianNotation = curSettings.useIndonesianNotation,
+                    onUpdate = { partial ->
+                        _onlineCoach.value = OnlineCoachUiState.Streaming(partial)
+                    }
+                )
+                _onlineCoach.value = OnlineCoachUiState.Success(finalText)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("BzoneViewModel", "Online AI Coach match error", e)
+                _onlineCoach.value = OnlineCoachUiState.Error(
+                    GeminiChessCoach.formatErrorMessage(e, isId)
+                )
+            }
+        }
+    }
+
+    fun recordCoordTrainerScore(score: Int) {
+        if (score > settings.value.coordTrainerBestScore) {
+            updateSettings { it.copy(coordTrainerBestScore = score) }
         }
     }
 
@@ -1393,6 +1575,8 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
         super.onCleared()
         aiJob?.cancel()
         clockJob?.cancel()
+        onlineCoachJob?.cancel()
+        multiPvJob?.cancel()
         audio.updateAmbient(false)
     }
 }

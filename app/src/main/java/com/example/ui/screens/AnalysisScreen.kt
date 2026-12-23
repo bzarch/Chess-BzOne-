@@ -14,19 +14,27 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.LastPage
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.FirstPage
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -35,7 +43,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.ai.OnlineCoachUiState
 import com.example.core.model.PlayerSettings
 import com.example.core.ui.ChessNotationFormatter
 import com.example.core.ui.GlassBadge
@@ -58,12 +68,17 @@ import com.example.ui.theme.V4Gold
 fun AnalysisScreen(
     uiState: AnalysisUiState,
     settings: PlayerSettings,
+    onlineCoachState: OnlineCoachUiState = OnlineCoachUiState.Idle,
     onStepChange: (Int) -> Unit,
+    onRunMultiPv: () -> Unit = {},
+    onAskOnlineCoach: (String?) -> Unit = {},
+    onResetOnlineCoach: () -> Unit = {},
     onRetryPosition: (Int) -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val s = LocalBzoneStrings.current
+    var coachQuestion by remember { mutableStateOf("") }
     val currentItem = if (uiState.currentStep > 0) uiState.items.getOrNull(uiState.currentStep - 1) else null
     val bestMoveArrow = remember(currentItem, uiState.history, uiState.currentStep, uiState.mode) {
         val betterSan = currentItem?.betterMoveSan ?: return@remember null
@@ -214,7 +229,10 @@ fun AnalysisScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    GlassBadge(text = "Avg ${sum.avgCpLoss} CP", color = GrandmasterAccent)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        GlassBadge(text = "${sum.accuracyPercent}%", color = EmeraldWin)
+                        GlassBadge(text = "Avg ${sum.avgCpLoss} CP", color = GrandmasterAccent)
+                    }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(
@@ -370,6 +388,213 @@ fun AnalysisScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = EmeraldWin
                     )
+                }
+            }
+        }
+
+        // V7.5 Multi-PV Top 3 Candidates Card (Local BZONE AI Engine)
+        Spacer(modifier = Modifier.height(12.dp))
+        LiquidGlassCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (s.isIndonesian) "3 Kandidat Terbaik (Multi-PV)" else "Top 3 Candidates (Multi-PV)",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = GrandmasterAccent
+                )
+                GlassBadge(text = "Offline", color = EmeraldWin)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            if (uiState.isMultiPvLoading) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp), color = GrandmasterAccent, strokeWidth = 2.dp)
+                    Text(
+                        if (s.isIndonesian) "Menghitung variasi lokal..." else "Computing local variations...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else if (uiState.multiPvLines.isEmpty()) {
+                LiquidGlassButton(
+                    text = if (s.isIndonesian) "Analisis 3 Kandidat" else "Analyze Top 3 Moves",
+                    icon = Icons.Rounded.PlayArrow,
+                    primary = false,
+                    onClick = onRunMultiPv,
+                    testTag = "analysis_multipv_button",
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                uiState.multiPvLines.forEachIndexed { idx, line ->
+                    val cpLabel = if (line.scoreCp >= 0) "+${"%.2f".format(line.scoreCp / 100f)}" else "${"%.2f".format(line.scoreCp / 100f)}"
+                    val pvText = line.pvUci.take(4).joinToString(" ")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${idx + 1}. ${line.uci.uppercase()}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "PV: $pvText",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        GlassBadge(text = cpLabel, color = if (idx == 0) EmeraldWin else GrandmasterAccent)
+                    }
+                }
+            }
+        }
+
+        // V7.5 Hybrid Online AI Coach (Gemini via Firebase AI Logic — No server / No API key)
+        if (settings.onlineCoachEnabled) {
+            Spacer(modifier = Modifier.height(12.dp))
+            LiquidGlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (s.isIndonesian) "Pelatih AI Online (Gemini)" else "Online AI Coach (Gemini)",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = GrandmasterAccent
+                    )
+                    GlassBadge(text = "Hybrid", color = V4Gold)
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = if (s.isIndonesian) {
+                        "Dijelaskan dari hasil nyata engine lokal. Opsional & membutuhkan internet."
+                    } else {
+                        "Grounded in local engine calculations. Optional & requires internet."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = false,
+                        onClick = { onAskOnlineCoach(if (s.isIndonesian) "Jelaskan posisi ini secara singkat dan rencana terbaik." else "Briefly explain this position and the best plan.") },
+                        label = { Text(if (s.isIndonesian) "Jelaskan posisi ini" else "Explain position") }
+                    )
+                    FilterChip(
+                        selected = false,
+                        onClick = { onAskOnlineCoach(if (s.isIndonesian) "Kenapa langkah ini dinilai kurang baik atau blunder?" else "Why is this move rated inaccurate or a blunder?") },
+                        label = { Text(if (s.isIndonesian) "Kenapa blunder?" else "Why blunder?") }
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = coachQuestion,
+                        onValueChange = { coachQuestion = it.take(180) },
+                        placeholder = {
+                            Text(if (s.isIndonesian) "Tanya strategi..." else "Ask a strategy question...")
+                        },
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("analysis_coach_input")
+                    )
+                    GlassIconCircleButton(
+                        icon = Icons.AutoMirrored.Rounded.Send,
+                        contentDescription = if (s.isIndonesian) "Kirim pertanyaan" else "Send question",
+                        onClick = {
+                            val q = coachQuestion.trim().ifBlank { null }
+                            onAskOnlineCoach(q)
+                            coachQuestion = ""
+                        },
+                        testTag = "analysis_coach_send"
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                when (val st = onlineCoachState) {
+                    is OnlineCoachUiState.Idle -> {
+                        LiquidGlassButton(
+                            text = if (s.isIndonesian) "Minta Penjelasan AI" else "Ask AI Coach",
+                            icon = Icons.Rounded.AutoAwesome,
+                            onClick = { onAskOnlineCoach(null) },
+                            testTag = "analysis_coach_ask_button",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    is OnlineCoachUiState.Loading -> {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(modifier = Modifier.padding(end = 10.dp), color = GrandmasterAccent, strokeWidth = 2.dp)
+                            Text(
+                                text = if (s.isIndonesian) "Menghitung data engine & menghubungi AI..." else "Running engine data & contacting AI...",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    is OnlineCoachUiState.Streaming -> {
+                        Text(
+                            text = st.text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    is OnlineCoachUiState.Success -> {
+                        Text(
+                            text = st.text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        LiquidGlassButton(
+                            text = if (s.isIndonesian) "Tutup Jawaban" else "Clear Response",
+                            primary = false,
+                            onClick = onResetOnlineCoach,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    is OnlineCoachUiState.Error -> {
+                        Text(
+                            text = st.message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = CrimsonCheck
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        LiquidGlassButton(
+                            text = if (s.isIndonesian) "Coba Lagi" else "Retry",
+                            primary = false,
+                            accentColor = CrimsonCheck,
+                            onClick = { onAskOnlineCoach(null) },
+                            testTag = "analysis_coach_retry_button",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
         }

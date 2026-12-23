@@ -93,11 +93,13 @@ fun PlayHubScreen(
     settings: PlayerSettings,
     highestBossStage: Int,
     highestSurvivalWave: Int,
-    onLaunchMode: (GameMode, PieceColor, AiDifficulty, AiPersonality, Int, Int, Int) -> Unit,
+    onLaunchMode: (GameMode, PieceColor, AiDifficulty, AiPersonality, Int, Int, Int, Boolean) -> Unit,
     onOpenCustomArena: () -> Unit,
     onOpenPuzzles: () -> Unit,
     onOpenOpeningTrainer: () -> Unit,
+    onOpenCoordTrainer: () -> Unit = {},
     onSetRenderMode: ((RenderMode) -> Unit)? = null,
+    onUpdateSettings: ((PlayerSettings) -> PlayerSettings) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val s = LocalBzoneStrings.current
@@ -262,7 +264,7 @@ fun PlayHubScreen(
         if (selectedCategory == null && searchQuery.isBlank()) {
             item {
                 Spacer(modifier = Modifier.height(6.dp))
-                SectionHeader(s.catTraining, "2")
+                SectionHeader(s.catTraining, "3")
             }
             item {
                 Row(
@@ -272,8 +274,8 @@ fun PlayHubScreen(
                     ModeGridTile(
                         icon = Icons.AutoMirrored.Rounded.MenuBook,
                         title = "Opening Trainer",
-                        desc = if (s.isIndonesian) "Pelajari 8 pembukaan klasik." else "Practice 8 classic openings.",
-                        badge = "8 ECO",
+                        desc = if (s.isIndonesian) "Pelajari 18 pembukaan klasik." else "Practice 18 classic openings.",
+                        badge = "18 ECO",
                         onClick = onOpenOpeningTrainer,
                         testTag = "open_opening_trainer",
                         modifier = Modifier.weight(1f)
@@ -281,13 +283,23 @@ fun PlayHubScreen(
                     ModeGridTile(
                         icon = Icons.Rounded.Extension,
                         title = "Puzzle & Academy",
-                        desc = if (s.isIndonesian) "Taktik & dasar catur interaktif." else "Tactics & interactive basics.",
+                        desc = if (s.isIndonesian) "31+ taktik & 10 pelajaran." else "31+ tactics & 10 lessons.",
                         badge = "Belajar",
                         onClick = onOpenPuzzles,
                         testTag = "open_puzzle_arena",
                         modifier = Modifier.weight(1f)
                     )
                 }
+                Spacer(modifier = Modifier.height(10.dp))
+                ModeGridTile(
+                    icon = Icons.Rounded.Edit,
+                    title = if (s.isIndonesian) "Latihan Koordinat (C / F)" else "Coordinate Trainer",
+                    desc = if (s.isIndonesian) "Kuis cepat 30/60 dtk petak A–H & nama bidak ID/EN." else "30/60s square quiz & piece names.",
+                    badge = if (settings.coordTrainerBestScore > 0) "Best ${settings.coordTrainerBestScore}" else "Baru",
+                    onClick = onOpenCoordTrainer,
+                    testTag = "open_coord_trainer",
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }
@@ -298,10 +310,11 @@ fun PlayHubScreen(
             settings = settings,
             highestBossStage = highestBossStage,
             onDismiss = { setupMode = null },
-            onStart = { finalMode, side, diff, pers, stage, timeSec, incSec, chosenRender ->
+            onUpdateSettings = onUpdateSettings,
+            onStart = { finalMode, side, diff, pers, stage, timeSec, incSec, chosenRender, localPvp ->
                 onSetRenderMode?.invoke(chosenRender)
                 setupMode = null
-                onLaunchMode(finalMode, side, diff, pers, stage, timeSec, incSec)
+                onLaunchMode(finalMode, side, diff, pers, stage, timeSec, incSec, localPvp)
             }
         )
     }
@@ -456,15 +469,24 @@ internal fun MatchSetupSheet(
     settings: PlayerSettings,
     highestBossStage: Int,
     onDismiss: () -> Unit,
-    onStart: (GameMode, PieceColor, AiDifficulty, AiPersonality, Int, Int, Int, RenderMode) -> Unit
+    onUpdateSettings: ((PlayerSettings) -> PlayerSettings) -> Unit = {},
+    onStart: (GameMode, PieceColor, AiDifficulty, AiPersonality, Int, Int, Int, RenderMode, Boolean) -> Unit
 ) {
     val s = LocalBzoneStrings.current
-    val canSwitchOpponent = mode == GameMode.STANDARD
-    var opponentIdx by remember { mutableIntStateOf(0) } // 0 = AI, 1 = Local 2P
-    val effectiveMode = if (canSwitchOpponent && opponentIdx == 1) GameMode.LOCAL_MULTIPLAYER else mode
+    val canSwitchOpponent = mode != GameMode.AI_VS_AI &&
+        mode != GameMode.BOSS_RUSH &&
+        mode != GameMode.SURVIVAL &&
+        mode != GameMode.CUSTOM_ARENA &&
+        mode != GameMode.LOCAL_MULTIPLAYER
+    var opponentIdx by remember { mutableIntStateOf(if (mode.isLocalPvp) 1 else 0) } // 0 = AI, 1 = Local 1v1 Offline
+    val isLocalPvp = mode.isLocalPvp || (canSwitchOpponent && opponentIdx == 1)
+    val effectiveMode = if (mode == GameMode.STANDARD && isLocalPvp) GameMode.LOCAL_MULTIPLAYER else mode
+    var p1Input by remember { mutableStateOf(settings.player1Name) }
+    var p2Input by remember { mutableStateOf(settings.player2Name) }
+    var tabletopChecked by remember { mutableStateOf(settings.tabletopMode) }
 
-    val supportsAi = !effectiveMode.isLocalPvp
-    val supportsSideChoice = !effectiveMode.isLocalPvp && !effectiveMode.isAiVsAi
+    val supportsAi = !isLocalPvp
+    val supportsSideChoice = !isLocalPvp && !effectiveMode.isAiVsAi
     val supportsClock = !effectiveMode.isAiVsAi && effectiveMode != GameMode.BOSS_RUSH && effectiveMode != GameMode.SURVIVAL
 
     var diffIdx by remember { mutableIntStateOf(settings.aiDifficulty.ordinal) }
@@ -505,13 +527,44 @@ internal fun MatchSetupSheet(
         Spacer(modifier = Modifier.height(16.dp))
 
         if (canSwitchOpponent) {
-            SetupLabel(if (s.isIndonesian) "Lawan" else "Opponent")
+            SetupLabel(if (s.isIndonesian) "Lawan (Offline)" else "Opponent (Offline)")
             GlassSegmentedControl(
-                options = listOf(s.vsAi, s.twoPlayers),
+                options = listOf(s.vsAi, if (s.isIndonesian) "1v1 Offline" else "1v1 Local"),
                 selectedIndex = opponentIdx,
                 onSelect = { opponentIdx = it }
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        if (isLocalPvp) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = p1Input,
+                    onValueChange = { p1Input = it.take(18) },
+                    label = { Text(if (s.isIndonesian) "Nama P1 (Putih)" else "P1 Name (White)") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f).testTag("setup_p1_name")
+                )
+                OutlinedTextField(
+                    value = p2Input,
+                    onValueChange = { p2Input = it.take(18) },
+                    label = { Text(if (s.isIndonesian) "Nama P2 (Hitam)" else "P2 Name (Black)") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f).testTag("setup_p2_name")
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            com.example.core.ui.GlassToggle(
+                label = if (s.isIndonesian) "Mode Meja (Tabletop 180°)" else "Tabletop Mode (180°)",
+                subtitle = if (s.isIndonesian) "Putar panel pemain atas agar nyaman berhadapan" else "Rotate top bar for face-to-face play",
+                checked = tabletopChecked,
+                onCheckedChange = { tabletopChecked = it },
+                testTag = "setup_tabletop_toggle"
+            )
+            Spacer(modifier = Modifier.height(10.dp))
         }
 
         if (supportsAi && mode != GameMode.BOSS_RUSH && mode != GameMode.SURVIVAL) {
@@ -634,6 +687,15 @@ internal fun MatchSetupSheet(
                     else -> PieceColor.WHITE
                 }
                 val (_, timeSec, incSec) = if (supportsClock) timePresets[timeIdx] else Triple("Off", 0, 0)
+                if (isLocalPvp) {
+                    onUpdateSettings {
+                        it.copy(
+                            player1Name = p1Input.trim(),
+                            player2Name = p2Input.trim(),
+                            tabletopMode = tabletopChecked
+                        )
+                    }
+                }
                 onStart(
                     effectiveMode,
                     side,
@@ -642,7 +704,8 @@ internal fun MatchSetupSheet(
                     bossStage,
                     timeSec,
                     incSec,
-                    if (renderIdx == 1) RenderMode.MODE_3D else RenderMode.MODE_2D
+                    if (renderIdx == 1) RenderMode.MODE_3D else RenderMode.MODE_2D,
+                    isLocalPvp
                 )
             },
             modifier = Modifier.fillMaxWidth()

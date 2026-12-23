@@ -77,6 +77,7 @@ fun PuzzleScreen(
     onAcademySquareTap: (Square) -> Unit = {},
     onAcademyHint: () -> Unit = {},
     onNextAcademyLesson: () -> Unit = {},
+    onOpenCoordTrainer: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val s = LocalBzoneStrings.current
@@ -125,6 +126,18 @@ fun PuzzleScreen(
                 testTagPrefix = "puzzle_tab"
             )
         }
+        Spacer(modifier = Modifier.height(8.dp))
+        LiquidGlassButton(
+            text = if (s.isIndonesian) "Latihan Koordinat (C / F) & Bidak" else "Coordinate & Piece Trainer",
+            icon = Icons.Rounded.AutoAwesome,
+            primary = false,
+            height = 48.dp,
+            onClick = onOpenCoordTrainer,
+            testTag = "puzzle_open_coord_trainer",
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+        )
 
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -211,6 +224,9 @@ fun PuzzleScreen(
                     flipped = false,
                     showLegalHints = true,
                     showCoordinates = settings.showCoordinates,
+                    coordinateStyle = settings.coordinateStyle,
+                    pieceLabelStyle = settings.pieceLabelStyle,
+                    useIndonesianNotation = settings.useIndonesianNotation,
                     reduceAnimations = settings.reduceAnimations,
                     onSquareTap = onAcademySquareTap,
                     modifier = Modifier.fillMaxWidth()
@@ -440,6 +456,9 @@ fun PuzzleScreen(
                 flipped = false,
                 showLegalHints = true,
                 showCoordinates = settings.showCoordinates,
+                coordinateStyle = settings.coordinateStyle,
+                pieceLabelStyle = settings.pieceLabelStyle,
+                useIndonesianNotation = settings.useIndonesianNotation,
                 reduceAnimations = settings.reduceAnimations,
                 onSquareTap = onSquareTap,
                 modifier = Modifier.fillMaxWidth()

@@ -88,6 +88,10 @@ fun CustomArenaScreen(
                 pieceTheme = settings.pieceTheme,
                 flipped = false,
                 showLegalHints = false,
+                showCoordinates = settings.showCoordinates,
+                coordinateStyle = settings.coordinateStyle,
+                pieceLabelStyle = settings.pieceLabelStyle,
+                useIndonesianNotation = settings.useIndonesianNotation,
                 onSquareTap = onSquareTap,
                 modifier = Modifier.fillMaxWidth()
             )

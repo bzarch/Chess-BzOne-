@@ -34,8 +34,10 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Analytics
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CenterFocusStrong
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Fullscreen
@@ -55,6 +57,7 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.ViewInAr
 import com.example.ai.BzoneCoach
+import com.example.ai.OnlineCoachUiState
 import com.example.core.ui.ChessNotationFormatter
 import com.example.engine.ChessEngine
 import com.example.ui.components.ChessDictionarySheet
@@ -73,6 +76,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -148,6 +152,9 @@ fun MatchScreen(
     onSaveToSlot: (Int) -> Unit = {},
     onDismissDrawMessage: () -> Unit = {},
     onUpdateSettings: ((PlayerSettings) -> PlayerSettings) -> Unit = {},
+    onlineCoachState: OnlineCoachUiState = OnlineCoachUiState.Idle,
+    onAskOnlineCoach: (String?) -> Unit = {},
+    onResetOnlineCoach: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val s = LocalBzoneStrings.current
@@ -160,6 +167,7 @@ fun MatchScreen(
     var showSaveSlotSheet by remember { mutableStateOf(false) }
     var showResignConfirm by remember { mutableStateOf(false) }
     var showCameraControls by remember { mutableStateOf(false) }
+    var showOnlineCoachModal by remember { mutableStateOf(false) }
     var focusMode by remember { mutableStateOf(false) }
     var glFallback2D by remember { mutableStateOf(false) }
     val claimableDrawReason = remember(gs.halfMoveClock, gs.positionCounts, gs.board, gs.mode) {
@@ -173,22 +181,28 @@ fun MatchScreen(
     val blackMaterialAdv = remember(gs.board) { ChessNotationFormatter.materialAdvantagePoints(gs.board, PieceColor.BLACK) }
 
     val effectiveMode = if (glFallback2D) RenderMode.MODE_2D else uiState.renderMode
-    val flipped = if (gs.mode.isLocalPvp && settings.autoRotateBoard) {
+    val flipped = if (uiState.isLocalPvp && settings.autoRotateBoard && !settings.tabletopMode) {
         gs.sideToMove == PieceColor.BLACK
     } else {
         uiState.playerSide == PieceColor.BLACK
     }
-    val viewerColor = if (gs.mode.isLocalPvp) gs.sideToMove else uiState.playerSide
+    val viewerColor = if (uiState.isLocalPvp) gs.sideToMove else uiState.playerSide
     val cameraController = remember { Camera3DController() }
 
+    val p1Display = settings.player1Name.ifBlank { playerName }
+    val p2Display = settings.player2Name.ifBlank { if (s.isIndonesian) "Pemain 2" else "Player 2" }
     val oppName = when {
-        gs.mode.isLocalPvp -> if (s.isIndonesian) "Pemain 2" else "Player 2"
+        uiState.isLocalPvp -> p2Display
         gs.mode.isAiVsAi -> "AI Engine B"
         gs.mode == GameMode.BOSS_RUSH -> BOSS_ROSTER.firstOrNull { it.stage == gs.bossStage }?.name ?: "Boss"
         gs.mode == GameMode.SURVIVAL -> "Wave ${gs.survivalWave} AI"
         else -> "AI (${uiState.aiDifficulty.title})"
     }
-    val bottomName = if (gs.mode.isAiVsAi) "AI Engine A" else playerName
+    val bottomName = when {
+        gs.mode.isAiVsAi -> "AI Engine A"
+        uiState.isLocalPvp -> p1Display
+        else -> playerName
+    }
 
     val boardContent: @Composable (Modifier) -> Unit = { boardMod ->
         Box(
@@ -240,6 +254,9 @@ fun MatchScreen(
                         autoOrbit = false,
                         shadowsEnabled = settings.shadowsEnabled,
                         quality = settings.quality,
+                        hintMove = uiState.hint?.move,
+                        threatSquares = hangingSquares,
+                        isLightMode = settings.isLightMode,
                         cameraController = cameraController,
                         onFallback2D = { glFallback2D = true },
                         onSquareTap = onSquareTap,
@@ -441,6 +458,32 @@ fun MatchScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 2
                             )
+                        }
+                        if (!isCompetitive && settings.onlineCoachEnabled) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Surface(
+                                onClick = {
+                                    showOnlineCoachModal = true
+                                    onAskOnlineCoach(null)
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = GrandmasterAccent.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, GrandmasterAccent.copy(alpha = 0.55f)),
+                                modifier = Modifier.height(48.dp).testTag("match_ask_ai_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = GrandmasterAccent, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = if (s.isIndonesian) "Tanya AI" else "Ask AI",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = GrandmasterAccent
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -776,7 +819,11 @@ fun MatchScreen(
                         materialAdvantage = if (flipped) whiteMaterialAdv else blackMaterialAdv,
                         useIndonesianNotation = settings.useIndonesianNotation,
                         checksCount = if (gs.mode == GameMode.THREE_CHECK) (if (flipped) gs.whiteChecksGiven else gs.blackChecksGiven) else null,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                        modifier = Modifier
+                            .padding(horizontal = 14.dp, vertical = 4.dp)
+                            .graphicsLayer {
+                                rotationZ = if (uiState.isLocalPvp && settings.tabletopMode) 180f else 0f
+                            }
                     )
                 }
                 boardContent(
@@ -799,6 +846,84 @@ fun MatchScreen(
                     )
                 }
                 controlsContent(Modifier.fillMaxWidth())
+            }
+        }
+    }
+
+    if (showOnlineCoachModal) {
+        GlassModal(onDismiss = {
+            showOnlineCoachModal = false
+            onResetOnlineCoach()
+        }) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = GrandmasterAccent, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (s.isIndonesian) "Pelatih AI Online (Gemini)" else "Online AI Coach (Gemini)",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                GlassIconCircleButton(
+                    icon = Icons.Rounded.Close,
+                    contentDescription = s.cancel,
+                    onClick = {
+                        showOnlineCoachModal = false
+                        onResetOnlineCoach()
+                    }
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            when (val st = onlineCoachState) {
+                is OnlineCoachUiState.Loading -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), color = GrandmasterAccent, strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            if (s.isIndonesian) "Menghubungkan ke Pelatih AI..." else "Connecting to AI Coach...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                is OnlineCoachUiState.Streaming -> {
+                    Text(
+                        text = st.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.verticalScroll(rememberScrollState())
+                    )
+                }
+                is OnlineCoachUiState.Success -> {
+                    Text(
+                        text = st.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.verticalScroll(rememberScrollState())
+                    )
+                }
+                is OnlineCoachUiState.Error -> {
+                    Text(text = st.message, style = MaterialTheme.typography.bodyMedium, color = CrimsonCheck)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    LiquidGlassButton(
+                        text = if (s.isIndonesian) "Coba Lagi" else "Retry",
+                        onClick = { onAskOnlineCoach(null) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                is OnlineCoachUiState.Idle -> {
+                    LiquidGlassButton(
+                        text = if (s.isIndonesian) "Jelaskan Posisi Ini" else "Explain Position",
+                        icon = Icons.Rounded.AutoAwesome,
+                        onClick = { onAskOnlineCoach(null) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
     }

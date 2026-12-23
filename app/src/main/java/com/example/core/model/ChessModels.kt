@@ -502,7 +502,13 @@ data class PlayerSettings(
     // V6 Notation & Board Clarity
     val coordinateStyle: String = "OUTER_BOLD", // OUTER_BOLD, INNER, OFF
     val pieceLabelStyle: String = "OFF", // OFF, CODE, SHORT_ID, NAME
-    val useIndonesianNotation: Boolean = false
+    val useIndonesianNotation: Boolean = false,
+    // V7.5 Tabletop 1v1 Offline, Online Hybrid Coach & Coordinate Trainer
+    val tabletopMode: Boolean = false,
+    val player1Name: String = "",
+    val player2Name: String = "",
+    val onlineCoachEnabled: Boolean = true,
+    val coordTrainerBestScore: Int = 0
 )
 
 data class AcademyLesson(

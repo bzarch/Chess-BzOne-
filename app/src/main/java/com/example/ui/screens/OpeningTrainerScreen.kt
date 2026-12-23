@@ -32,6 +32,7 @@ import com.example.core.model.GameMode
 import com.example.core.model.GameState
 import com.example.core.model.PlayerSettings
 import com.example.core.model.Square
+import com.example.core.ui.ChessNotationFormatter
 import com.example.core.ui.GlassBadge
 import com.example.core.ui.GlassNavigationBar
 import com.example.core.ui.GlassProgressBar
@@ -162,6 +163,9 @@ fun OpeningTrainerScreen(
                 flipped = false,
                 showLegalHints = true,
                 showCoordinates = settings.showCoordinates,
+                coordinateStyle = settings.coordinateStyle,
+                pieceLabelStyle = settings.pieceLabelStyle,
+                useIndonesianNotation = settings.useIndonesianNotation,
                 reduceAnimations = settings.reduceAnimations,
                 hintMove = hintMove,
                 onSquareTap = onSquareTap,
@@ -182,7 +186,8 @@ fun OpeningTrainerScreen(
             "ok" -> if (s.isIndonesian) "Bagus! Lanjutkan langkah teori berikutnya." else "Great! Play the next theory move."
             "wrong" -> if (s.isIndonesian) "Keluar jalur teori. Coba langkah lain atau klik Petunjuk!" else "Off-book move. Try again or tap Hint!"
             else -> if (uiState.showHint && nextSan != null) {
-                if (s.isIndonesian) "Langkah teori: $nextSan" else "Theory move: $nextSan"
+                val fmt = ChessNotationFormatter.formatSan(nextSan, settings.useIndonesianNotation)
+                if (s.isIndonesian) "Langkah teori: $fmt" else "Theory move: $fmt"
             } else if (s.isIndonesian) "Mainkan langkah pembukaan ${op.name}!" else "Play the ${op.name} theory move!"
         }
         LiquidGlassCard(
@@ -195,7 +200,8 @@ fun OpeningTrainerScreen(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 op.movesSan.mapIndexed { i, san ->
-                    if (i < uiState.stepIndex) "[$san]" else san
+                    val fmt = ChessNotationFormatter.formatSan(san, settings.useIndonesianNotation)
+                    if (i < uiState.stepIndex) "[$fmt]" else fmt
                 }.joinToString(" "),
                 style = MaterialTheme.typography.labelMedium,
                 color = SoftSilver

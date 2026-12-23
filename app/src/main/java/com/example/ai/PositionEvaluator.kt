@@ -13,7 +13,7 @@ import kotlin.math.abs
  * driven directly by trainable EvalWeights and 15-parameter PersonalityProfile.
  */
 object PositionEvaluator : PositionEvaluatorContract {
-    override val name: String = "BZONE Classical Evaluator V6"
+    override val name: String = "BZONE Classical Evaluator V7.5"
     override val isNeuralActive: Boolean = false
 
     override fun evaluateSideToMove(
@@ -258,7 +258,51 @@ object PositionEvaluator : PositionEvaluatorContract {
                 if (whiteKingSq == null && blackKingSq != null) whiteScore -= 40_000
                 if (blackKingSq == null && whiteKingSq != null) whiteScore += 40_000
             }
+            GameMode.FOG_OF_WAR -> {
+                // Fog of War rewards central presence, mobile pieces, and shielded king against surprise attacks
+                whiteScore += (whiteMobilityApprox - blackMobilityApprox) * 6
+                if (whiteKingSq != null) whiteScore += countPawnShield(state, whiteKingSq, true) * 20
+                if (blackKingSq != null) whiteScore -= countPawnShield(state, blackKingSq, false) * 20
+            }
+            GameMode.MYSTERY_CHESS -> {
+                // Mystery Chess favors safe king + rapid development before disguises drop
+                whiteScore += (whitePieceCount - blackPieceCount) * 25
+                if (whiteKingSq != null && whiteKingSq.rank == 0) whiteScore += 28
+                if (blackKingSq != null && blackKingSq.rank == state.height - 1) whiteScore -= 28
+            }
+            GameMode.EVOLUTION_CHESS -> {
+                // Evolution Chess heavily rewards evolved pieces and pushing pawns to trigger evolution
+                val wEvo = state.board.values.count { it.color == PieceColor.WHITE && it.isEvolved }
+                val bEvo = state.board.values.count { it.color == PieceColor.BLACK && it.isEvolved }
+                whiteScore += (wEvo - bEvo) * 140
+            }
+            GameMode.BZONE_POWER -> {
+                // Reward intact king shield Square & piece coordination
+                if (state.shieldedSquare != null) {
+                    val shielded = state.board[state.shieldedSquare]
+                    if (shielded != null) {
+                        whiteScore += if (shielded.color == PieceColor.WHITE) 65 else -65
+                    }
+                }
+                whiteScore += (whiteMobilityApprox - blackMobilityApprox) * 4
+            }
             else -> Unit
+        }
+
+        // V7.5 Mini Endgame Mop-Up Knowledge (forces decisive mates in KRvK / KQvK / KPvK)
+        if (!isAntichess && ChessEngine.isClassicOr960(state.mode) && whiteKingSq != null && blackKingSq != null && state.board.size <= 5) {
+            val whiteWinsLoneKing = blackPieceCount == 1 && whitePieceCount >= 2 && nonPawnMaterial >= 450
+            val blackWinsLoneKing = whitePieceCount == 1 && blackPieceCount >= 2 && nonPawnMaterial >= 450
+            if (whiteWinsLoneKing || blackWinsLoneKing) {
+                val loserKing = if (whiteWinsLoneKing) blackKingSq else whiteKingSq
+                val winnerKing = if (whiteWinsLoneKing) whiteKingSq else blackKingSq
+                val edgeDist = minOf(loserKing.file, state.width - 1 - loserKing.file, loserKing.rank, state.height - 1 - loserKing.rank)
+                val centerPush = (3 - edgeDist).coerceAtLeast(0) * 48
+                val kingDist = abs(winnerKing.file - loserKing.file) + abs(winnerKing.rank - loserKing.rank)
+                val chaseBonus = (14 - kingDist).coerceAtLeast(0) * 16
+                val mopUp = centerPush + chaseBonus
+                whiteScore += if (whiteWinsLoneKing) mopUp else -mopUp
+            }
         }
 
         return if (state.sideToMove == PieceColor.WHITE) whiteScore else -whiteScore

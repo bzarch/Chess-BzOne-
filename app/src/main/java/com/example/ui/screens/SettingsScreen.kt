@@ -81,7 +81,7 @@ fun SettingsScreen(
     ) {
         GlassNavigationBar(
             title = s.settingsTitle,
-            subtitle = "BZONE CHESS  •  V6.0",
+            subtitle = "BZONE CHESS  •  V7.5",
             onBack = onBack,
             backIcon = if (onBack != null) Icons.AutoMirrored.Rounded.ArrowBack else null
         )
@@ -94,9 +94,9 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 0. V6 SYSTEM & AI CORE
+            // 0. V7.5 SYSTEM & AI CORE
             LiquidGlassCard {
-                SectionHeader(if (s.isIndonesian) "BZONE V6 — Sistem & AI Core" else "BZONE V6 — System & AI Core", GrandmasterAccent)
+                SectionHeader(if (s.isIndonesian) "BZONE V7.5 — Sistem & AI Core" else "BZONE V7.5 — System & AI Core", GrandmasterAccent)
                 Spacer(modifier = Modifier.height(8.dp))
                 GlassToggle(
                     label = if (s.isIndonesian) "Mode Terang (Light Mode)" else "Light Mode",
@@ -199,6 +199,20 @@ fun SettingsScreen(
                     subtitle = if (s.isIndonesian) "Simpan statistik pembukaan & kecenderungan lokal" else "Store local opening and tendency statistics",
                     checked = settings.learningEnabled,
                     onCheckedChange = { v -> onUpdate { it.copy(learningEnabled = v) } }
+                )
+                GlassToggle(
+                    label = if (s.isIndonesian) "Pelatih AI Online (Gemini)" else "Online AI Coach (Gemini)",
+                    subtitle = if (s.isIndonesian) "Opsional, butuh internet • tanpa API key/server sendiri" else "Optional, needs internet • no API key/custom server",
+                    checked = settings.onlineCoachEnabled,
+                    onCheckedChange = { v -> onUpdate { it.copy(onlineCoachEnabled = v) } },
+                    testTag = "settings_online_coach_toggle"
+                )
+                GlassToggle(
+                    label = if (s.isIndonesian) "Mode Meja 1v1 (Tabletop 180°)" else "1v1 Tabletop Mode (180°)",
+                    subtitle = if (s.isIndonesian) "Putar panel pemain atas saat main 2 pemain offline" else "Rotate top bar during local 1v1 games",
+                    checked = settings.tabletopMode,
+                    onCheckedChange = { v -> onUpdate { it.copy(tabletopMode = v) } },
+                    testTag = "settings_tabletop_toggle"
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 LiquidGlassButton(
@@ -516,9 +530,9 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = if (s.isIndonesian) {
-                    "Preferensi grafis, skin papan, audio, dan bahasa akan dikembalikan ke bawaan V6.0. Progres & riwayat pertandingan tetap aman."
+                    "Preferensi grafis, skin papan, audio, dan bahasa akan dikembalikan ke bawaan V7.5. Progres & riwayat pertandingan tetap aman."
                 } else {
-                    "Graphics, board skins, audio, and language preferences will return to V6.0 defaults. Match history and profile progress stay safe."
+                    "Graphics, board skins, audio, and language preferences will return to V7.5 defaults. Match history and profile progress stay safe."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

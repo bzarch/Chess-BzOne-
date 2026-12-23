@@ -62,9 +62,11 @@ import com.example.core.ui.stringsFor
 import com.example.ui.AppRoute
 import com.example.ui.BzoneViewModel
 import com.example.ui.V5LabViewModel
+import com.example.ai.configureAppCheck
 import com.example.ui.screens.AiArenaScreen
 import com.example.ui.screens.AiCharactersLeaderboardScreen
 import com.example.ui.screens.AnalysisScreen
+import com.example.ui.screens.CoordinateTrainerScreen
 import com.example.ui.screens.CustomArenaScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MatchScreen
@@ -81,6 +83,8 @@ import com.example.ui.theme.GrandmasterAccent
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Must run before any Firebase AI call or Compose UI initialization.
+        configureAppCheck(this, intent)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -109,6 +113,7 @@ fun BzoneChessApp(
     val analysisState by vm.analysis.collectAsStateWithLifecycle()
     val customArenaState by vm.customArena.collectAsStateWithLifecycle()
     val openingTrainerState by vm.openingTrainer.collectAsStateWithLifecycle()
+    val onlineCoachState by vm.onlineCoach.collectAsStateWithLifecycle()
     val pgnExport by vm.pgnExportDialog.collectAsStateWithLifecycle()
 
     val aiCharacters by v5Vm.aiCharacters.collectAsStateWithLifecycle()
@@ -209,7 +214,7 @@ fun BzoneChessApp(
                                         mode = if (twoPlayers) GameMode.LOCAL_MULTIPLAYER else GameMode.STANDARD
                                     )
                                 },
-                                onLaunchConfigured = { mode, side, diff, pers, stage, timeSec, incSec, render ->
+                                onLaunchConfigured = { mode, side, diff, pers, stage, timeSec, incSec, render, localPvp ->
                                     vm.updateSettings { it.copy(renderMode = render) }
                                     vm.startNewMatch(
                                         mode = mode,
@@ -218,7 +223,8 @@ fun BzoneChessApp(
                                         personality = pers,
                                         bossStage = stage,
                                         timeControlSec = timeSec,
-                                        incrementSec = incSec
+                                        incrementSec = incSec,
+                                        isLocalPvp = localPvp
                                     )
                                 },
                                 onResumeGame = { vm.resumeSavedMatch() },
@@ -231,7 +237,7 @@ fun BzoneChessApp(
                                 settings = settings,
                                 highestBossStage = profile?.highestBossStage ?: 1,
                                 highestSurvivalWave = profile?.highestSurvivalWave ?: 1,
-                                onLaunchMode = { mode, side, diff, pers, stage, timeSec, incSec ->
+                                onLaunchMode = { mode, side, diff, pers, stage, timeSec, incSec, localPvp ->
                                     vm.startNewMatch(
                                         mode = mode,
                                         playerSide = side,
@@ -239,13 +245,16 @@ fun BzoneChessApp(
                                         personality = pers,
                                         bossStage = stage,
                                         timeControlSec = timeSec,
-                                        incrementSec = incSec
+                                        incrementSec = incSec,
+                                        isLocalPvp = localPvp
                                     )
                                 },
                                 onOpenCustomArena = { vm.navigate(AppRoute.CUSTOM_ARENA) },
                                 onOpenPuzzles = { vm.navigate(AppRoute.PUZZLE) },
                                 onOpenOpeningTrainer = { vm.openOpeningTrainer() },
-                                onSetRenderMode = { rm -> vm.updateSettings { it.copy(renderMode = rm) } }
+                                onOpenCoordTrainer = { vm.navigate(AppRoute.COORD_TRAINER) },
+                                onSetRenderMode = { rm -> vm.updateSettings { it.copy(renderMode = rm) } },
+                                onUpdateSettings = vm::updateSettings
                             )
                             AppRoute.PUZZLE -> PuzzleScreen(
                                 uiState = puzzleState,
@@ -270,7 +279,8 @@ fun BzoneChessApp(
                                 onSelectAcademyLesson = vm::selectAcademyLesson,
                                 onAcademySquareTap = vm::onAcademySquareTap,
                                 onAcademyHint = vm::revealAcademyHint,
-                                onNextAcademyLesson = vm::nextAcademyLesson
+                                onNextAcademyLesson = vm::nextAcademyLesson,
+                                onOpenCoordTrainer = { vm.navigate(AppRoute.COORD_TRAINER) }
                             )
                             AppRoute.STATS -> StatsScreen(
                                 profile = profile,
@@ -327,7 +337,10 @@ fun BzoneChessApp(
                                 onToggleCoordinates = { vm.updateSettings { it.copy(showCoordinates = !it.showCoordinates) } },
                                 onSaveToSlot = vm::saveCurrentToSlot,
                                 onDismissDrawMessage = vm::dismissDrawOfferMessage,
-                                onUpdateSettings = vm::updateSettings
+                                onUpdateSettings = vm::updateSettings,
+                                onlineCoachState = onlineCoachState,
+                                onAskOnlineCoach = vm::askOnlineCoachForMatch,
+                                onResetOnlineCoach = vm::resetOnlineCoach
                             )
                             AppRoute.CUSTOM_ARENA -> CustomArenaScreen(
                                 uiState = customArenaState,
@@ -341,9 +354,16 @@ fun BzoneChessApp(
                             AppRoute.ANALYSIS -> AnalysisScreen(
                                 uiState = analysisState,
                                 settings = settings,
+                                onlineCoachState = onlineCoachState,
                                 onStepChange = vm::setAnalysisStep,
+                                onRunMultiPv = vm::runAnalysisMultiPv,
+                                onAskOnlineCoach = vm::askOnlineCoachForAnalysis,
+                                onResetOnlineCoach = vm::resetOnlineCoach,
                                 onRetryPosition = { step -> vm.retryAnalysisAtStep(step) },
-                                onBack = vm::navigateBackToTab
+                                onBack = {
+                                    vm.resetOnlineCoach()
+                                    vm.navigateBackToTab()
+                                }
                             )
                             AppRoute.OPENING_TRAINER -> OpeningTrainerScreen(
                                 uiState = openingTrainerState,
@@ -391,6 +411,11 @@ fun BzoneChessApp(
                                 onDeleteCustomAi = v5Vm::deleteCustomCharacter,
                                 onExportJson = { v5Vm.exportAiProfilesJson() },
                                 onImportJson = { raw, done -> v5Vm.importAiProfilesJson(raw, done) },
+                                onBack = vm::navigateBackToTab
+                            )
+                            AppRoute.COORD_TRAINER -> CoordinateTrainerScreen(
+                                settings = settings,
+                                onRecordBestScore = vm::recordCoordTrainerScore,
                                 onBack = vm::navigateBackToTab
                             )
                         }
