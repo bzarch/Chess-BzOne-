@@ -221,6 +221,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
                 audio.ambientVolume = s.ambientVolume
                 audio.vibrationEnabled = s.vibrationEnabled
                 audio.muted = s.audioMuted
+                audio.updateVenueAmbient(s.stageEnvironment, s.weatherMode, s.venueAmbientEnabled)
                 audio.updateAmbient(appInForeground && !s.audioMuted && s.ambientVolume > 0.04f && !s.batterySaver)
             }
         }
@@ -237,6 +238,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
     fun onAppResumed() {
         appInForeground = true
         val s = settings.value
+        audio.updateVenueAmbient(s.stageEnvironment, s.weatherMode, s.venueAmbientEnabled)
         audio.updateAmbient(!s.audioMuted && s.ambientVolume > 0.04f && !s.batterySaver)
     }
 
@@ -621,13 +623,14 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
         isCastle: Boolean = false,
         justFinishedAi: Boolean = false
     ) {
+        val pTheme = settings.value.pieceTheme
         when (next.status) {
             is GameStatus.Checkmate, is GameStatus.VariantWin -> audio.playCheckmate()
             is GameStatus.Check -> audio.playCheck()
             else -> when {
-                isCastle -> audio.playCastle()
-                isCapture -> audio.playCapture()
-                else -> audio.playMove()
+                isCastle -> audio.playCastle(pTheme)
+                isCapture -> audio.playCapture(pTheme)
+                else -> audio.playMove(pTheme)
             }
         }
         if (settings.value.showEvalBar && !settings.value.competitiveMode && !next.mode.isAiVsAi) {

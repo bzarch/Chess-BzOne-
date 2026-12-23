@@ -4,10 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -79,120 +81,104 @@ fun HomeScreen(
     var fallback2D by remember { mutableStateOf(false) }
     var showSetupSheet by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(top = 8.dp, bottom = 104.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Column(
+    val headerContent: @Composable () -> Unit = {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 560.dp)
-                .padding(horizontal = 20.dp)
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // 1. Compact Header: BZONE CHESS wordmark + V5 badge + Settings button
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "BZONE CHESS",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.6.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
                     Text(
-                        text = "BZONE CHESS",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.6.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = "V10.0",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = V4Gold
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = "V8.0",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = V4Gold
-                        )
-                    }
                 }
-                GlassIconCircleButton(
-                    icon = Icons.Rounded.Settings,
-                    contentDescription = s.navSettings,
-                    onClick = onOpenSettings,
-                    testTag = "home_settings_button"
+            }
+            GlassIconCircleButton(
+                icon = Icons.Rounded.Settings,
+                contentDescription = s.navSettings,
+                onClick = onOpenSettings,
+                testTag = "home_settings_button"
+            )
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
+    }
+
+    val showcaseBoard: @Composable (Modifier) -> Unit = { boardMod ->
+        Box(
+            modifier = boardMod
+                .clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (fallback2D || settings.renderMode == RenderMode.MODE_2D) {
+                ChessBoard2D(
+                    state = showcaseState,
+                    selectedSquare = null,
+                    legalMoves = emptyList(),
+                    theme = settings.boardTheme,
+                    pieceTheme = settings.pieceTheme,
+                    flipped = false,
+                    showLegalHints = false,
+                    showCoordinates = settings.showCoordinates,
+                    coordinateStyle = settings.coordinateStyle,
+                    pieceLabelStyle = settings.pieceLabelStyle,
+                    useIndonesianNotation = settings.useIndonesianNotation,
+                    reduceAnimations = settings.reduceAnimations,
+                    onSquareTap = {},
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(12.dp)
+                )
+            } else {
+                ChessBoard3D(
+                    state = showcaseState,
+                    selectedSquare = null,
+                    legalMoves = emptyList(),
+                    theme = settings.boardTheme,
+                    pieceTheme = settings.pieceTheme,
+                    tableTheme = settings.tableTheme,
+                    robotSkin = settings.robotSkin,
+                    showTableAndRobot = settings.show3DRobotAndTable,
+                    flipped = false,
+                    showLegalHints = false,
+                    showCoordinates = settings.showCoordinates,
+                    fpsLimit = settings.fpsLimit,
+                    autoOrbit = false,
+                    shadowsEnabled = settings.shadowsEnabled,
+                    quality = settings.quality,
+                    isLightMode = settings.isLightMode,
+                    settings = settings,
+                    onFallback2D = { fallback2D = true },
+                    modifier = Modifier.fillMaxSize()
                 )
             }
+        }
+    }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // 2. Main Interactive 3D Chess Arena (unclipped, static studio framing with user drag/orbit)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1.04f)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                if (fallback2D || settings.renderMode == RenderMode.MODE_2D) {
-                    ChessBoard2D(
-                        state = showcaseState,
-                        selectedSquare = null,
-                        legalMoves = emptyList(),
-                        theme = settings.boardTheme,
-                        pieceTheme = settings.pieceTheme,
-                        flipped = false,
-                        showLegalHints = false,
-                        showCoordinates = settings.showCoordinates,
-                        coordinateStyle = settings.coordinateStyle,
-                        pieceLabelStyle = settings.pieceLabelStyle,
-                        useIndonesianNotation = settings.useIndonesianNotation,
-                        reduceAnimations = settings.reduceAnimations,
-                        onSquareTap = {},
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(12.dp)
-                    )
-                } else {
-                    ChessBoard3D(
-                        state = showcaseState,
-                        selectedSquare = null,
-                        legalMoves = emptyList(),
-                        theme = settings.boardTheme,
-                        pieceTheme = settings.pieceTheme,
-                        tableTheme = settings.tableTheme,
-                        robotSkin = settings.robotSkin,
-                        showTableAndRobot = settings.show3DRobotAndTable,
-                        flipped = false,
-                        showLegalHints = false,
-                        showCoordinates = settings.showCoordinates,
-                        fpsLimit = settings.fpsLimit,
-                        autoOrbit = false,
-                        shadowsEnabled = settings.shadowsEnabled,
-                        quality = settings.quality,
-                        isLightMode = settings.isLightMode,
-                        onFallback2D = { fallback2D = true },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-
-            // 3. Title + concise 1-line description
+    val actionsContent: @Composable () -> Unit = {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = s.classicChess,
                 style = MaterialTheme.typography.displayMedium,
@@ -207,9 +193,8 @@ fun HomeScreen(
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // 4. Primary CTA: Mulai Bermain (opens match setup sheet)
             LiquidGlassButton(
                 text = s.startPlaying,
                 icon = Icons.Rounded.PlayArrow,
@@ -221,7 +206,6 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // 5. Conditional Continue button if a saved match exists
             if (savedGame != null) {
                 Spacer(modifier = Modifier.height(10.dp))
                 LiquidGlassButton(
@@ -235,9 +219,8 @@ fun HomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // 6. Quick access: Lawan AI & Dua Pemain
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -262,11 +245,10 @@ fun HomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // 7. Compact V7.5 AI Lab Hub (Arena, Training/Evolution, Characters/Leaderboard)
             Text(
-                text = "BZONE AI CORE • V8.0",
+                text = "BZONE AI CORE • V10.0",
                 style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.1.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -299,6 +281,63 @@ fun HomeScreen(
             }
         }
     }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isLandscape = maxWidth > maxHeight
+        if (isLandscape) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                showcaseBoard(
+                    Modifier
+                        .weight(1.05f)
+                        .fillMaxHeight()
+                        .padding(bottom = 86.dp)
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(0.95f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 104.dp)
+                ) {
+                    headerContent()
+                    Spacer(modifier = Modifier.height(10.dp))
+                    actionsContent()
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = 8.dp, bottom = 104.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 560.dp)
+                        .padding(horizontal = 20.dp)
+                ) {
+                    headerContent()
+                    Spacer(modifier = Modifier.height(16.dp))
+                    showcaseBoard(
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1.04f)
+                    )
+                    Spacer(modifier = Modifier.height(20.dp))
+                    actionsContent()
+                }
+            }
+        }
+    }
+
+
 
     if (showSetupSheet) {
         MatchSetupSheet(

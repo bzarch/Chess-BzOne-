@@ -4,7 +4,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.ActivityInfo
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -144,21 +146,40 @@ fun BzoneChessApp(
                     SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                 }
             )
-            // Dynamic Portrait / Landscape / Auto orientation control
+            // Orientation control: stays strictly locked unless user selects AUTO
             val targetOrientation = when (settings.orientationMode) {
-                ScreenOrientationMode.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-                ScreenOrientationMode.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                ScreenOrientationMode.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                ScreenOrientationMode.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 ScreenOrientationMode.AUTO -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
             }
             if (act.requestedOrientation != targetOrientation) {
                 act.requestedOrientation = targetOrientation
             }
-            // True immersive fullscreen toggle
+            // True edge-to-edge immersive fullscreen extending over camera cutout / side edges
+            WindowCompat.setDecorFitsSystemWindows(act.window, false)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val lp = act.window.attributes
+                val desiredCutoutMode = if (settings.fullscreenMode) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    } else {
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
+                } else {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+                if (lp.layoutInDisplayCutoutMode != desiredCutoutMode) {
+                    lp.layoutInDisplayCutoutMode = desiredCutoutMode
+                    act.window.attributes = lp
+                }
+            }
             val insetsController = WindowCompat.getInsetsController(act.window, act.window.decorView)
             if (settings.fullscreenMode) {
                 insetsController.systemBarsBehavior =
                     WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                insetsController.hide(WindowInsetsCompat.Type.systemBars())
+                insetsController.hide(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                )
             } else {
                 insetsController.show(WindowInsetsCompat.Type.systemBars())
             }

@@ -2,14 +2,14 @@
 
 <img src="app/src/main/res/drawable/ic_bzone_chess_fg.jpg" alt="BZONE CHESS Icon" width="128" height="128" />
 
-# BZONE CHESS V8.0
+# BZONE CHESS V10.0
 
-### *Layar Penuh & Portrait/Landscape, Meja & Robot AI 3D Realistis, 46 Pilihan Skin, dan Custom Gemini API Key (BYOK)*
+### *16 Latar 3D (Indo & Anime), Cuaca & Waktu Hari, 36 Commander & 30 Robot AI, Aksesori & Rambut, 16 Gaya/Emote, Properti Tongkrongan, Audio Ambient Offline, Komentator, Mode Foto & Turnamen Lokal*
 
-Aplikasi catur Android **offline-first** yang dibangun dengan **Kotlin**, **Jetpack Compose M3**, **OpenGL ES 2.0**, dan **Room v4** — kini dilengkapi **mode layar penuh immersive**, **rotasi Portrait / Landscape / Auto**, **meja catur 3D realistis**, **lawan robot AI 3D duduk animatif**, **46 total skin** (18 papan, 12 bidak, 8 meja, 8 robot), serta **API Key Gemini pribadi (BYOK)** dengan tutorial langkah-demi-langkah di Pengaturan (tetap fallback otomatis ke **Firebase AI Logic** bila kosong).
+Aplikasi catur Android **offline-first** yang dibangun dengan **Kotlin**, **Jetpack Compose M3**, **OpenGL ES 2.0**, dan **Room v4** — kini dilengkapi **16 latar venue 3D** (*Warkop Indo, Pos Ronda, Candi Stupa, Kota Anime, Kuil Sakura, Istana Isekai, Tongkrongan, dll.*), **cuaca & waktu hari dinamis**, **66 skin karakter** (**36 Commander + 30 Robot AI**) termasuk karakter khas **Indonesia & Anime Jepang**, **8 aksesori & 5 gaya rambut**, **16 pose/emote**, **properti tongkrongan**, **audio ambient & suara bidak berbasis material**, **komentator offline (Formal / Santai Indo)**, **Mode Foto zero-permission**, serta **Turnamen Lokal 4/8/16 pemain**.
 
 <p>
-  <img src="https://img.shields.io/badge/Version-8.0-71C7E8?style=for-the-badge" alt="Version 8.0" />
+  <img src="https://img.shields.io/badge/Version-10.0-71C7E8?style=for-the-badge" alt="Version 10.0" />
   <img src="https://img.shields.io/badge/Platform-Android%20(API%2024%2B)-0EA5E9?style=for-the-badge&logo=android&logoColor=white" alt="Android API 24+" />
   <img src="https://img.shields.io/badge/Language-Kotlin-7C3AED?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20M3-22D3EE?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -18,12 +18,59 @@ Aplikasi catur Android **offline-first** yang dibangun dengan **Kotlin**, **Jetp
 </p>
 
 <p>
-  <a href="releases/BZONE-CHESS-v8.0-debug.apk">
-    <img src="https://img.shields.io/badge/Download%20APK-v8.0%20Debug-71C7E8?style=for-the-badge&logo=android&logoColor=10151D" alt="Download APK V8.0" />
+  <a href="releases/BZONE-CHESS-v10.0-debug.apk">
+    <img src="https://img.shields.io/badge/Download%20APK-v10.0%20Debug%20(25%20MB)-71C7E8?style=for-the-badge&logo=android&logoColor=10151D" alt="Download APK V10.0" />
   </a>
 </p>
 
 </div>
+
+---
+
+## Ringkasan Perubahan V9.0 → V10.0
+
+- **Karakter Khas Indonesia & Anime Jepang + Aksesori & Rambut (`ChessModels.kt`, `BoardThemes.kt`, `StageScene3D.kt`):**
+  - **`RobotSkin`: 20 → 30** (+5 Indo/Nusantara: *Garuda Mecha, Wayang Gold, Barong Cyber, Warkop Bot, Komodo Armor*; +5 Anime/Mecha: *Unit 01, RX Putih, Shinobi Droid, Kitsune Mecha, Awan Merah*).
+  - **`CommanderSkin`: 20 → 36** (+8 Indo: *Sultan Batik, Pejuang Merah Putih, Pendekar Silat, Kang Warkop, Abang Ojol, Putri Kebaya, Gadis Batik, Juragan Kopi*; +8 Anime: *Shinobi Oranye, Pemburu Bayangan, Penyihir Mata Biru, Kapten Topi Jerami, Kapten Haori, Miko Kuil, Idol Sailor, Gadis Kitsune*).
+  - **`CharacterAccessory` (8 mix-and-match):** *Polos, Peci Hitam, Blangkon Jawa, Headset Gaming, Kacamata Hitam, Topi Jerami, Topeng Kitsune, Topi Santai*.
+  - **`HairStyle` (5):** *Bawaan, Spiky Anime, Panjang Lurus, Kuncir Dua, Sanggul/Cepol*.
+- **16 Latar Venue 3D, Waktu Hari & Cuaca (`StageEnvironments3D.kt`, `ChessBoard3D.kt`):**
+  - **`StageEnvironment`: 10 → 16** (+6 baru: *Warkop Indo, Pos Ronda, Candi Stupa, Kota Anime, Kuil Sakura, Istana Isekai*).
+  - **`TimeOfDay` (4):** *Ikut Latar, Pagi Cerah, Sore Senja, Malam* lengkap dengan matahari/bulan 3D.
+  - **`WeatherMode` (5):** *Cerah, Hujan Petir, Angin Sakura, Salju, Kunang-kunang*.
+  - Animasi lengan meraih saat melangkah (`moveReach`) & ekspresi kaget saat skak (`isShocked`).
+- **16 Pose/Emote & Properti Tongkrongan (`StageScene3D.kt`, `SceneStudioSheet.kt`):**
+  - **`CharacterEmote`: 9 → 16** (+7 baru: *Ngevape, Ngemil Gorengan, Main HP, Gaya Cool, Pose Anime, Tepuk Tangan, Tepok Jidat*).
+  - **4 hiasan meja baru:** *Piring Gorengan, Gelas Es Teh Manis, Asbak Meja, Kipas Angin Mini*.
+- **Audio Ambient Offline, Suara Material Bidak & Komentator (`BzoneAudio.kt`, `CharacterSpeaker.kt`, `MatchScreen.kt`):**
+  - Ambient suara venue/cuaca sintetis offline (hujan, ombak pantai, keramaian warkop/turnamen) & tepuk tangan saat skakmat.
+  - Suara langkah/tangkapan/rokade menyesuaikan material bidak (*Kayu, Marmer/Ivory, Kaca, Metal*).
+  - **`CommentatorStyle`:** *Mati, Formal Turnamen, Santai Indo* + **salaman intro otomatis** & **kamera sinematik**.
+- **Mode Foto & Turnamen Lokal Offline (`MatchScreen.kt`, `LocalTournamentSheet.kt`, `PlayHubScreen.kt`):**
+  - **Mode Foto:** menyembunyikan seluruh UI pertandingan dan menyimpan tangkapan OpenGL 3D ke `Pictures/BZONE_CHESS` melalui `MediaStore` (zero-permission di Android 10+).
+  - **Turnamen Lokal 4 / 8 / 16 Pemain:** lawan rival AI Indo & Anime berurutan hingga Final dengan pencatat koleksi trofi (`trophiesWon`) tersimpan lokal di DataStore.
+
+---
+
+## Ringkasan Perubahan V8.0 → V9.0
+
+- **True Edge-to-Edge Cutout Fullscreen & Perbaikan Orientasi/Scroll (`MainActivity.kt`, `MatchScreen.kt`, `LiquidGlassComponents.kt`, `HomeScreen.kt`):**
+  - Mode layar penuh kini memakai `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS` / `SHORT_EDGES`, menyembunyikan `systemBars() + displayCutout()`, serta menghilangkan padding/sudut membulat papan sehingga area 3D menutup penuh hingga pinggir layar dengan floating pill bar.
+  - Orientasi layar **dikunci bawaan ke `PORTRAIT`** (tidak otomatis berputar kecuali pengguna memilih `Otomatis`).
+  - Memperbaiki scroll di seluruh `GlassModal`, `GlassBottomSheet`, panel kamera 3D, `HomeScreen` landscape 2 kolom, dan `MatchScreen` pada layar pendek.
+- **10 Latar Suasana / Venue 3D (`StageEnvironments3D.kt`):**
+  - Pilihan **Turnamen**, **Tongkrongan** (lampu gantung hangat, gerobak kopi, pagar kayu), **Ruang Rumah** (jendela, gorden, rak buku, lukisan, karpet), **Kedai Kopi**, **Taman Kota**, **Pantai Senja**, **Rooftop Malam**, **Cyber Arena**, **Dojo Jepang** (torii & sakura), dan **Istana Emas**.
+  - Warna langit OpenGL ES (`glClearColor`) dan lantai otomatis menyesuaikan masing-masing venue.
+- **Model Karakter HD Laki-Laki & Perempuan + 82 Skin (`StageScene3D.kt`, `HdCharacterMeshes.kt`, `BoardThemes.kt`, `SkinPickerSheet.kt`):**
+  - Resolusi mesh ditingkatkan (*high-detail spheres, capsules, cylinders, cones, tori, trophy cup*) agar karakter halus & tidak kaku.
+  - Pilihan gender **`Laki-Laki` / `Perempuan`** untuk **Commander** maupun **Robot AI** dengan siluet berbeda (rambut panjang/ponytail, rok lipit, tiara, pinggang ramping vs bahu bidang, topi perwira, crest mecha).
+  - Total **82 skin unik**: **18** papan + **12** bidak + **12** meja 3D + **20** Robot AI + **20** Commander.
+- **9 Aksi/Emote + Salaman Tangan, 8 Hiasan Meja, Penonton Anomali & Suara TTS (`SceneStudioSheet.kt`, `CharacterSpeaker.kt`):**
+  - 9 emote untuk Commander & Robot AI: *Santai, Berpikir, Ngopi, Asap/Cerutu, Ngeteh, Sapa, **Salaman Tangan**, Selebrasi, Ketuk Meja*.
+  - Tombol **Salaman Tangan** membuat keduanya condong ke depan & berjabat tangan di tengah meja dengan efek cincin emas berdenyut dan kamera samping otomatis.
+  - **8 toggle hiasan meja:** Jam Catur, Lampu Studio, Kopi & Uap, Piala Emas, Tanaman Bonsai, Buku/Skor, Baki Bidak Mati, dan Panggung/Cincin Arena.
+  - **Penonton Turnamen & Anomali:** `Kosong / Turnamen (Laki-laki & Perempuan) / Anomali / VIP Penuh` (0–24 penonton) + konfeti saat skakmat.
+  - **Suara Karakter (TTS Offline):** pitch menyesuaikan gender (`Laki-Laki` / `Perempuan`), teks kustom tersimpan lokal di DataStore, bubble dialog di layar `Match`, dan komentar otomatis saat skak/skakmat.
 
 ---
 
@@ -96,11 +143,11 @@ Aplikasi catur Android **offline-first** yang dibangun dengan **Kotlin**, **Jetp
 
 ## Unduh & Instal APK
 
-- **Terbaru:** [`releases/BZONE-CHESS-v8.0-debug.apk`](releases/BZONE-CHESS-v8.0-debug.apk) (`versionCode 8`, `versionName 8.0`, 24 MB)
-- *Arsip rilis sebelumnya:* [`releases/BZONE-CHESS-v7.5-debug.apk`](releases/BZONE-CHESS-v7.5-debug.apk) • [`releases/BZONE-CHESS-v6.0-debug.apk`](releases/BZONE-CHESS-v6.0-debug.apk) • [`releases/BZONE-CHESS-v5.0-debug.apk`](releases/BZONE-CHESS-v5.0-debug.apk) • [`releases/BZONE-CHESS-v4.0-debug.apk`](releases/BZONE-CHESS-v4.0-debug.apk) • [`releases/BZONE-CHESS-v3.1-debug.apk`](releases/BZONE-CHESS-v3.1-debug.apk) • [`releases/BZONE-CHESS-v1.0-debug.apk`](releases/BZONE-CHESS-v1.0-debug.apk)
+- **Terbaru:** [`releases/BZONE-CHESS-v10.0-debug.apk`](releases/BZONE-CHESS-v10.0-debug.apk) (`versionCode 10`, `versionName 10.0`, 25 MB)
+- *Arsip rilis sebelumnya:* [`releases/BZONE-CHESS-v9.0-debug.apk`](releases/BZONE-CHESS-v9.0-debug.apk) • [`releases/BZONE-CHESS-v8.0-debug.apk`](releases/BZONE-CHESS-v8.0-debug.apk) • [`releases/BZONE-CHESS-v7.5-debug.apk`](releases/BZONE-CHESS-v7.5-debug.apk) • [`releases/BZONE-CHESS-v6.0-debug.apk`](releases/BZONE-CHESS-v6.0-debug.apk) • [`releases/BZONE-CHESS-v5.0-debug.apk`](releases/BZONE-CHESS-v5.0-debug.apk) • [`releases/BZONE-CHESS-v4.0-debug.apk`](releases/BZONE-CHESS-v4.0-debug.apk) • [`releases/BZONE-CHESS-v3.1-debug.apk`](releases/BZONE-CHESS-v3.1-debug.apk) • [`releases/BZONE-CHESS-v1.0-debug.apk`](releases/BZONE-CHESS-v1.0-debug.apk)
 
 **Cara instal di Android:**
-1. Unduh file `BZONE-CHESS-v8.0-debug.apk` ke perangkat Android Anda.
+1. Unduh file `BZONE-CHESS-v10.0-debug.apk` ke perangkat Android Anda.
 2. Buka file APK melalui folder Downloads / File Manager.
 3. Jika diminta, izinkan **Instal aplikasi dari sumber tidak dikenal**.
 4. Jalankan **BZONE CHESS** — permainan utama langsung berjalan offline tanpa akun.
@@ -113,21 +160,17 @@ Aplikasi catur Android **offline-first** yang dibangun dengan **Kotlin**, **Jetp
 
 Pengujian dijalankan melalui `./gradlew :app:testDebugUnitTest --console=plain` — **50/50 lulus** (`0` gagal, `0` error, `0` dilewati):
 
-- **`ChessEngineTest` (48 test):** seluruh test V7.5 + pembaruan **`allBoardAndPieceSkins_resolveCleanly`** (memverifikasi 18 papan, 12 bidak, 8 meja, 8 robot AI) & **`screenOrientationMode_fromId_resolvesExpectedValues`**.
+- **`ChessEngineTest` (48 test):** seluruh test sebelumnya + pembaruan V10.0 **`allBoardAndPieceSkins_resolveCleanly`** (18 papan, 12 bidak, 12 meja, 30 robot AI, 36 Commander, 16 latar suasana 3D, 2 gender, 16 emote termasuk `HANDSHAKE`, 8 aksesori, 5 gaya rambut, 4 waktu hari, 5 cuaca, 3 gaya komentator, 4 mode penonton) & **`screenOrientationMode_fromId_resolvesExpectedValues`** (verifikasi `fromId`, warna langit `TimeOfDay`, dan generator komentar offline).
 - **`ExampleRobolectricTest` (1 test)** & **`ExampleUnitTest` (1 test)**.
-- **Perbaikan bug nyata yang tertangkap pengujian V7.5:**
-  - `OpeningBook.findBookMoveUci`: kini memastikan posisi awal standar saat `history` kosong agar tidak salah mengembalikan langkah pembukaan pada posisi FEN tengah/akhir laga.
-  - `PuzzleCatalog` (`puz_m1_05`): memperbaiki FEN agar Raja Putih di `g6` tidak berada dalam posisi skak ilegal.
-  - `BzoneAiEngine.summarizeAnalysis`: menggunakan pembulatan `(rawAcc + 0.5).toInt()` sehingga rata-rata cp loss `0` menghasilkan akurasi `100%` (bukan `99%`).
-- **Build & Kompilasi:** `compile_applet` dan `./gradlew assembleDebug` berhasil tanpa error (`versionCode 8`, `versionName 8.0`).
+- **Build & Kompilasi:** `compile_applet` dan `./gradlew assembleDebug` berhasil tanpa error (`versionCode 10`, `versionName 10.0`, ukuran APK debug `25 MB` di `releases/BZONE-CHESS-v10.0-debug.apk`; seluruh APK versi sebelumnya `v1.0`–`v9.0` tetap tersimpan).
 
 ---
 
 ## Keterbatasan & Catatan Kejujuran Teknis
 
-- **Tidak ada Emulator / ADB di lingkungan build:** Visual 3D meja realistis & robot AI duduk, mode layar penuh immersive, perpindahan orientasi Portrait/Landscape, suara real-time, serta panggilan langsung **Gemini API (Firebase AI Logic maupun Custom API Key BYOK)** belum dapat diuji secara interaktif di perangkat fisik selama sesi ini.
+- **Tidak ada Emulator / ADB di lingkungan build:** Visual 3D karakter Indo/Anime, aksesori & gaya rambut, animasi gerak lengan & ekspresi skak, 16 latar venue 3D, partikel cuaca & waktu hari, audio ambient offline & suara bidak material, komentator TTS, penyimpanan PNG Mode Foto, serta panggilan langsung **Gemini API** belum dapat diuji secara interaktif di perangkat fisik selama sesi ini.
 - **Keamanan API Key Pribadi (BYOK):** Jangan bagikan API key Gemini pribadi Anda kepada orang lain atau memasukkannya ke repositori publik.
-- **Evaluator Neural belum dibundel:** Evaluasi lokal tetap menggunakan **BZONE Classical Evaluator V7.5/V8.0** (belum ada bobot model neural yang dibundel).
+- **Evaluator Neural belum dibundel:** Evaluasi lokal tetap menggunakan **BZONE Classical Evaluator V7.5–V10.0** (belum ada bobot model neural yang dibundel).
 - **Skala Rating AI Internal:** Angka rating pada `BzoneAiLevel` adalah skala internal BZONE, bukan rating FIDE resmi.
 - **APK Debug vs Release:** APK yang disertakan adalah build `debug` (menggunakan `debug.keystore`). Build `release` memerlukan keystore eksternal (`KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD`) serta konfigurasi reCAPTCHA App Check rilis pada Firebase.
 
@@ -147,10 +190,10 @@ Pengujian dijalankan melalui `./gradlew :app:testDebugUnitTest --console=plain` 
 ./gradlew assembleRelease
 ```
 
-**Spesifikasi:** `compileSdk 37` • `minSdk 24` • `targetSdk 37` • `applicationId: com.aistudio.bzonechess.kxmqvr` • `versionCode: 8` • `versionName: 8.0`
+**Spesifikasi:** `compileSdk 37` • `minSdk 24` • `targetSdk 37` • `applicationId: com.aistudio.bzonechess.kxmqvr` • `versionCode: 10` • `versionName: 10.0`
 
 ---
 
 <div align="center">
-  BZONE CHESS V8.0 — Dibangun untuk catur offline-first, panggung 3D realistis & pelatih AI hibrida.
+  BZONE CHESS V10.0 — Dibangun untuk catur offline-first, panggung 3D realistis Indo & Anime, cuaca dinamis & turnamen lokal.
 </div>

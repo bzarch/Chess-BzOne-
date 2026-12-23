@@ -2,6 +2,7 @@ package com.example.renderer2d
 
 import androidx.compose.ui.graphics.Color
 import com.example.core.model.BoardTheme
+import com.example.core.model.CommanderSkin
 import com.example.core.model.PieceTheme
 import com.example.core.model.RobotSkin
 import com.example.core.model.TableTheme
@@ -722,6 +723,52 @@ fun tableStyleFor(theme: TableTheme): TableStyle = when (theme) {
         glTextureMode = 0f,
         glShininess = 26f
     )
+    TableTheme.ROSE_MARBLE -> TableStyle(
+        previewTop = Color(0xFFF3D5E0),
+        previewTrim = Color(0xFFE5B567),
+        glTopRgb = floatArrayOf(0.92f, 0.81f, 0.85f),
+        glTrimRgb = floatArrayOf(0.90f, 0.72f, 0.42f),
+        glLegRgb = floatArrayOf(0.42f, 0.26f, 0.32f),
+        glFloorRgb = floatArrayOf(0.22f, 0.15f, 0.19f),
+        glClockRgb = floatArrayOf(0.32f, 0.18f, 0.24f),
+        glTextureMode = 3f,
+        glShininess = 74f,
+        isPedestal = true
+    )
+    TableTheme.OBSIDIAN_GLASS -> TableStyle(
+        previewTop = Color(0xFF101319),
+        previewTrim = Color(0xFFC084FC),
+        glTopRgb = floatArrayOf(0.06f, 0.07f, 0.10f),
+        glTrimRgb = floatArrayOf(0.72f, 0.48f, 0.98f),
+        glLegRgb = floatArrayOf(0.05f, 0.06f, 0.09f),
+        glFloorRgb = floatArrayOf(0.04f, 0.04f, 0.07f),
+        glClockRgb = floatArrayOf(0.09f, 0.08f, 0.14f),
+        glTextureMode = 2f,
+        glShininess = 94f
+    )
+    TableTheme.ROYAL_VELVET -> TableStyle(
+        previewTop = Color(0xFF4A192C),
+        previewTrim = Color(0xFFF3C65D),
+        glTopRgb = floatArrayOf(0.30f, 0.10f, 0.18f),
+        glTrimRgb = floatArrayOf(0.95f, 0.78f, 0.36f),
+        glLegRgb = floatArrayOf(0.18f, 0.07f, 0.11f),
+        glFloorRgb = floatArrayOf(0.11f, 0.06f, 0.09f),
+        glClockRgb = floatArrayOf(0.20f, 0.09f, 0.14f),
+        glTextureMode = 1f,
+        glShininess = 22f,
+        isPedestal = true
+    )
+    TableTheme.CRYSTAL_ARCTIC -> TableStyle(
+        previewTop = Color(0xFFCBE8F6),
+        previewTrim = Color(0xFF38BDF8),
+        glTopRgb = floatArrayOf(0.76f, 0.89f, 0.96f),
+        glTrimRgb = floatArrayOf(0.22f, 0.74f, 0.98f),
+        glLegRgb = floatArrayOf(0.36f, 0.52f, 0.64f),
+        glFloorRgb = floatArrayOf(0.18f, 0.28f, 0.38f),
+        glClockRgb = floatArrayOf(0.20f, 0.34f, 0.44f),
+        glTextureMode = 2f,
+        glShininess = 92f
+    )
 }
 
 /** Stylized 3D seated AI Robot opponent skin */
@@ -816,5 +863,801 @@ fun robotStyleFor(skin: RobotSkin): RobotStyle = when (skin) {
         glVisorRgb = floatArrayOf(0.45f, 0.92f, 0.96f),
         glChairRgb = floatArrayOf(0.26f, 0.17f, 0.12f),
         glShininess = 58f
+    )
+    RobotSkin.NEON_SAMURAI -> RobotStyle(
+        previewPrimary = Color(0xFF1A1033),
+        previewSecondary = Color(0xFFE11D48),
+        previewVisor = Color(0xFF38BDF8),
+        glPrimaryRgb = floatArrayOf(0.12f, 0.08f, 0.24f),
+        glSecondaryRgb = floatArrayOf(0.88f, 0.12f, 0.30f),
+        glVisorRgb = floatArrayOf(0.22f, 0.76f, 1.0f),
+        glChairRgb = floatArrayOf(0.14f, 0.08f, 0.18f),
+        glShininess = 94f,
+        glMetallic = 0.88f
+    )
+    RobotSkin.FROST_VALKYRIE -> RobotStyle(
+        previewPrimary = Color(0xFFE0F2FE),
+        previewSecondary = Color(0xFF0369A1),
+        previewVisor = Color(0xFF7DD3FC),
+        glPrimaryRgb = floatArrayOf(0.88f, 0.95f, 0.99f),
+        glSecondaryRgb = floatArrayOf(0.08f, 0.42f, 0.65f),
+        glVisorRgb = floatArrayOf(0.48f, 0.85f, 1.0f),
+        glChairRgb = floatArrayOf(0.18f, 0.27f, 0.38f),
+        glShininess = 92f,
+        glMetallic = 0.72f
+    )
+    RobotSkin.COPPER_STEAMPUNK -> RobotStyle(
+        previewPrimary = Color(0xFFB86B35),
+        previewSecondary = Color(0xFF452414),
+        previewVisor = Color(0xFFFDE047),
+        glPrimaryRgb = floatArrayOf(0.74f, 0.44f, 0.22f),
+        glSecondaryRgb = floatArrayOf(0.28f, 0.15f, 0.08f),
+        glVisorRgb = floatArrayOf(1.0f, 0.88f, 0.28f),
+        glChairRgb = floatArrayOf(0.26f, 0.16f, 0.10f),
+        glShininess = 66f,
+        glMetallic = 0.78f
+    )
+    RobotSkin.VOID_PHANTOM -> RobotStyle(
+        previewPrimary = Color(0xFF0E0B1A),
+        previewSecondary = Color(0xFF6D28D9),
+        previewVisor = Color(0xFFC084FC),
+        glPrimaryRgb = floatArrayOf(0.07f, 0.05f, 0.12f),
+        glSecondaryRgb = floatArrayOf(0.42f, 0.18f, 0.84f),
+        glVisorRgb = floatArrayOf(0.76f, 0.52f, 0.99f),
+        glChairRgb = floatArrayOf(0.10f, 0.07f, 0.16f),
+        glShininess = 98f,
+        glMetallic = 0.92f
+    )
+    RobotSkin.SOLAR_APEX -> RobotStyle(
+        previewPrimary = Color(0xFFF59E0B),
+        previewSecondary = Color(0xFF7C2D12),
+        previewVisor = Color(0xFFFEF08A),
+        glPrimaryRgb = floatArrayOf(0.95f, 0.62f, 0.10f),
+        glSecondaryRgb = floatArrayOf(0.46f, 0.18f, 0.08f),
+        glVisorRgb = floatArrayOf(1.0f, 0.94f, 0.54f),
+        glChairRgb = floatArrayOf(0.28f, 0.14f, 0.08f),
+        glShininess = 92f,
+        glMetallic = 0.88f
+    )
+    RobotSkin.AMETHYST_SERAPH -> RobotStyle(
+        previewPrimary = Color(0xFFE9D5FF),
+        previewSecondary = Color(0xFF7E22CE),
+        previewVisor = Color(0xFFF0ABFC),
+        glPrimaryRgb = floatArrayOf(0.90f, 0.82f, 0.99f),
+        glSecondaryRgb = floatArrayOf(0.48f, 0.14f, 0.78f),
+        glVisorRgb = floatArrayOf(0.94f, 0.66f, 0.99f),
+        glChairRgb = floatArrayOf(0.24f, 0.14f, 0.34f),
+        glShininess = 88f,
+        glMetallic = 0.65f
+    )
+    RobotSkin.TOXIC_VENOM -> RobotStyle(
+        previewPrimary = Color(0xFF141B16),
+        previewSecondary = Color(0xFF15803D),
+        previewVisor = Color(0xFFA3E635),
+        glPrimaryRgb = floatArrayOf(0.09f, 0.12f, 0.10f),
+        glSecondaryRgb = floatArrayOf(0.10f, 0.50f, 0.24f),
+        glVisorRgb = floatArrayOf(0.64f, 0.96f, 0.22f),
+        glChairRgb = floatArrayOf(0.08f, 0.14f, 0.10f),
+        glShininess = 84f,
+        glMetallic = 0.78f
+    )
+    RobotSkin.PEARL_EMPRESS -> RobotStyle(
+        previewPrimary = Color(0xFFF8FAFC),
+        previewSecondary = Color(0xFFE2B070),
+        previewVisor = Color(0xFFFDA4AF),
+        glPrimaryRgb = floatArrayOf(0.96f, 0.97f, 0.99f),
+        glSecondaryRgb = floatArrayOf(0.88f, 0.70f, 0.44f),
+        glVisorRgb = floatArrayOf(0.99f, 0.64f, 0.72f),
+        glChairRgb = floatArrayOf(0.26f, 0.22f, 0.24f),
+        glShininess = 96f,
+        glMetallic = 0.62f
+    )
+    RobotSkin.OBSIDIAN_REAPER -> RobotStyle(
+        previewPrimary = Color(0xFF0A0A0D),
+        previewSecondary = Color(0xFF991B1B),
+        previewVisor = Color(0xFFFB7185),
+        glPrimaryRgb = floatArrayOf(0.06f, 0.06f, 0.08f),
+        glSecondaryRgb = floatArrayOf(0.60f, 0.10f, 0.10f),
+        glVisorRgb = floatArrayOf(0.98f, 0.36f, 0.48f),
+        glChairRgb = floatArrayOf(0.10f, 0.07f, 0.08f),
+        glShininess = 90f,
+        glMetallic = 0.85f
+    )
+    RobotSkin.AURORA_PULSE -> RobotStyle(
+        previewPrimary = Color(0xFF0F2940),
+        previewSecondary = Color(0xFF0D9488),
+        previewVisor = Color(0xFF5EEAD4),
+        glPrimaryRgb = floatArrayOf(0.08f, 0.19f, 0.29f),
+        glSecondaryRgb = floatArrayOf(0.06f, 0.58f, 0.53f),
+        glVisorRgb = floatArrayOf(0.36f, 0.95f, 0.84f),
+        glChairRgb = floatArrayOf(0.10f, 0.18f, 0.24f),
+        glShininess = 94f,
+        glMetallic = 0.86f
+    )
+    RobotSkin.TITANIUM_VALKYRIE -> RobotStyle(
+        previewPrimary = Color(0xFF94A3B8),
+        previewSecondary = Color(0xFF312E81),
+        previewVisor = Color(0xFF818CF8),
+        glPrimaryRgb = floatArrayOf(0.62f, 0.68f, 0.76f),
+        glSecondaryRgb = floatArrayOf(0.20f, 0.18f, 0.52f),
+        glVisorRgb = floatArrayOf(0.52f, 0.58f, 0.99f),
+        glChairRgb = floatArrayOf(0.16f, 0.16f, 0.28f),
+        glShininess = 92f,
+        glMetallic = 0.84f
+    )
+    RobotSkin.MIDNIGHT_JADE -> RobotStyle(
+        previewPrimary = Color(0xFF0B2420),
+        previewSecondary = Color(0xFFD4AF37),
+        previewVisor = Color(0xFF2DD4BF),
+        glPrimaryRgb = floatArrayOf(0.05f, 0.16f, 0.14f),
+        glSecondaryRgb = floatArrayOf(0.84f, 0.69f, 0.22f),
+        glVisorRgb = floatArrayOf(0.18f, 0.86f, 0.76f),
+        glChairRgb = floatArrayOf(0.09f, 0.15f, 0.13f),
+        glShininess = 88f,
+        glMetallic = 0.80f
+    )
+    // V10.0 Khas Indonesia & Nusantara
+    RobotSkin.GARUDA_MECHA -> RobotStyle(
+        previewPrimary = Color(0xFFB91C1C),
+        previewSecondary = Color(0xFFF3C65D),
+        previewVisor = Color(0xFFF8FAFC),
+        glPrimaryRgb = floatArrayOf(0.76f, 0.14f, 0.14f),
+        glSecondaryRgb = floatArrayOf(0.95f, 0.78f, 0.36f),
+        glVisorRgb = floatArrayOf(0.98f, 0.98f, 1.0f),
+        glChairRgb = floatArrayOf(0.24f, 0.10f, 0.10f),
+        glShininess = 94f,
+        glMetallic = 0.88f
+    )
+    RobotSkin.WAYANG_GOLD -> RobotStyle(
+        previewPrimary = Color(0xFFD4AF37),
+        previewSecondary = Color(0xFF3F2311),
+        previewVisor = Color(0xFFFEF08A),
+        glPrimaryRgb = floatArrayOf(0.85f, 0.69f, 0.22f),
+        glSecondaryRgb = floatArrayOf(0.26f, 0.14f, 0.07f),
+        glVisorRgb = floatArrayOf(1.0f, 0.92f, 0.48f),
+        glChairRgb = floatArrayOf(0.20f, 0.12f, 0.08f),
+        glShininess = 96f,
+        glMetallic = 0.90f
+    )
+    RobotSkin.BARONG_CYBER -> RobotStyle(
+        previewPrimary = Color(0xFFDC2626),
+        previewSecondary = Color(0xFFF8FAFC),
+        previewVisor = Color(0xFF22D3EE),
+        glPrimaryRgb = floatArrayOf(0.86f, 0.18f, 0.18f),
+        glSecondaryRgb = floatArrayOf(0.94f, 0.94f, 0.96f),
+        glVisorRgb = floatArrayOf(0.16f, 0.90f, 1.0f),
+        glChairRgb = floatArrayOf(0.24f, 0.12f, 0.14f),
+        glShininess = 88f,
+        glMetallic = 0.76f
+    )
+    RobotSkin.WARKOP_BOT -> RobotStyle(
+        previewPrimary = Color(0xFF15803D),
+        previewSecondary = Color(0xFFF59E0B),
+        previewVisor = Color(0xFFFEF3C7),
+        glPrimaryRgb = floatArrayOf(0.10f, 0.50f, 0.24f),
+        glSecondaryRgb = floatArrayOf(0.95f, 0.62f, 0.08f),
+        glVisorRgb = floatArrayOf(1.0f, 0.95f, 0.72f),
+        glChairRgb = floatArrayOf(0.26f, 0.18f, 0.12f),
+        glShininess = 62f,
+        glMetallic = 0.58f
+    )
+    RobotSkin.KOMODO_ARMOR -> RobotStyle(
+        previewPrimary = Color(0xFF3F4A3C),
+        previewSecondary = Color(0xFF8C7355),
+        previewVisor = Color(0xFFFB923C),
+        glPrimaryRgb = floatArrayOf(0.25f, 0.29f, 0.24f),
+        glSecondaryRgb = floatArrayOf(0.55f, 0.45f, 0.33f),
+        glVisorRgb = floatArrayOf(0.98f, 0.58f, 0.22f),
+        glChairRgb = floatArrayOf(0.18f, 0.17f, 0.14f),
+        glShininess = 68f,
+        glMetallic = 0.72f
+    )
+    // V10.0 Anime & Mecha Jepang
+    RobotSkin.EVA_UNIT_01 -> RobotStyle(
+        previewPrimary = Color(0xFF5B21B6),
+        previewSecondary = Color(0xFF84CC16),
+        previewVisor = Color(0xFFFDE047),
+        glPrimaryRgb = floatArrayOf(0.36f, 0.14f, 0.72f),
+        glSecondaryRgb = floatArrayOf(0.52f, 0.84f, 0.10f),
+        glVisorRgb = floatArrayOf(1.0f, 0.90f, 0.24f),
+        glChairRgb = floatArrayOf(0.14f, 0.10f, 0.22f),
+        glShininess = 96f,
+        glMetallic = 0.84f
+    )
+    RobotSkin.GUNDAM_RX -> RobotStyle(
+        previewPrimary = Color(0xFFF8FAFC),
+        previewSecondary = Color(0xFF1D4ED8),
+        previewVisor = Color(0xFFEF4444),
+        glPrimaryRgb = floatArrayOf(0.95f, 0.96f, 0.98f),
+        glSecondaryRgb = floatArrayOf(0.12f, 0.32f, 0.84f),
+        glVisorRgb = floatArrayOf(0.98f, 0.82f, 0.16f),
+        glChairRgb = floatArrayOf(0.18f, 0.22f, 0.30f),
+        glShininess = 92f,
+        glMetallic = 0.75f
+    )
+    RobotSkin.SHINOBI_DROID -> RobotStyle(
+        previewPrimary = Color(0xFF18181B),
+        previewSecondary = Color(0xFFF97316),
+        previewVisor = Color(0xFF38BDF8),
+        glPrimaryRgb = floatArrayOf(0.10f, 0.10f, 0.12f),
+        glSecondaryRgb = floatArrayOf(0.96f, 0.45f, 0.10f),
+        glVisorRgb = floatArrayOf(0.24f, 0.76f, 1.0f),
+        glChairRgb = floatArrayOf(0.12f, 0.12f, 0.14f),
+        glShininess = 86f,
+        glMetallic = 0.80f
+    )
+    RobotSkin.KITSUNE_MECHA -> RobotStyle(
+        previewPrimary = Color(0xFFFDF2F8),
+        previewSecondary = Color(0xFFDC2626),
+        previewVisor = Color(0xFFFB7185),
+        glPrimaryRgb = floatArrayOf(0.98f, 0.94f, 0.96f),
+        glSecondaryRgb = floatArrayOf(0.86f, 0.16f, 0.16f),
+        glVisorRgb = floatArrayOf(1.0f, 0.46f, 0.56f),
+        glChairRgb = floatArrayOf(0.28f, 0.14f, 0.16f),
+        glShininess = 90f,
+        glMetallic = 0.68f
+    )
+    RobotSkin.AKATSUKI_BOT -> RobotStyle(
+        previewPrimary = Color(0xFF0A0A0F),
+        previewSecondary = Color(0xFFDC2626),
+        previewVisor = Color(0xFFEF4444),
+        glPrimaryRgb = floatArrayOf(0.05f, 0.05f, 0.08f),
+        glSecondaryRgb = floatArrayOf(0.86f, 0.14f, 0.14f),
+        glVisorRgb = floatArrayOf(1.0f, 0.22f, 0.22f),
+        glChairRgb = floatArrayOf(0.10f, 0.06f, 0.08f),
+        glShininess = 92f,
+        glMetallic = 0.86f
+    )
+}
+
+/** Stylized HD 3D Commander entity skin */
+data class CommanderStyle(
+    val previewCoat: Color,
+    val previewTrim: Color,
+    val previewAccent: Color,
+    val glCoatRgb: FloatArray,
+    val glSecondaryRgb: FloatArray,
+    val glSkinRgb: FloatArray,
+    val glHairRgb: FloatArray,
+    val glTrimRgb: FloatArray,
+    val glVisorRgb: FloatArray,
+    val glChairRgb: FloatArray,
+    val glCapeRgb: FloatArray,
+    val glShininess: Float = 42f,
+    val glMetallic: Float = 0.35f
+)
+
+fun commanderStyleFor(skin: CommanderSkin): CommanderStyle = when (skin) {
+    CommanderSkin.ADMIRAL_CYAN -> CommanderStyle(
+        previewCoat = Color(0xFF1E3A5F),
+        previewTrim = Color(0xFF71C7E8),
+        previewAccent = Color(0xFFE5C17B),
+        glCoatRgb = floatArrayOf(0.12f, 0.24f, 0.40f),
+        glSecondaryRgb = floatArrayOf(0.08f, 0.14f, 0.22f),
+        glSkinRgb = floatArrayOf(0.90f, 0.72f, 0.58f),
+        glHairRgb = floatArrayOf(0.18f, 0.14f, 0.12f),
+        glTrimRgb = floatArrayOf(0.88f, 0.76f, 0.46f),
+        glVisorRgb = floatArrayOf(0.32f, 0.82f, 0.98f),
+        glChairRgb = floatArrayOf(0.18f, 0.16f, 0.20f),
+        glCapeRgb = floatArrayOf(0.09f, 0.20f, 0.34f)
+    )
+    CommanderSkin.GOLDEN_GENERAL -> CommanderStyle(
+        previewCoat = Color(0xFF4A2E14),
+        previewTrim = Color(0xFFF3C65D),
+        previewAccent = Color(0xFFFAF3E0),
+        glCoatRgb = floatArrayOf(0.32f, 0.20f, 0.09f),
+        glSecondaryRgb = floatArrayOf(0.18f, 0.12f, 0.06f),
+        glSkinRgb = floatArrayOf(0.86f, 0.67f, 0.53f),
+        glHairRgb = floatArrayOf(0.35f, 0.24f, 0.14f),
+        glTrimRgb = floatArrayOf(0.96f, 0.78f, 0.32f),
+        glVisorRgb = floatArrayOf(1.0f, 0.88f, 0.45f),
+        glChairRgb = floatArrayOf(0.28f, 0.12f, 0.11f),
+        glCapeRgb = floatArrayOf(0.55f, 0.14f, 0.14f),
+        glShininess = 62f,
+        glMetallic = 0.55f
+    )
+    CommanderSkin.SHADOW_TACTICIAN -> CommanderStyle(
+        previewCoat = Color(0xFF1F242D),
+        previewTrim = Color(0xFF64748B),
+        previewAccent = Color(0xFF38BDF8),
+        glCoatRgb = floatArrayOf(0.14f, 0.16f, 0.20f),
+        glSecondaryRgb = floatArrayOf(0.08f, 0.09f, 0.12f),
+        glSkinRgb = floatArrayOf(0.85f, 0.69f, 0.57f),
+        glHairRgb = floatArrayOf(0.10f, 0.10f, 0.12f),
+        glTrimRgb = floatArrayOf(0.45f, 0.52f, 0.62f),
+        glVisorRgb = floatArrayOf(0.24f, 0.75f, 0.98f),
+        glChairRgb = floatArrayOf(0.11f, 0.12f, 0.15f),
+        glCapeRgb = floatArrayOf(0.10f, 0.11f, 0.15f)
+    )
+    CommanderSkin.CRIMSON_RONIN -> CommanderStyle(
+        previewCoat = Color(0xFF7F1D1D),
+        previewTrim = Color(0xFFF59E0B),
+        previewAccent = Color(0xFF1C1917),
+        glCoatRgb = floatArrayOf(0.54f, 0.12f, 0.12f),
+        glSecondaryRgb = floatArrayOf(0.14f, 0.12f, 0.11f),
+        glSkinRgb = floatArrayOf(0.88f, 0.71f, 0.56f),
+        glHairRgb = floatArrayOf(0.09f, 0.08f, 0.09f),
+        glTrimRgb = floatArrayOf(0.95f, 0.66f, 0.16f),
+        glVisorRgb = floatArrayOf(0.98f, 0.42f, 0.24f),
+        glChairRgb = floatArrayOf(0.20f, 0.11f, 0.10f),
+        glCapeRgb = floatArrayOf(0.40f, 0.08f, 0.09f)
+    )
+    CommanderSkin.EMERALD_DUKE -> CommanderStyle(
+        previewCoat = Color(0xFF064E3B),
+        previewTrim = Color(0xFFD4AF37),
+        previewAccent = Color(0xFF34D399),
+        glCoatRgb = floatArrayOf(0.06f, 0.34f, 0.26f),
+        glSecondaryRgb = floatArrayOf(0.05f, 0.18f, 0.14f),
+        glSkinRgb = floatArrayOf(0.88f, 0.72f, 0.59f),
+        glHairRgb = floatArrayOf(0.22f, 0.16f, 0.11f),
+        glTrimRgb = floatArrayOf(0.84f, 0.70f, 0.28f),
+        glVisorRgb = floatArrayOf(0.22f, 0.88f, 0.64f),
+        glChairRgb = floatArrayOf(0.14f, 0.19f, 0.16f),
+        glCapeRgb = floatArrayOf(0.04f, 0.24f, 0.18f)
+    )
+    CommanderSkin.ROYAL_VALKYRIE -> CommanderStyle(
+        previewCoat = Color(0xFF4C1D95),
+        previewTrim = Color(0xFFE879F9),
+        previewAccent = Color(0xFFFDE68A),
+        glCoatRgb = floatArrayOf(0.32f, 0.14f, 0.60f),
+        glSecondaryRgb = floatArrayOf(0.18f, 0.09f, 0.34f),
+        glSkinRgb = floatArrayOf(0.92f, 0.77f, 0.66f),
+        glHairRgb = floatArrayOf(0.88f, 0.82f, 0.94f),
+        glTrimRgb = floatArrayOf(0.92f, 0.52f, 0.98f),
+        glVisorRgb = floatArrayOf(0.98f, 0.56f, 0.96f),
+        glChairRgb = floatArrayOf(0.22f, 0.14f, 0.30f),
+        glCapeRgb = floatArrayOf(0.28f, 0.09f, 0.48f),
+        glShininess = 56f
+    )
+    CommanderSkin.CYBER_CAPTAIN -> CommanderStyle(
+        previewCoat = Color(0xFF0F172A),
+        previewTrim = Color(0xFF22D3EE),
+        previewAccent = Color(0xFFF43F5E),
+        glCoatRgb = floatArrayOf(0.10f, 0.15f, 0.24f),
+        glSecondaryRgb = floatArrayOf(0.05f, 0.08f, 0.14f),
+        glSkinRgb = floatArrayOf(0.86f, 0.69f, 0.57f),
+        glHairRgb = floatArrayOf(0.14f, 0.45f, 0.62f),
+        glTrimRgb = floatArrayOf(0.14f, 0.85f, 0.95f),
+        glVisorRgb = floatArrayOf(0.14f, 0.92f, 1.0f),
+        glChairRgb = floatArrayOf(0.08f, 0.12f, 0.20f),
+        glCapeRgb = floatArrayOf(0.12f, 0.26f, 0.38f),
+        glShininess = 74f,
+        glMetallic = 0.68f
+    )
+    CommanderSkin.ARCTIC_MARSHAL -> CommanderStyle(
+        previewCoat = Color(0xFFE2E8F0),
+        previewTrim = Color(0xFF0EA5E9),
+        previewAccent = Color(0xFF334155),
+        glCoatRgb = floatArrayOf(0.88f, 0.91f, 0.95f),
+        glSecondaryRgb = floatArrayOf(0.26f, 0.34f, 0.44f),
+        glSkinRgb = floatArrayOf(0.92f, 0.78f, 0.68f),
+        glHairRgb = floatArrayOf(0.68f, 0.74f, 0.82f),
+        glTrimRgb = floatArrayOf(0.14f, 0.66f, 0.92f),
+        glVisorRgb = floatArrayOf(0.45f, 0.88f, 1.0f),
+        glChairRgb = floatArrayOf(0.22f, 0.28f, 0.36f),
+        glCapeRgb = floatArrayOf(0.68f, 0.78f, 0.88f),
+        glShininess = 48f
+    )
+    CommanderSkin.VOLCANIC_LORD -> CommanderStyle(
+        previewCoat = Color(0xFF291D1A),
+        previewTrim = Color(0xFFEA580C),
+        previewAccent = Color(0xFFFACC15),
+        glCoatRgb = floatArrayOf(0.18f, 0.13f, 0.11f),
+        glSecondaryRgb = floatArrayOf(0.10f, 0.08f, 0.07f),
+        glSkinRgb = floatArrayOf(0.76f, 0.56f, 0.43f),
+        glHairRgb = floatArrayOf(0.12f, 0.08f, 0.07f),
+        glTrimRgb = floatArrayOf(0.95f, 0.38f, 0.08f),
+        glVisorRgb = floatArrayOf(1.0f, 0.62f, 0.12f),
+        glChairRgb = floatArrayOf(0.18f, 0.11f, 0.09f),
+        glCapeRgb = floatArrayOf(0.56f, 0.16f, 0.06f),
+        glShininess = 60f,
+        glMetallic = 0.52f
+    )
+    CommanderSkin.CLASSIC_GM -> CommanderStyle(
+        previewCoat = Color(0xFF27272A),
+        previewTrim = Color(0xFFE4E4E7),
+        previewAccent = Color(0xFFDC2626),
+        glCoatRgb = floatArrayOf(0.17f, 0.17f, 0.19f),
+        glSecondaryRgb = floatArrayOf(0.10f, 0.10f, 0.12f),
+        glSkinRgb = floatArrayOf(0.89f, 0.72f, 0.58f),
+        glHairRgb = floatArrayOf(0.26f, 0.22f, 0.20f),
+        glTrimRgb = floatArrayOf(0.90f, 0.90f, 0.92f),
+        glVisorRgb = floatArrayOf(0.86f, 0.24f, 0.24f),
+        glChairRgb = floatArrayOf(0.20f, 0.15f, 0.12f),
+        glCapeRgb = floatArrayOf(0.14f, 0.14f, 0.16f),
+        glShininess = 30f,
+        glMetallic = 0.18f
+    )
+    CommanderSkin.ROSE_EMPRESS -> CommanderStyle(
+        previewCoat = Color(0xFF9D174D),
+        previewTrim = Color(0xFFFBCFE8),
+        previewAccent = Color(0xFFFBBF24),
+        glCoatRgb = floatArrayOf(0.62f, 0.10f, 0.30f),
+        glSecondaryRgb = floatArrayOf(0.32f, 0.08f, 0.18f),
+        glSkinRgb = floatArrayOf(0.94f, 0.79f, 0.68f),
+        glHairRgb = floatArrayOf(0.24f, 0.10f, 0.14f),
+        glTrimRgb = floatArrayOf(0.98f, 0.80f, 0.42f),
+        glVisorRgb = floatArrayOf(1.0f, 0.52f, 0.76f),
+        glChairRgb = floatArrayOf(0.28f, 0.12f, 0.20f),
+        glCapeRgb = floatArrayOf(0.46f, 0.08f, 0.24f),
+        glShininess = 56f,
+        glMetallic = 0.38f
+    )
+    CommanderSkin.SAKURA_QUEEN -> CommanderStyle(
+        previewCoat = Color(0xFFFCE7F3),
+        previewTrim = Color(0xFFEC4899),
+        previewAccent = Color(0xFFFDE68A),
+        glCoatRgb = floatArrayOf(0.96f, 0.86f, 0.92f),
+        glSecondaryRgb = floatArrayOf(0.56f, 0.22f, 0.38f),
+        glSkinRgb = floatArrayOf(0.95f, 0.81f, 0.70f),
+        glHairRgb = floatArrayOf(0.96f, 0.62f, 0.76f),
+        glTrimRgb = floatArrayOf(0.94f, 0.32f, 0.60f),
+        glVisorRgb = floatArrayOf(0.98f, 0.46f, 0.72f),
+        glChairRgb = floatArrayOf(0.34f, 0.20f, 0.26f),
+        glCapeRgb = floatArrayOf(0.92f, 0.70f, 0.80f),
+        glShininess = 62f,
+        glMetallic = 0.32f
+    )
+    CommanderSkin.MIDNIGHT_DUCHESS -> CommanderStyle(
+        previewCoat = Color(0xFF1E1B4B),
+        previewTrim = Color(0xFFC084FC),
+        previewAccent = Color(0xFFE2E8F0),
+        glCoatRgb = floatArrayOf(0.14f, 0.12f, 0.32f),
+        glSecondaryRgb = floatArrayOf(0.08f, 0.07f, 0.18f),
+        glSkinRgb = floatArrayOf(0.92f, 0.78f, 0.68f),
+        glHairRgb = floatArrayOf(0.12f, 0.10f, 0.26f),
+        glTrimRgb = floatArrayOf(0.76f, 0.54f, 0.98f),
+        glVisorRgb = floatArrayOf(0.84f, 0.62f, 1.0f),
+        glChairRgb = floatArrayOf(0.14f, 0.12f, 0.24f),
+        glCapeRgb = floatArrayOf(0.24f, 0.10f, 0.40f),
+        glShininess = 64f,
+        glMetallic = 0.48f
+    )
+    CommanderSkin.CELESTIAL_ORACLE -> CommanderStyle(
+        previewCoat = Color(0xFFF0F9FF),
+        previewTrim = Color(0xFFFBBF24),
+        previewAccent = Color(0xFF38BDF8),
+        glCoatRgb = floatArrayOf(0.92f, 0.96f, 0.99f),
+        glSecondaryRgb = floatArrayOf(0.16f, 0.38f, 0.60f),
+        glSkinRgb = floatArrayOf(0.92f, 0.77f, 0.66f),
+        glHairRgb = floatArrayOf(0.94f, 0.92f, 0.86f),
+        glTrimRgb = floatArrayOf(0.96f, 0.76f, 0.26f),
+        glVisorRgb = floatArrayOf(0.28f, 0.82f, 1.0f),
+        glChairRgb = floatArrayOf(0.20f, 0.30f, 0.42f),
+        glCapeRgb = floatArrayOf(0.62f, 0.82f, 0.98f),
+        glShininess = 72f,
+        glMetallic = 0.52f
+    )
+    CommanderSkin.SOLAR_SHOGUN -> CommanderStyle(
+        previewCoat = Color(0xFFB45309),
+        previewTrim = Color(0xFFFEF08A),
+        previewAccent = Color(0xFFDC2626),
+        glCoatRgb = floatArrayOf(0.70f, 0.32f, 0.06f),
+        glSecondaryRgb = floatArrayOf(0.28f, 0.12f, 0.04f),
+        glSkinRgb = floatArrayOf(0.86f, 0.68f, 0.54f),
+        glHairRgb = floatArrayOf(0.10f, 0.08f, 0.07f),
+        glTrimRgb = floatArrayOf(0.98f, 0.88f, 0.40f),
+        glVisorRgb = floatArrayOf(1.0f, 0.74f, 0.18f),
+        glChairRgb = floatArrayOf(0.26f, 0.14f, 0.08f),
+        glCapeRgb = floatArrayOf(0.60f, 0.14f, 0.08f),
+        glShininess = 66f,
+        glMetallic = 0.58f
+    )
+    CommanderSkin.TITAN_WARLORD -> CommanderStyle(
+        previewCoat = Color(0xFF334155),
+        previewTrim = Color(0xFFF97316),
+        previewAccent = Color(0xFF94A3B8),
+        glCoatRgb = floatArrayOf(0.22f, 0.27f, 0.34f),
+        glSecondaryRgb = floatArrayOf(0.12f, 0.15f, 0.20f),
+        glSkinRgb = floatArrayOf(0.80f, 0.62f, 0.48f),
+        glHairRgb = floatArrayOf(0.18f, 0.16f, 0.15f),
+        glTrimRgb = floatArrayOf(0.96f, 0.46f, 0.12f),
+        glVisorRgb = floatArrayOf(1.0f, 0.56f, 0.18f),
+        glChairRgb = floatArrayOf(0.16f, 0.18f, 0.22f),
+        glCapeRgb = floatArrayOf(0.16f, 0.20f, 0.26f),
+        glShininess = 70f,
+        glMetallic = 0.64f
+    )
+    CommanderSkin.NEON_PHANTOM -> CommanderStyle(
+        previewCoat = Color(0xFF090D16),
+        previewTrim = Color(0xFFA3E635),
+        previewAccent = Color(0xFF22D3EE),
+        glCoatRgb = floatArrayOf(0.06f, 0.08f, 0.13f),
+        glSecondaryRgb = floatArrayOf(0.04f, 0.05f, 0.09f),
+        glSkinRgb = floatArrayOf(0.88f, 0.72f, 0.59f),
+        glHairRgb = floatArrayOf(0.20f, 0.80f, 0.60f),
+        glTrimRgb = floatArrayOf(0.64f, 0.94f, 0.22f),
+        glVisorRgb = floatArrayOf(0.16f, 0.92f, 1.0f),
+        glChairRgb = floatArrayOf(0.07f, 0.10f, 0.14f),
+        glCapeRgb = floatArrayOf(0.08f, 0.22f, 0.18f),
+        glShininess = 86f,
+        glMetallic = 0.75f
+    )
+    CommanderSkin.JADE_SOVEREIGN -> CommanderStyle(
+        previewCoat = Color(0xFF115E59),
+        previewTrim = Color(0xFFF3C65D),
+        previewAccent = Color(0xFF5EEAD4),
+        glCoatRgb = floatArrayOf(0.08f, 0.38f, 0.36f),
+        glSecondaryRgb = floatArrayOf(0.05f, 0.20f, 0.19f),
+        glSkinRgb = floatArrayOf(0.90f, 0.74f, 0.60f),
+        glHairRgb = floatArrayOf(0.09f, 0.10f, 0.10f),
+        glTrimRgb = floatArrayOf(0.95f, 0.78f, 0.36f),
+        glVisorRgb = floatArrayOf(0.36f, 0.94f, 0.84f),
+        glChairRgb = floatArrayOf(0.12f, 0.22f, 0.20f),
+        glCapeRgb = floatArrayOf(0.05f, 0.26f, 0.24f),
+        glShininess = 58f,
+        glMetallic = 0.45f
+    )
+    CommanderSkin.PEARL_MONARCH -> CommanderStyle(
+        previewCoat = Color(0xFFF8FAFC),
+        previewTrim = Color(0xFFC59B27),
+        previewAccent = Color(0xFFE11D48),
+        glCoatRgb = floatArrayOf(0.96f, 0.97f, 0.99f),
+        glSecondaryRgb = floatArrayOf(0.30f, 0.33f, 0.38f),
+        glSkinRgb = floatArrayOf(0.93f, 0.78f, 0.67f),
+        glHairRgb = floatArrayOf(0.45f, 0.32f, 0.20f),
+        glTrimRgb = floatArrayOf(0.84f, 0.66f, 0.20f),
+        glVisorRgb = floatArrayOf(0.92f, 0.20f, 0.34f),
+        glChairRgb = floatArrayOf(0.26f, 0.22f, 0.20f),
+        glCapeRgb = floatArrayOf(0.68f, 0.14f, 0.22f),
+        glShininess = 70f,
+        glMetallic = 0.42f
+    )
+    CommanderSkin.OBSIDIAN_KING -> CommanderStyle(
+        previewCoat = Color(0xFF0C0A09),
+        previewTrim = Color(0xFFD97706),
+        previewAccent = Color(0xFFEF4444),
+        glCoatRgb = floatArrayOf(0.08f, 0.07f, 0.06f),
+        glSecondaryRgb = floatArrayOf(0.05f, 0.04f, 0.04f),
+        glSkinRgb = floatArrayOf(0.82f, 0.64f, 0.50f),
+        glHairRgb = floatArrayOf(0.08f, 0.07f, 0.07f),
+        glTrimRgb = floatArrayOf(0.88f, 0.54f, 0.12f),
+        glVisorRgb = floatArrayOf(0.98f, 0.26f, 0.26f),
+        glChairRgb = floatArrayOf(0.14f, 0.10f, 0.08f),
+        glCapeRgb = floatArrayOf(0.38f, 0.08f, 0.08f),
+        glShininess = 78f,
+        glMetallic = 0.68f
+    )
+    // V10.0 Karakter Khas Indonesia
+    CommanderSkin.BATIK_SULTAN -> CommanderStyle(
+        previewCoat = Color(0xFF5C3A21),
+        previewTrim = Color(0xFFD4AF37),
+        previewAccent = Color(0xFFF59E0B),
+        glCoatRgb = floatArrayOf(0.38f, 0.24f, 0.13f),
+        glSecondaryRgb = floatArrayOf(0.18f, 0.11f, 0.06f),
+        glSkinRgb = floatArrayOf(0.78f, 0.59f, 0.44f),
+        glHairRgb = floatArrayOf(0.08f, 0.07f, 0.07f),
+        glTrimRgb = floatArrayOf(0.88f, 0.72f, 0.26f),
+        glVisorRgb = floatArrayOf(0.96f, 0.72f, 0.24f),
+        glChairRgb = floatArrayOf(0.24f, 0.15f, 0.09f),
+        glCapeRgb = floatArrayOf(0.46f, 0.28f, 0.12f),
+        glShininess = 46f,
+        glMetallic = 0.34f
+    )
+    CommanderSkin.PEJUANG_MERDEKA -> CommanderStyle(
+        previewCoat = Color(0xFFDC2626),
+        previewTrim = Color(0xFFF8FAFC),
+        previewAccent = Color(0xFFFACC15),
+        glCoatRgb = floatArrayOf(0.82f, 0.14f, 0.14f),
+        glSecondaryRgb = floatArrayOf(0.95f, 0.95f, 0.96f),
+        glSkinRgb = floatArrayOf(0.80f, 0.61f, 0.46f),
+        glHairRgb = floatArrayOf(0.09f, 0.08f, 0.08f),
+        glTrimRgb = floatArrayOf(0.96f, 0.80f, 0.28f),
+        glVisorRgb = floatArrayOf(1.0f, 0.86f, 0.32f),
+        glChairRgb = floatArrayOf(0.26f, 0.10f, 0.10f),
+        glCapeRgb = floatArrayOf(0.92f, 0.92f, 0.94f),
+        glShininess = 50f,
+        glMetallic = 0.35f
+    )
+    CommanderSkin.PENDEKAR_NUSANTARA -> CommanderStyle(
+        previewCoat = Color(0xFF18181B),
+        previewTrim = Color(0xFFF59E0B),
+        previewAccent = Color(0xFFEF4444),
+        glCoatRgb = floatArrayOf(0.11f, 0.11f, 0.13f),
+        glSecondaryRgb = floatArrayOf(0.07f, 0.06f, 0.07f),
+        glSkinRgb = floatArrayOf(0.76f, 0.57f, 0.42f),
+        glHairRgb = floatArrayOf(0.08f, 0.08f, 0.09f),
+        glTrimRgb = floatArrayOf(0.94f, 0.64f, 0.14f),
+        glVisorRgb = floatArrayOf(0.98f, 0.32f, 0.24f),
+        glChairRgb = floatArrayOf(0.16f, 0.12f, 0.10f),
+        glCapeRgb = floatArrayOf(0.62f, 0.12f, 0.12f),
+        glShininess = 48f,
+        glMetallic = 0.30f
+    )
+    CommanderSkin.KANG_WARKOP -> CommanderStyle(
+        previewCoat = Color(0xFF1D4ED8),
+        previewTrim = Color(0xFFFEF3C7),
+        previewAccent = Color(0xFFF59E0B),
+        glCoatRgb = floatArrayOf(0.14f, 0.34f, 0.78f),
+        glSecondaryRgb = floatArrayOf(0.24f, 0.18f, 0.14f),
+        glSkinRgb = floatArrayOf(0.78f, 0.60f, 0.45f),
+        glHairRgb = floatArrayOf(0.09f, 0.08f, 0.07f),
+        glTrimRgb = floatArrayOf(0.96f, 0.90f, 0.74f),
+        glVisorRgb = floatArrayOf(0.98f, 0.72f, 0.26f),
+        glChairRgb = floatArrayOf(0.32f, 0.22f, 0.14f),
+        glCapeRgb = floatArrayOf(0.12f, 0.28f, 0.58f),
+        glShininess = 28f,
+        glMetallic = 0.12f
+    )
+    CommanderSkin.ABANG_OJOL -> CommanderStyle(
+        previewCoat = Color(0xFF16A34A),
+        previewTrim = Color(0xFF18181B),
+        previewAccent = Color(0xFF86EFAC),
+        glCoatRgb = floatArrayOf(0.10f, 0.64f, 0.28f),
+        glSecondaryRgb = floatArrayOf(0.10f, 0.10f, 0.12f),
+        glSkinRgb = floatArrayOf(0.77f, 0.58f, 0.44f),
+        glHairRgb = floatArrayOf(0.08f, 0.08f, 0.08f),
+        glTrimRgb = floatArrayOf(0.12f, 0.12f, 0.14f),
+        glVisorRgb = floatArrayOf(0.56f, 0.98f, 0.68f),
+        glChairRgb = floatArrayOf(0.12f, 0.22f, 0.14f),
+        glCapeRgb = floatArrayOf(0.08f, 0.46f, 0.20f),
+        glShininess = 36f,
+        glMetallic = 0.20f
+    )
+    CommanderSkin.PUTRI_KEBAYA -> CommanderStyle(
+        previewCoat = Color(0xFF881337),
+        previewTrim = Color(0xFFFDE68A),
+        previewAccent = Color(0xFFFB7185),
+        glCoatRgb = floatArrayOf(0.54f, 0.08f, 0.22f),
+        glSecondaryRgb = floatArrayOf(0.38f, 0.22f, 0.12f),
+        glSkinRgb = floatArrayOf(0.86f, 0.68f, 0.54f),
+        glHairRgb = floatArrayOf(0.10f, 0.08f, 0.08f),
+        glTrimRgb = floatArrayOf(0.98f, 0.88f, 0.52f),
+        glVisorRgb = floatArrayOf(1.0f, 0.52f, 0.64f),
+        glChairRgb = floatArrayOf(0.30f, 0.14f, 0.18f),
+        glCapeRgb = floatArrayOf(0.82f, 0.62f, 0.24f),
+        glShininess = 54f,
+        glMetallic = 0.36f
+    )
+    CommanderSkin.GADIS_BATIK_INDIGO -> CommanderStyle(
+        previewCoat = Color(0xFF1E3A8A),
+        previewTrim = Color(0xFFFBBF24),
+        previewAccent = Color(0xFFE0F2FE),
+        glCoatRgb = floatArrayOf(0.12f, 0.24f, 0.56f),
+        glSecondaryRgb = floatArrayOf(0.09f, 0.15f, 0.34f),
+        glSkinRgb = floatArrayOf(0.86f, 0.69f, 0.55f),
+        glHairRgb = floatArrayOf(0.09f, 0.08f, 0.10f),
+        glTrimRgb = floatArrayOf(0.96f, 0.76f, 0.22f),
+        glVisorRgb = floatArrayOf(0.76f, 0.90f, 1.0f),
+        glChairRgb = floatArrayOf(0.16f, 0.20f, 0.32f),
+        glCapeRgb = floatArrayOf(0.78f, 0.66f, 0.42f),
+        glShininess = 50f,
+        glMetallic = 0.32f
+    )
+    CommanderSkin.JURAGAN_KOPI -> CommanderStyle(
+        previewCoat = Color(0xFF451A03),
+        previewTrim = Color(0xFFFDE68A),
+        previewAccent = Color(0xFFD97706),
+        glCoatRgb = floatArrayOf(0.28f, 0.14f, 0.06f),
+        glSecondaryRgb = floatArrayOf(0.88f, 0.84f, 0.76f),
+        glSkinRgb = floatArrayOf(0.82f, 0.64f, 0.49f),
+        glHairRgb = floatArrayOf(0.14f, 0.10f, 0.08f),
+        glTrimRgb = floatArrayOf(0.94f, 0.84f, 0.58f),
+        glVisorRgb = floatArrayOf(0.92f, 0.58f, 0.18f),
+        glChairRgb = floatArrayOf(0.26f, 0.18f, 0.12f),
+        glCapeRgb = floatArrayOf(0.42f, 0.24f, 0.12f),
+        glShininess = 32f,
+        glMetallic = 0.18f
+    )
+    // V10.0 Karakter Anime Jepang
+    CommanderSkin.ANIME_SHINOBI -> CommanderStyle(
+        previewCoat = Color(0xFFEA580C),
+        previewTrim = Color(0xFF18181B),
+        previewAccent = Color(0xFF38BDF8),
+        glCoatRgb = floatArrayOf(0.94f, 0.36f, 0.06f),
+        glSecondaryRgb = floatArrayOf(0.11f, 0.11f, 0.14f),
+        glSkinRgb = floatArrayOf(0.95f, 0.80f, 0.68f),
+        glHairRgb = floatArrayOf(0.98f, 0.82f, 0.22f),
+        glTrimRgb = floatArrayOf(0.22f, 0.26f, 0.34f),
+        glVisorRgb = floatArrayOf(0.22f, 0.78f, 1.0f),
+        glChairRgb = floatArrayOf(0.20f, 0.13f, 0.08f),
+        glCapeRgb = floatArrayOf(0.94f, 0.42f, 0.10f),
+        glShininess = 46f,
+        glMetallic = 0.24f
+    )
+    CommanderSkin.ANIME_SOLO_HUNTER -> CommanderStyle(
+        previewCoat = Color(0xFF0F172A),
+        previewTrim = Color(0xFF8B5CF6),
+        previewAccent = Color(0xFF38BDF8),
+        glCoatRgb = floatArrayOf(0.07f, 0.09f, 0.16f),
+        glSecondaryRgb = floatArrayOf(0.04f, 0.05f, 0.10f),
+        glSkinRgb = floatArrayOf(0.94f, 0.82f, 0.72f),
+        glHairRgb = floatArrayOf(0.07f, 0.08f, 0.14f),
+        glTrimRgb = floatArrayOf(0.56f, 0.36f, 0.98f),
+        glVisorRgb = floatArrayOf(0.28f, 0.82f, 1.0f),
+        glChairRgb = floatArrayOf(0.10f, 0.09f, 0.18f),
+        glCapeRgb = floatArrayOf(0.12f, 0.10f, 0.24f),
+        glShininess = 72f,
+        glMetallic = 0.56f
+    )
+    CommanderSkin.ANIME_SORCERER -> CommanderStyle(
+        previewCoat = Color(0xFF1E293B),
+        previewTrim = Color(0xFF38BDF8),
+        previewAccent = Color(0xFFF8FAFC),
+        glCoatRgb = floatArrayOf(0.12f, 0.16f, 0.24f),
+        glSecondaryRgb = floatArrayOf(0.07f, 0.09f, 0.15f),
+        glSkinRgb = floatArrayOf(0.96f, 0.84f, 0.76f),
+        glHairRgb = floatArrayOf(0.95f, 0.96f, 1.0f),
+        glTrimRgb = floatArrayOf(0.24f, 0.76f, 1.0f),
+        glVisorRgb = floatArrayOf(0.18f, 0.86f, 1.0f),
+        glChairRgb = floatArrayOf(0.12f, 0.16f, 0.26f),
+        glCapeRgb = floatArrayOf(0.10f, 0.14f, 0.22f),
+        glShininess = 60f,
+        glMetallic = 0.42f
+    )
+    CommanderSkin.ANIME_PIRATE_CAPTAIN -> CommanderStyle(
+        previewCoat = Color(0xFFB91C1C),
+        previewTrim = Color(0xFFFACC15),
+        previewAccent = Color(0xFF1D4ED8),
+        glCoatRgb = floatArrayOf(0.76f, 0.12f, 0.12f),
+        glSecondaryRgb = floatArrayOf(0.12f, 0.30f, 0.72f),
+        glSkinRgb = floatArrayOf(0.93f, 0.76f, 0.62f),
+        glHairRgb = floatArrayOf(0.08f, 0.08f, 0.09f),
+        glTrimRgb = floatArrayOf(0.98f, 0.82f, 0.20f),
+        glVisorRgb = floatArrayOf(1.0f, 0.88f, 0.36f),
+        glChairRgb = floatArrayOf(0.26f, 0.14f, 0.10f),
+        glCapeRgb = floatArrayOf(0.68f, 0.10f, 0.10f),
+        glShininess = 42f,
+        glMetallic = 0.22f
+    )
+    CommanderSkin.ANIME_SHINIGAMI -> CommanderStyle(
+        previewCoat = Color(0xFFF8FAFC),
+        previewTrim = Color(0xFFDC2626),
+        previewAccent = Color(0xFF18181B),
+        glCoatRgb = floatArrayOf(0.95f, 0.95f, 0.97f),
+        glSecondaryRgb = floatArrayOf(0.08f, 0.08f, 0.10f),
+        glSkinRgb = floatArrayOf(0.95f, 0.82f, 0.72f),
+        glHairRgb = floatArrayOf(0.10f, 0.09f, 0.11f),
+        glTrimRgb = floatArrayOf(0.86f, 0.16f, 0.16f),
+        glVisorRgb = floatArrayOf(0.96f, 0.28f, 0.28f),
+        glChairRgb = floatArrayOf(0.18f, 0.16f, 0.16f),
+        glCapeRgb = floatArrayOf(0.94f, 0.94f, 0.96f),
+        glShininess = 48f,
+        glMetallic = 0.26f
+    )
+    CommanderSkin.ANIME_MIKO_SHRINE -> CommanderStyle(
+        previewCoat = Color(0xFFFFFFFF),
+        previewTrim = Color(0xFFDC2626),
+        previewAccent = Color(0xFFFDE68A),
+        glCoatRgb = floatArrayOf(0.98f, 0.97f, 0.95f),
+        glSecondaryRgb = floatArrayOf(0.82f, 0.12f, 0.14f),
+        glSkinRgb = floatArrayOf(0.96f, 0.83f, 0.74f),
+        glHairRgb = floatArrayOf(0.10f, 0.08f, 0.10f),
+        glTrimRgb = floatArrayOf(0.88f, 0.14f, 0.16f),
+        glVisorRgb = floatArrayOf(0.98f, 0.42f, 0.46f),
+        glChairRgb = floatArrayOf(0.32f, 0.12f, 0.12f),
+        glCapeRgb = floatArrayOf(0.84f, 0.14f, 0.16f),
+        glShininess = 44f,
+        glMetallic = 0.20f
+    )
+    CommanderSkin.ANIME_SCHOOL_IDOL -> CommanderStyle(
+        previewCoat = Color(0xFF1D4ED8),
+        previewTrim = Color(0xFFF472B6),
+        previewAccent = Color(0xFFFEF08A),
+        glCoatRgb = floatArrayOf(0.14f, 0.30f, 0.76f),
+        glSecondaryRgb = floatArrayOf(0.96f, 0.96f, 0.98f),
+        glSkinRgb = floatArrayOf(0.96f, 0.83f, 0.74f),
+        glHairRgb = floatArrayOf(0.96f, 0.56f, 0.74f),
+        glTrimRgb = floatArrayOf(0.96f, 0.44f, 0.72f),
+        glVisorRgb = floatArrayOf(1.0f, 0.88f, 0.42f),
+        glChairRgb = floatArrayOf(0.24f, 0.20f, 0.34f),
+        glCapeRgb = floatArrayOf(0.96f, 0.62f, 0.80f),
+        glShininess = 52f,
+        glMetallic = 0.28f
+    )
+    CommanderSkin.ANIME_KITSUNE_MAIDEN -> CommanderStyle(
+        previewCoat = Color(0xFFFFF1F2),
+        previewTrim = Color(0xFFE11D48),
+        previewAccent = Color(0xFFFBBF24),
+        glCoatRgb = floatArrayOf(0.99f, 0.95f, 0.96f),
+        glSecondaryRgb = floatArrayOf(0.88f, 0.14f, 0.28f),
+        glSkinRgb = floatArrayOf(0.97f, 0.85f, 0.76f),
+        glHairRgb = floatArrayOf(0.98f, 0.92f, 0.94f),
+        glTrimRgb = floatArrayOf(0.92f, 0.18f, 0.28f),
+        glVisorRgb = floatArrayOf(1.0f, 0.76f, 0.24f),
+        glChairRgb = floatArrayOf(0.30f, 0.14f, 0.16f),
+        glCapeRgb = floatArrayOf(0.92f, 0.20f, 0.28f),
+        glShininess = 58f,
+        glMetallic = 0.30f
     )
 }

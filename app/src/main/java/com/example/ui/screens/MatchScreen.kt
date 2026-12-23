@@ -51,6 +51,8 @@ import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.ScreenLockLandscape
@@ -61,11 +63,28 @@ import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.TableRestaurant
 import androidx.compose.material.icons.rounded.ViewInAr
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.os.Build
+import android.provider.MediaStore
+import android.widget.Toast
+import androidx.compose.material.icons.rounded.PhotoCamera
+import com.example.audio.CharacterSpeaker
+import com.example.audio.CommentaryEvent
+import com.example.audio.SpeakerTarget
+import com.example.audio.commentaryLineFor
 import com.example.ai.BzoneCoach
 import com.example.ai.OnlineCoachUiState
+import com.example.core.model.CharacterEmote
+import com.example.core.model.CommentatorStyle
 import com.example.core.ui.ChessNotationFormatter
 import com.example.engine.ChessEngine
 import com.example.ui.components.ChessDictionarySheet
+import com.example.ui.components.SceneStudioSheet
+import kotlinx.coroutines.delay
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -174,8 +193,116 @@ fun MatchScreen(
     var showResignConfirm by remember { mutableStateOf(false) }
     var showCameraControls by remember { mutableStateOf(false) }
     var showOnlineCoachModal by remember { mutableStateOf(false) }
+    var showSceneStudio by remember { mutableStateOf(false) }
     var focusMode by remember { mutableStateOf(false) }
+    var photoMode by remember { mutableStateOf(false) }
     var glFallback2D by remember { mutableStateOf(false) }
+    val isFullscreenActive = focusMode || settings.fullscreenMode || photoMode
+
+    val context = LocalContext.current
+    val speaker = remember { CharacterSpeaker(context) }
+    DisposableEffect(Unit) {
+        onDispose { speaker.shutdown() }
+    }
+    var speechBubbleText by remember { mutableStateOf<String?>(null) }
+    var speechBubbleSpeaker by remember { mutableStateOf(SpeakerTarget.COMMANDER) }
+    var speechSeq by remember { mutableStateOf(0) }
+    val robotSpeaking = speechBubbleText != null && speechBubbleSpeaker == SpeakerTarget.ROBOT
+    val commanderSpeaking = speechBubbleText != null && speechBubbleSpeaker == SpeakerTarget.COMMANDER
+
+    fun sayLine(text: String, target: SpeakerTarget) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        speechBubbleSpeaker = target
+        speechBubbleText = clean
+        speechSeq++
+        if (settings.characterVoiceEnabled) {
+            val gender = if (target == SpeakerTarget.COMMANDER) settings.commanderGender else settings.robotGender
+            speaker.speak(clean, target, s.isIndonesian, gender)
+        }
+    }
+
+    LaunchedEffect(speechSeq) {
+        if (speechBubbleText != null) {
+            delay(3600L)
+            speechBubbleText = null
+        }
+    }
+
+    val cameraControllerRef = remember { arrayOf<Camera3DController?>(null) }
+
+    LaunchedEffect(gs.history.size, settings.autoIntroHandshake) {
+        if (gs.history.isEmpty() && settings.autoIntroHandshake && !glFallback2D && uiState.renderMode == RenderMode.MODE_3D) {
+            delay(350L)
+            onUpdateSettings {
+                it.copy(
+                    commanderEmote = CharacterEmote.HANDSHAKE,
+                    robotEmote = CharacterEmote.HANDSHAKE
+                )
+            }
+            cameraControllerRef[0]?.focusSide()
+            val intro = commentaryLineFor(CommentaryEvent.INTRO, settings.commentatorStyle, s.isIndonesian)
+                ?: if (s.isIndonesian) "Salam sportivitas! Selamat bertanding!" else "Good game! Let's shake hands!"
+            sayLine(intro, SpeakerTarget.COMMANDER)
+        }
+    }
+
+    LaunchedEffect(gs.status, gs.history.size, settings.autoCharacterBanter, settings.commentatorStyle, settings.cinematicCamera) {
+        val last = gs.lastMove()
+        when (val st = gs.status) {
+            is GameStatus.Check -> {
+                if (settings.cinematicCamera && !photoMode) {
+                    cameraControllerRef[0]?.focusSide()
+                }
+                if (settings.autoCharacterBanter || settings.commentatorStyle != CommentatorStyle.OFF) {
+                    val cLine = commentaryLineFor(CommentaryEvent.CHECK, settings.commentatorStyle, s.isIndonesian)
+                    val msg = cLine ?: if (st.side == uiState.playerSide) {
+                        if (s.isIndonesian) "Skak! Hati-hati rajamu!" else "Check! Watch your king!"
+                    } else {
+                        if (s.isIndonesian) "Skak! Langkah tajam Commander!" else "Check! Sharp move Commander!"
+                    }
+                    sayLine(msg, if (st.side == uiState.playerSide) SpeakerTarget.ROBOT else SpeakerTarget.COMMANDER)
+                }
+            }
+            is GameStatus.Checkmate -> {
+                if (settings.autoCharacterBanter || settings.commentatorStyle != CommentatorStyle.OFF) {
+                    val won = st.winner == uiState.playerSide
+                    val cLine = commentaryLineFor(CommentaryEvent.CHECKMATE, settings.commentatorStyle, s.isIndonesian)
+                    val msg = cLine ?: if (won) {
+                        if (s.isIndonesian) "Skakmat! Pertandingan hebat!" else "Checkmate! Great match!"
+                    } else {
+                        if (s.isIndonesian) "Skakmat! Terima kasih sudah bermain." else "Checkmate! Good game!"
+                    }
+                    sayLine(msg, if (won) SpeakerTarget.COMMANDER else SpeakerTarget.ROBOT)
+                }
+            }
+            is GameStatus.Draw -> {
+                if (settings.commentatorStyle != CommentatorStyle.OFF) {
+                    commentaryLineFor(CommentaryEvent.DRAW, settings.commentatorStyle, s.isIndonesian)?.let {
+                        sayLine(it, SpeakerTarget.COMMANDER)
+                    }
+                }
+            }
+            else -> {
+                if (last != null && settings.commentatorStyle != CommentatorStyle.OFF) {
+                    when {
+                        last.isCastleKingSide || last.isCastleQueenSide -> {
+                            if (settings.cinematicCamera && !photoMode) cameraControllerRef[0]?.focusSide()
+                            commentaryLineFor(CommentaryEvent.CASTLE, settings.commentatorStyle, s.isIndonesian)?.let {
+                                sayLine(it, SpeakerTarget.COMMANDER)
+                            }
+                        }
+                        last.isCapture -> {
+                            commentaryLineFor(CommentaryEvent.CAPTURE, settings.commentatorStyle, s.isIndonesian)?.let {
+                                sayLine(it, if (gs.sideToMove == uiState.playerSide) SpeakerTarget.ROBOT else SpeakerTarget.COMMANDER)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     val claimableDrawReason = remember(gs.halfMoveClock, gs.positionCounts, gs.board, gs.mode) {
         ChessEngine.canClaimDrawReason(gs)
     }
@@ -194,6 +321,59 @@ fun MatchScreen(
     }
     val viewerColor = if (uiState.isLocalPvp) gs.sideToMove else uiState.playerSide
     val cameraController = remember { Camera3DController() }
+    cameraControllerRef[0] = cameraController
+
+    fun savePhotoSnapshot() {
+        val bmp = cameraController.captureBitmap()
+        if (bmp == null) {
+            Toast.makeText(
+                context,
+                if (s.isIndonesian) "Aktifkan mode 3D untuk memotret layar." else "Switch to 3D mode to capture a photo.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, "BZONE_CHESS_${System.currentTimeMillis()}.png")
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/BZONE_CHESS")
+                }
+                val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                if (uri != null) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        bmp.compress(Bitmap.CompressFormat.PNG, 95, out)
+                    }
+                    Toast.makeText(
+                        context,
+                        if (s.isIndonesian) "Foto tersimpan di Galeri (Pictures/BZONE_CHESS)!" else "Saved to Gallery (Pictures/BZONE_CHESS)!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        context,
+                        if (s.isIndonesian) "Gagal menyimpan foto ke Galeri." else "Could not save photo to Gallery.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } else {
+                Toast.makeText(
+                    context,
+                    if (s.isIndonesian) "Fitur simpan otomatis mendukung Android 10+." else "Auto-save requires Android 10+.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        } catch (_: Exception) {
+            Toast.makeText(
+                context,
+                if (s.isIndonesian) "Tidak dapat menyimpan foto di perangkat ini." else "Unable to save photo on this device.",
+                Toast.LENGTH_SHORT
+            ).show()
+        } finally {
+            bmp.recycle()
+        }
+    }
 
     val p1Display = settings.player1Name.ifBlank { playerName }
     val p2Display = settings.player2Name.ifBlank { if (s.isIndonesian) "Pemain 2" else "Player 2" }
@@ -210,9 +390,26 @@ fun MatchScreen(
         else -> playerName
     }
 
+    val triggerHandshake: () -> Unit = {
+        onUpdateSettings {
+            it.copy(
+                commanderEmote = CharacterEmote.HANDSHAKE,
+                robotEmote = CharacterEmote.HANDSHAKE
+            )
+        }
+        cameraController.focusSide()
+        sayLine(
+            if (s.isIndonesian) "Salam sportivitas! Selamat bertanding!" else "Good game! Let's shake hands!",
+            SpeakerTarget.COMMANDER
+        )
+    }
+
     val boardContent: @Composable (Modifier) -> Unit = { boardMod ->
         Box(
-            modifier = boardMod.padding(horizontal = 10.dp, vertical = 2.dp),
+            modifier = boardMod.padding(
+                horizontal = if (isFullscreenActive) 0.dp else 10.dp,
+                vertical = if (isFullscreenActive) 0.dp else 2.dp
+            ),
             contentAlignment = Alignment.Center
         ) {
             if (effectiveMode == RenderMode.MODE_2D) {
@@ -239,12 +436,16 @@ fun MatchScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
             } else {
+                val frameShape = if (isFullscreenActive) RoundedCornerShape(0.dp) else RoundedCornerShape(16.dp)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(frameShape)
                         .background(MaterialTheme.colorScheme.background)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                        .then(
+                            if (isFullscreenActive) Modifier
+                            else Modifier.border(1.dp, MaterialTheme.colorScheme.outline, frameShape)
+                        )
                 ) {
                     ChessBoard3D(
                         state = gs,
@@ -256,6 +457,9 @@ fun MatchScreen(
                         robotSkin = settings.robotSkin,
                         showTableAndRobot = settings.show3DRobotAndTable,
                         showRobotOpponent = settings.show3DRobotAndTable && !uiState.isLocalPvp,
+                        settings = settings,
+                        robotSpeaking = robotSpeaking,
+                        commanderSpeaking = commanderSpeaking,
                         isAiThinking = uiState.isAiThinking,
                         flipped = flipped,
                         showLegalHints = settings.showLegalHints,
@@ -273,15 +477,132 @@ fun MatchScreen(
                         onSquareTap = onSquareTap,
                         modifier = Modifier.fillMaxSize()
                     )
+                    // Floating animated character speech bubble
+                    val bubbleMsg = speechBubbleText
+                    if (bubbleMsg != null) {
+                        Surface(
+                            color = GrandmasterGlassSurface.copy(alpha = 0.94f),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, GrandmasterAccent.copy(alpha = 0.65f)),
+                            modifier = Modifier
+                                .align(if (speechBubbleSpeaker == SpeakerTarget.ROBOT) Alignment.TopCenter else Alignment.BottomCenter)
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .testTag("speech_bubble_card")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (speechBubbleSpeaker == SpeakerTarget.ROBOT) Icons.Rounded.SmartToy else Icons.Rounded.Person,
+                                    contentDescription = null,
+                                    tint = GrandmasterAccent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "${if (speechBubbleSpeaker == SpeakerTarget.ROBOT) "AI" else "Cmd"}: $bubbleMsg",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = GrandmasterTextPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    // Floating Photo Mode Controls (Save + Exit with zero clutter)
+                    if (photoMode) {
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 24.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(GrandmasterGlassSurface.copy(alpha = 0.88f))
+                                .border(1.dp, GrandmasterGlassBorder, RoundedCornerShape(24.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            GlassIconCircleButton(
+                                icon = Icons.Rounded.PhotoCamera,
+                                contentDescription = if (s.isIndonesian) "Simpan Foto" else "Save Photo",
+                                active = true,
+                                onClick = { savePhotoSnapshot() },
+                                testTag = "photo_save_button"
+                            )
+                            GlassIconCircleButton(
+                                icon = Icons.Rounded.Close,
+                                contentDescription = if (s.isIndonesian) "Keluar Mode Foto" else "Exit Photo Mode",
+                                onClick = { photoMode = false },
+                                testTag = "photo_exit_button"
+                            )
+                        }
+                    } else if (isFullscreenActive) {
+                        // Floating edge-to-edge fullscreen pill controls
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(horizontal = 12.dp, vertical = 12.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(GrandmasterGlassSurface.copy(alpha = 0.88f))
+                                .border(1.dp, GrandmasterGlassBorder, RoundedCornerShape(22.dp))
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            GlassIconCircleButton(
+                                icon = Icons.Rounded.PhotoCamera,
+                                contentDescription = if (s.isIndonesian) "Mode Foto" else "Photo Mode",
+                                onClick = { photoMode = true },
+                                testTag = "fs_photo_button"
+                            )
+                            GlassIconCircleButton(
+                                icon = Icons.Rounded.AutoAwesome,
+                                contentDescription = "Studio 3D",
+                                onClick = { showSceneStudio = true },
+                                testTag = "fs_studio_button"
+                            )
+                            GlassIconCircleButton(
+                                icon = Icons.Rounded.Handshake,
+                                contentDescription = if (s.isIndonesian) "Salaman" else "Handshake",
+                                onClick = triggerHandshake,
+                                testTag = "fs_handshake_button"
+                            )
+                            GlassIconCircleButton(
+                                icon = Icons.Rounded.RecordVoiceOver,
+                                contentDescription = if (s.isIndonesian) "Bicara" else "Speak",
+                                onClick = { sayLine(settings.customCommanderSpeech, SpeakerTarget.COMMANDER) },
+                                testTag = "fs_speak_button"
+                            )
+                            GlassIconCircleButton(
+                                icon = Icons.Rounded.CameraAlt,
+                                contentDescription = s.camera,
+                                active = showCameraControls,
+                                onClick = { showCameraControls = !showCameraControls },
+                                testTag = "fs_camera_button"
+                            )
+                            GlassIconCircleButton(
+                                icon = Icons.Rounded.FullscreenExit,
+                                contentDescription = if (s.isIndonesian) "Keluar Layar Penuh" else "Exit Fullscreen",
+                                active = true,
+                                onClick = {
+                                    focusMode = false
+                                    onUpdateSettings { it.copy(fullscreenMode = false) }
+                                },
+                                testTag = "fs_exit_button"
+                            )
+                        }
+                    }
                     if (showCameraControls) {
                         val solidFallback = glassConfig.reduceTransparency || glassConfig.highContrast
                         Column(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(10.dp)
+                                .padding(top = if (isFullscreenActive) 68.dp else 10.dp, end = 10.dp, bottom = 10.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(if (solidFallback) MaterialTheme.colorScheme.surface else GrandmasterGlassSurface)
                                 .border(1.dp, GrandmasterGlassBorder, RoundedCornerShape(14.dp))
+                                .verticalScroll(rememberScrollState())
                                 .padding(horizontal = 6.dp, vertical = 6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                             horizontalAlignment = Alignment.End
@@ -391,6 +712,53 @@ fun MatchScreen(
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
                                             text = if (s.isIndonesian) "Lihat AI" else "View AI",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = GrandmasterTextPrimary
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    onClick = { cameraController.focusCommander() },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = GrandmasterSurfaceSecondary,
+                                    border = BorderStroke(1.dp, GrandmasterDivider),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("camera_focus_commander_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Person,
+                                            contentDescription = if (s.isIndonesian) "Lihat Commander" else "View Commander",
+                                            tint = GrandmasterAccent,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "Cmd",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = GrandmasterTextPrimary
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    onClick = { cameraController.focusSide() },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = GrandmasterSurfaceSecondary,
+                                    border = BorderStroke(1.dp, GrandmasterDivider),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("camera_focus_side_button")
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = if (s.isIndonesian) "Samping" else "Side",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = GrandmasterTextPrimary
                                         )
@@ -720,6 +1088,26 @@ fun MatchScreen(
                     testTag = "toolbar_menu"
                 )
                 MatchControlItem(
+                    icon = Icons.Rounded.AutoAwesome,
+                    label = if (s.isIndonesian) "Studio 3D" else "Studio 3D",
+                    active = showSceneStudio,
+                    onClick = { showSceneStudio = true },
+                    testTag = "toolbar_studio_3d"
+                )
+                MatchControlItem(
+                    icon = Icons.Rounded.Handshake,
+                    label = if (s.isIndonesian) "Salaman" else "Shake",
+                    onClick = triggerHandshake,
+                    testTag = "toolbar_handshake"
+                )
+                MatchControlItem(
+                    icon = Icons.Rounded.PhotoCamera,
+                    label = if (s.isIndonesian) "Foto" else "Photo",
+                    active = photoMode,
+                    onClick = { photoMode = true },
+                    testTag = "toolbar_photo_mode"
+                )
+                MatchControlItem(
                     icon = Icons.Rounded.CameraAlt,
                     label = s.camera,
                     active = showCameraControls && effectiveMode == RenderMode.MODE_3D,
@@ -741,10 +1129,15 @@ fun MatchScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(top = 6.dp, bottom = 10.dp)
+            .then(
+                if (isFullscreenActive) Modifier
+                else Modifier
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(top = 6.dp, bottom = 10.dp)
+            )
     ) {
         val isWide = maxWidth >= 600.dp || maxWidth > maxHeight
+        val isShortPortrait = !isWide && maxHeight < 680.dp
 
         val headerRow: @Composable () -> Unit = {
             Row(
@@ -857,7 +1250,10 @@ fun MatchScreen(
             }
         }
 
-        if (isWide) {
+        if (isFullscreenActive) {
+            // True 100% full-bleed edge-to-edge canvas covering side edges & cutouts
+            boardContent(Modifier.fillMaxSize())
+        } else if (isWide) {
             // Canonical Two-Column Tablet / Landscape Layout
             Row(modifier = Modifier.fillMaxSize()) {
                 boardContent(
@@ -903,9 +1299,11 @@ fun MatchScreen(
                 }
             }
         } else {
-            // Compact Phone Vertical Layout
+            // Compact Phone Vertical Layout (scrolls safely on short screens!)
             Column(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (isShortPortrait) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 headerRow()
@@ -928,9 +1326,15 @@ fun MatchScreen(
                     )
                 }
                 boardContent(
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1f, fill = true)
+                    if (isShortPortrait) {
+                        Modifier
+                            .fillMaxWidth()
+                            .height(340.dp)
+                    } else {
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = true)
+                    }
                 )
                 if (!focusMode) {
                     PlayerInfoStrip(
@@ -1270,18 +1674,37 @@ fun MatchScreen(
         }
     }
 
-    // Live Skin Picker Sheet
+    // Live Skin & Venue Picker Sheet
     if (showSkinPicker) {
         SkinPickerSheet(
             boardTheme = settings.boardTheme,
             pieceTheme = settings.pieceTheme,
             tableTheme = settings.tableTheme,
             robotSkin = settings.robotSkin,
+            commanderSkin = settings.commanderSkin,
+            stageEnvironment = settings.stageEnvironment,
             onSelectBoardTheme = onSelectBoardTheme,
             onSelectPieceTheme = onSelectPieceTheme,
             onSelectTableTheme = { t -> onUpdateSettings { it.copy(tableTheme = t) } },
             onSelectRobotSkin = { r -> onUpdateSettings { it.copy(robotSkin = r) } },
+            onSelectCommanderSkin = { c -> onUpdateSettings { it.copy(commanderSkin = c) } },
+            onSelectEnvironment = { e -> onUpdateSettings { it.copy(stageEnvironment = e) } },
             onDismiss = { showSkinPicker = false }
+        )
+    }
+
+    // V10.0 3D Scene Studio Sheet (16 Venues, Weather, Time of Day, Indo/Anime Skins, Accessories, 16 Emotes, Props, Crowd & Commentator)
+    if (showSceneStudio) {
+        SceneStudioSheet(
+            settings = settings,
+            onUpdateSettings = onUpdateSettings,
+            onTriggerHandshake = triggerHandshake,
+            onSpeak = { text, target -> sayLine(text, target) },
+            onStopSpeech = {
+                speaker.stop()
+                speechBubbleText = null
+            },
+            onDismiss = { showSceneStudio = false }
         )
     }
 

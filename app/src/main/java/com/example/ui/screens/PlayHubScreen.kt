@@ -86,6 +86,7 @@ import com.example.core.ui.GlassSegmentedControl
 import com.example.core.ui.LiquidGlassButton
 import com.example.core.ui.LiquidGlassCard
 import com.example.core.ui.LocalBzoneStrings
+import com.example.ui.components.LocalTournamentSheet
 import com.example.ui.theme.GrandmasterAccent
 
 @Composable
@@ -104,6 +105,7 @@ fun PlayHubScreen(
 ) {
     val s = LocalBzoneStrings.current
     var setupMode by remember { mutableStateOf<GameMode?>(null) }
+    var showLocalTournament by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<GameCategory?>(null) } // null = All
 
@@ -210,6 +212,49 @@ fun PlayHubScreen(
                     onClick = { selectedCategory = GameCategory.BZONE_ARENA }
                 )
             }
+            Spacer(modifier = Modifier.height(10.dp))
+            LiquidGlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showLocalTournament = true }
+                    .testTag("play_local_tournament_card")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.EmojiEvents,
+                        contentDescription = null,
+                        tint = GrandmasterAccent,
+                        modifier = Modifier.size(30.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (s.isIndonesian) "Turnamen Lokal (4 / 8 / 16)" else "Local Tournament (4 / 8 / 16)",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (s.isIndonesian) {
+                                "Lawan rival Indo & Anime offline • Trofi: ${settings.trophiesWon}"
+                            } else {
+                                "Play Indo & Anime AI rivals offline • Trophies: ${settings.trophiesWon}"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = GrandmasterAccent,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
         }
 
         // Section 1: Classic Chess
@@ -302,6 +347,27 @@ fun PlayHubScreen(
                 )
             }
         }
+    }
+
+    if (showLocalTournament) {
+        LocalTournamentSheet(
+            settings = settings,
+            onUpdateSettings = onUpdateSettings,
+            onLaunchBracketMatch = { rival ->
+                showLocalTournament = false
+                onLaunchMode(
+                    GameMode.STANDARD,
+                    PieceColor.WHITE,
+                    rival.difficulty,
+                    AiPersonality.BALANCED,
+                    300,
+                    3,
+                    0,
+                    false
+                )
+            },
+            onDismiss = { showLocalTournament = false }
+        )
     }
 
     setupMode?.let { mode ->

@@ -16,11 +16,20 @@ import com.example.ai.TournamentEngine
 import com.example.ai.ZobristHash
 import com.example.core.model.AiDifficulty
 import com.example.core.model.AiPersonality
+import com.example.audio.CommentaryEvent
+import com.example.audio.commentaryLineFor
 import com.example.core.model.BoardTheme
+import com.example.core.model.CharacterAccessory
+import com.example.core.model.CharacterEmote
+import com.example.core.model.CharacterGender
 import com.example.core.model.ChessMove
 import com.example.core.model.ChessPiece
+import com.example.core.model.CommanderSkin
+import com.example.core.model.CommentatorStyle
+import com.example.core.model.CrowdMode
 import com.example.core.model.GameMode
 import com.example.core.model.GameStatus
+import com.example.core.model.HairStyle
 import com.example.core.model.MoveAnalysisItem
 import com.example.core.model.PieceColor
 import com.example.core.model.PieceTheme
@@ -28,7 +37,10 @@ import com.example.core.model.PieceType
 import com.example.core.model.RobotSkin
 import com.example.core.model.ScreenOrientationMode
 import com.example.core.model.Square
+import com.example.core.model.StageEnvironment
 import com.example.core.model.TableTheme
+import com.example.core.model.TimeOfDay
+import com.example.core.model.WeatherMode
 import com.example.core.ui.ChessNotationFormatter
 import com.example.core.ui.PieceLabelStyle
 import com.example.engine.ChessEngine
@@ -37,10 +49,12 @@ import com.example.engine.Perft
 import com.example.engine.PgnCodec
 import com.example.puzzle.AcademyCatalog
 import com.example.puzzle.PuzzleCatalog
+import com.example.renderer2d.commanderStyleFor
 import com.example.renderer2d.paletteFor
 import com.example.renderer2d.pieceStyleFor
 import com.example.renderer2d.robotStyleFor
 import com.example.renderer2d.tableStyleFor
+import com.example.renderer3d.StageEnvironments3D
 import com.example.storage.EloCalculator
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -255,8 +269,19 @@ class ChessEngineTest {
     fun allBoardAndPieceSkins_resolveCleanly() {
         assertEquals(18, BoardTheme.entries.size)
         assertEquals(12, PieceTheme.entries.size)
-        assertEquals(8, TableTheme.entries.size)
-        assertEquals(8, RobotSkin.entries.size)
+        assertEquals(12, TableTheme.entries.size)
+        assertEquals(30, RobotSkin.entries.size)
+        assertEquals(36, CommanderSkin.entries.size)
+        assertEquals(16, StageEnvironment.entries.size)
+        assertEquals(2, CharacterGender.entries.size)
+        assertEquals(16, CharacterEmote.entries.size)
+        assertTrue(CharacterEmote.entries.contains(CharacterEmote.HANDSHAKE))
+        assertEquals(4, CrowdMode.entries.size)
+        assertEquals(8, CharacterAccessory.entries.size)
+        assertEquals(5, HairStyle.entries.size)
+        assertEquals(4, TimeOfDay.entries.size)
+        assertEquals(5, WeatherMode.entries.size)
+        assertEquals(3, CommentatorStyle.entries.size)
         for (bt in BoardTheme.entries) {
             val pal = paletteFor(bt)
             assertEquals(3, pal.glLightRgb.size)
@@ -285,6 +310,18 @@ class ChessEngineTest {
             assertEquals(3, st.glChairRgb.size)
             assertTrue(st.glShininess > 0f)
         }
+        for (cs in CommanderSkin.entries) {
+            val st = commanderStyleFor(cs)
+            assertEquals(3, st.glCoatRgb.size)
+            assertEquals(3, st.glSkinRgb.size)
+            assertEquals(3, st.glHairRgb.size)
+            assertEquals(3, st.glTrimRgb.size)
+            assertTrue(st.glShininess > 0f)
+        }
+        for (env in StageEnvironment.entries) {
+            val sky = StageEnvironments3D.skyColorFor(env, false)
+            assertEquals(3, sky.size)
+        }
     }
 
     @Test
@@ -293,7 +330,24 @@ class ChessEngineTest {
         assertEquals(ScreenOrientationMode.PORTRAIT, ScreenOrientationMode.fromId("portrait"))
         assertEquals(ScreenOrientationMode.LANDSCAPE, ScreenOrientationMode.fromId("landscape"))
         assertEquals(ScreenOrientationMode.LANDSCAPE, ScreenOrientationMode.fromId("LANDSCAPE"))
-        assertEquals(ScreenOrientationMode.AUTO, ScreenOrientationMode.fromId("unknown_value"))
+        assertEquals(ScreenOrientationMode.PORTRAIT, ScreenOrientationMode.fromId("unknown_value"))
+        assertEquals(CharacterGender.FEMALE, CharacterGender.fromId("female"))
+        assertEquals(CharacterGender.MALE, CharacterGender.fromId("unknown"))
+        assertEquals(StageEnvironment.TONGKRONGAN, StageEnvironment.fromId("tongkrongan"))
+        assertEquals(StageEnvironment.WARKOP_INDO, StageEnvironment.fromId("warkop_indo"))
+        assertEquals(StageEnvironment.AKIHABARA_STREET, StageEnvironment.fromId("akihabara"))
+        assertEquals(StageEnvironment.TOURNAMENT, StageEnvironment.fromId("unknown"))
+        assertEquals(CharacterAccessory.PECI_SONGKOK, CharacterAccessory.fromId("peci"))
+        assertEquals(HairStyle.SPIKY_ANIME, HairStyle.fromId("spiky"))
+        assertEquals(TimeOfDay.SUNSET, TimeOfDay.fromId("sunset"))
+        assertEquals(WeatherMode.SAKURA, WeatherMode.fromId("sakura"))
+        assertEquals(CommentatorStyle.TONGKRONGAN, CommentatorStyle.fromId("tongkrongan"))
+        for (tod in TimeOfDay.entries) {
+            val sky = StageEnvironments3D.skyColorFor(StageEnvironment.CANDI_BOROBUDUR, false, tod)
+            assertEquals(3, sky.size)
+        }
+        assertNotNull(commentaryLineFor(CommentaryEvent.INTRO, CommentatorStyle.TONGKRONGAN, true))
+        assertEquals(null, commentaryLineFor(CommentaryEvent.CHECK, CommentatorStyle.OFF, true))
     }
 
     @Test

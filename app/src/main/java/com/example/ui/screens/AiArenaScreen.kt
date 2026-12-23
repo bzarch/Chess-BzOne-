@@ -123,6 +123,7 @@ fun AiArenaScreen(
                         tableTheme = settings.tableTheme,
                         robotSkin = settings.robotSkin,
                         showTableAndRobot = settings.show3DRobotAndTable,
+                        settings = settings,
                         isAiThinking = uiState.isRunning,
                         flipped = false,
                         showLegalHints = false,

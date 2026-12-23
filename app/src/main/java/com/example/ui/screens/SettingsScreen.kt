@@ -55,12 +55,15 @@ import com.example.ai.PerformanceProfile
 import com.example.core.model.AiDifficulty
 import com.example.core.model.AiPersonality
 import com.example.core.model.BoardTheme
+import com.example.core.model.CharacterGender
+import com.example.core.model.CommanderSkin
 import com.example.core.model.GraphicsQuality
 import com.example.core.model.PieceTheme
 import com.example.core.model.PlayerSettings
 import com.example.core.model.RenderMode
 import com.example.core.model.RobotSkin
 import com.example.core.model.ScreenOrientationMode
+import com.example.core.model.StageEnvironment
 import com.example.core.model.TableTheme
 import com.example.core.ui.AppLanguage
 import com.example.core.ui.CoordinateStyle
@@ -76,9 +79,12 @@ import com.example.core.ui.LocalBzoneStrings
 import com.example.core.ui.PieceLabelStyle
 import com.example.ui.components.BoardSkinCarousel
 import com.example.ui.components.ChessDictionarySheet
+import com.example.ui.components.CommanderSkinCarousel
+import com.example.ui.components.EnvironmentSkinCarousel
 import com.example.ui.components.GeminiKeyTutorialSheet
 import com.example.ui.components.PieceSkinCarousel
 import com.example.ui.components.RobotSkinCarousel
+import com.example.ui.components.SceneStudioSheet
 import com.example.ui.components.TableSkinCarousel
 import com.example.ui.theme.CrimsonCheck
 import com.example.ui.theme.EmeraldWin
@@ -102,6 +108,7 @@ fun SettingsScreen(
     var showResetLearningConfirm by remember { mutableStateOf(false) }
     var showDictionarySheet by remember { mutableStateOf(false) }
     var showGeminiTutorial by remember { mutableStateOf(false) }
+    var showSceneStudio by remember { mutableStateOf(false) }
 
     var apiKeyDraft by remember { mutableStateOf(settings.customGeminiApiKey) }
     var modelDraft by remember { mutableStateOf(settings.customGeminiModel.ifBlank { "gemini-2.5-flash" }) }
@@ -125,7 +132,7 @@ fun SettingsScreen(
     ) {
         GlassNavigationBar(
             title = s.settingsTitle,
-            subtitle = "BZONE CHESS  •  V8.0",
+            subtitle = "BZONE CHESS  •  V10.0",
             onBack = onBack,
             backIcon = if (onBack != null) Icons.AutoMirrored.Rounded.ArrowBack else null
         )
@@ -138,21 +145,26 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 0. V8.0 SYSTEM & AI CORE
+            // 0. V10.0 SYSTEM & AI CORE
             LiquidGlassCard {
-                SectionHeader(if (s.isIndonesian) "BZONE V8.0 — Sistem & AI Core" else "BZONE V8.0 — System & AI Core", GrandmasterAccent)
+                SectionHeader(if (s.isIndonesian) "BZONE V10.0 — Sistem & AI Core" else "BZONE V10.0 — System & AI Core", GrandmasterAccent)
                 Spacer(modifier = Modifier.height(8.dp))
                 GlassToggle(
-                    label = if (s.isIndonesian) "Mode Layar Penuh (Immersive)" else "Fullscreen Mode (Immersive)",
-                    subtitle = if (s.isIndonesian) "Sembunyikan status bar & navigasi sistem" else "Hide system status and navigation bars",
+                    label = if (s.isIndonesian) "Mode Layar Penuh (Tutup Pinggir/Cutout)" else "True Fullscreen (Cover Cutout)",
+                    subtitle = if (s.isIndonesian) "Sembunyikan status bar, navigasi & tepi notch sepenuhnya" else "Hide system bars & cover notch/cutout edges completely",
                     checked = settings.fullscreenMode,
                     onCheckedChange = { v -> onUpdate { it.copy(fullscreenMode = v) } },
                     testTag = "settings_fullscreen_toggle"
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = if (s.isIndonesian) "Orientasi Layar" else "Screen Orientation",
+                    text = if (s.isIndonesian) "Orientasi Layar (Bawaan: Terkunci Potret)" else "Screen Orientation (Default: Locked Portrait)",
                     style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = if (s.isIndonesian) "Layar tidak berputar otomatis kecuali Anda memilih Otomatis." else "Screen stays locked unless you explicitly pick Auto.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(6.dp))
@@ -664,6 +676,59 @@ fun SettingsScreen(
                     selectedRobot = settings.robotSkin,
                     onSelect = { rs -> onUpdate { it.copy(robotSkin = rs) } }
                 )
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    if (s.isIndonesian) "Gender Robot AI" else "AI Robot Gender",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                GlassSegmentedControl(
+                    options = CharacterGender.entries.map { if (s.isIndonesian) it.labelId else it.labelEn },
+                    selectedIndex = CharacterGender.entries.indexOf(settings.robotGender).coerceAtLeast(0),
+                    onSelect = { i -> onUpdate { it.copy(robotGender = CharacterGender.entries[i]) } }
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    if (s.isIndonesian) "Skin Commander 3D (${CommanderSkin.entries.size})" else "3D Commander Skins (${CommanderSkin.entries.size})",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                CommanderSkinCarousel(
+                    selectedCommander = settings.commanderSkin,
+                    onSelect = { cs -> onUpdate { it.copy(commanderSkin = cs) } }
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    if (s.isIndonesian) "Gender Commander" else "Commander Gender",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                GlassSegmentedControl(
+                    options = CharacterGender.entries.map { if (s.isIndonesian) it.labelId else it.labelEn },
+                    selectedIndex = CharacterGender.entries.indexOf(settings.commanderGender).coerceAtLeast(0),
+                    onSelect = { i -> onUpdate { it.copy(commanderGender = CharacterGender.entries[i]) } }
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    if (s.isIndonesian) "Latar Suasana 3D (${StageEnvironment.entries.size})" else "3D Stage Venues (${StageEnvironment.entries.size})",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                EnvironmentSkinCarousel(
+                    selectedEnv = settings.stageEnvironment,
+                    onSelect = { env -> onUpdate { it.copy(stageEnvironment = env) } }
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                LiquidGlassButton(
+                    text = if (s.isIndonesian) "Buka Studio 3D (Aksi, Hiasan, Penonton & Suara)" else "Open 3D Studio (Emotes, Decor, Crowd & TTS)",
+                    onClick = { showSceneStudio = true },
+                    primary = false,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Spacer(modifier = Modifier.height(6.dp))
                 GlassToggle(s.shadows, settings.shadowsEnabled, { v -> onUpdate { it.copy(shadowsEnabled = v) } })
                 GlassToggle(s.lightingEffects, settings.lightingEffects, { v -> onUpdate { it.copy(lightingEffects = v) } })
@@ -856,9 +921,9 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = if (s.isIndonesian) {
-                    "Preferensi grafis, skin papan, audio, dan bahasa akan dikembalikan ke bawaan V8.0. Progres & riwayat pertandingan tetap aman."
+                    "Preferensi grafis, skin papan, audio, dan bahasa akan dikembalikan ke bawaan V10.0. Progres & riwayat pertandingan tetap aman."
                 } else {
-                    "Graphics, board skins, audio, and language preferences will return to V8.0 defaults. Match history and profile progress stay safe."
+                    "Graphics, board skins, audio, and language preferences will return to V10.0 defaults. Match history and profile progress stay safe."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -935,6 +1000,14 @@ fun SettingsScreen(
     if (showGeminiTutorial) {
         GeminiKeyTutorialSheet(
             onDismiss = { showGeminiTutorial = false }
+        )
+    }
+
+    if (showSceneStudio) {
+        SceneStudioSheet(
+            settings = settings,
+            onUpdateSettings = onUpdate,
+            onDismiss = { showSceneStudio = false }
         )
     }
 }

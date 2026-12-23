@@ -8,6 +8,9 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import com.example.core.model.PieceTheme
+import com.example.core.model.StageEnvironment
+import com.example.core.model.WeatherMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -24,11 +27,20 @@ class BzoneAudio(private val context: Context) {
     var vibrationEnabled: Boolean = true
     @Volatile var muted: Boolean = false
     @Volatile private var ambientRunning = false
+    @Volatile private var activeEnv: StageEnvironment = StageEnvironment.TOURNAMENT
+    @Volatile private var activeWeather: WeatherMode = WeatherMode.CLEAR
+    @Volatile private var venueAmbientEnabled: Boolean = true
 
     fun playSelect() {
         if (muted) return
         playWoodKnockSequence(listOf(Knock(freqHz = 760.0, durationSec = 0.018, gain = 0.25, noiseAmount = 0.12)))
         vibrate(6)
+    }
+
+    fun updateVenueAmbient(env: StageEnvironment, weather: WeatherMode, enabled: Boolean) {
+        activeEnv = env
+        activeWeather = weather
+        venueAmbientEnabled = enabled
     }
 
     fun updateAmbient(enabled: Boolean) {
@@ -44,7 +56,7 @@ class BzoneAudio(private val context: Context) {
         scope.launch {
             try {
                 val sampleRate = 16000
-                val chunkSamples = sampleRate * 2 // 2s gentle breathing chord
+                val chunkSamples = sampleRate * 2 // 2s seamless ambient slice
                 val buf = ShortArray(chunkSamples)
                 val track = AudioTrack.Builder()
                     .setAudioAttributes(
@@ -65,14 +77,43 @@ class BzoneAudio(private val context: Context) {
                     .build()
                 track.play()
                 var phase = 0.0
+                var lcg = 0x1A2B3C4DL
+                var lp = 0.0
                 while (ambientRunning) {
                     val v = (masterVolume * ambientVolume).coerceIn(0f, 1f) * 900.0
+                    val env = activeEnv
+                    val weather = activeWeather
+                    val useVenue = venueAmbientEnabled
+                    val baseHz = when (env) {
+                        StageEnvironment.WARKOP_INDO, StageEnvironment.POS_RONDA, StageEnvironment.CAFE_KOPI, StageEnvironment.TONGKRONGAN -> 130.81
+                        StageEnvironment.CANDI_BOROBUDUR, StageEnvironment.DOJO_JEPANG, StageEnvironment.KUIL_SHIBUYA -> 110.0
+                        StageEnvironment.CYBER_ARENA, StageEnvironment.AKIHABARA_STREET, StageEnvironment.DUNGEON_ANIME -> 98.0
+                        StageEnvironment.PANTAI_SUNSET -> 87.31
+                        else -> 110.0
+                    }
+                    val wantRain = useVenue && weather == WeatherMode.RAIN
+                    val wantSurf = useVenue && env == StageEnvironment.PANTAI_SUNSET
+                    val wantCafeHum = useVenue && (
+                        env == StageEnvironment.WARKOP_INDO ||
+                            env == StageEnvironment.CAFE_KOPI ||
+                            env == StageEnvironment.TONGKRONGAN ||
+                            env == StageEnvironment.TOURNAMENT ||
+                            env == StageEnvironment.POS_RONDA
+                        )
                     for (i in buf.indices) {
                         val t = (phase + i) / sampleRate
                         val swell = 0.65 + 0.35 * sin(2.0 * PI * 0.12 * t)
-                        val wave = (sin(2.0 * PI * 110.0 * t) * 0.5 +
-                            sin(2.0 * PI * 164.81 * t) * 0.3 +
-                            sin(2.0 * PI * 220.0 * t) * 0.2) * swell
+                        var wave = (sin(2.0 * PI * baseHz * t) * 0.45 +
+                            sin(2.0 * PI * (baseHz * 1.498) * t) * 0.25 +
+                            sin(2.0 * PI * (baseHz * 2.0) * t) * 0.15) * swell
+                        if (wantRain || wantSurf || wantCafeHum) {
+                            lcg = lcg * 6364136223846793005L + 1L
+                            val white = (((lcg ushr 33).toInt() and 0xFFFF) / 32768.0) - 1.0
+                            lp += (white - lp) * (if (wantRain) 0.18 else 0.045)
+                            if (wantRain) wave += lp * 0.95 + white * 0.14
+                            if (wantSurf) wave += lp * (0.55 + 0.45 * sin(2.0 * PI * 0.18 * t)) * 0.95
+                            if (wantCafeHum) wave += lp * (0.28 + 0.12 * sin(2.0 * PI * 0.65 * t))
+                        }
                         buf[i] = (wave * v).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
                     }
                     phase += chunkSamples
@@ -86,30 +127,93 @@ class BzoneAudio(private val context: Context) {
         }
     }
 
-    fun playMove() {
-        playWoodKnockSequence(listOf(Knock(freqHz = 290.0, durationSec = 0.055, gain = 0.72, noiseAmount = 0.35)))
+    private fun materialProfile(theme: PieceTheme): Triple<Double, Double, Double> {
+        return when (theme) {
+            PieceTheme.IVORY_EBONY, PieceTheme.EMERALD_GLASS ->
+                Triple(420.0, 0.22, 0.046) // crisp marble/ivory clack
+            PieceTheme.NEO_GLASS, PieceTheme.CRYSTAL, PieceTheme.CYBER_HOLO, PieceTheme.ARCTIC_ICE ->
+                Triple(960.0, 0.09, 0.068) // bright glass chime
+            PieceTheme.OBSIDIAN_METAL, PieceTheme.ROYAL_GOLD_SET, PieceTheme.ROSE_GOLD, PieceTheme.BRONZE_ANTIQUE, PieceTheme.OBSIDIAN_CRIMSON ->
+                Triple(610.0, 0.18, 0.060) // metallic clink
+            else ->
+                Triple(290.0, 0.35, 0.055) // warm wooden knock
+        }
+    }
+
+    fun playMove(pieceTheme: PieceTheme = PieceTheme.CLASSIC_STAUNTON) {
+        val (freq, noise, dur) = materialProfile(pieceTheme)
+        playWoodKnockSequence(listOf(Knock(freqHz = freq, durationSec = dur, gain = 0.72, noiseAmount = noise)))
         vibrate(14)
     }
 
-    fun playCapture() {
+    fun playCapture(pieceTheme: PieceTheme = PieceTheme.CLASSIC_STAUNTON) {
+        val (freq, noise, dur) = materialProfile(pieceTheme)
         playWoodKnockSequence(
             listOf(
-                Knock(freqHz = 195.0, durationSec = 0.075, gain = 0.92, noiseAmount = 0.55),
-                Knock(freqHz = 380.0, durationSec = 0.045, gain = 0.5, noiseAmount = 0.25)
+                Knock(freqHz = (freq * 0.68).coerceAtLeast(150.0), durationSec = dur + 0.02, gain = 0.92, noiseAmount = (noise + 0.18).coerceAtMost(0.75)),
+                Knock(freqHz = freq * 1.32, durationSec = dur * 0.85, gain = 0.52, noiseAmount = noise * 0.7)
             )
         )
         vibrate(28)
     }
 
-    fun playCastle() {
+    fun playCastle(pieceTheme: PieceTheme = PieceTheme.CLASSIC_STAUNTON) {
+        val (freq, noise, dur) = materialProfile(pieceTheme)
         playWoodKnockSequence(
             listOf(
-                Knock(freqHz = 260.0, durationSec = 0.055, gain = 0.75, noiseAmount = 0.35),
+                Knock(freqHz = freq * 0.9, durationSec = dur, gain = 0.75, noiseAmount = noise),
                 Knock(freqHz = 0.0, durationSec = 0.055, gain = 0.0, noiseAmount = 0.0),
-                Knock(freqHz = 330.0, durationSec = 0.06, gain = 0.75, noiseAmount = 0.35)
+                Knock(freqHz = freq * 1.14, durationSec = dur + 0.005, gain = 0.75, noiseAmount = noise)
             )
         )
         vibrate(22)
+    }
+
+    fun playApplause() {
+        if (muted) return
+        val vol = (masterVolume * sfxVolume).coerceIn(0f, 1f)
+        if (vol < 0.02f) return
+        scope.launch {
+            try {
+                val sampleRate = 16000
+                val totalSamples = (sampleRate * 1.35).toInt()
+                val buf = ShortArray(totalSamples)
+                var lcg = 0x771199L
+                for (i in 0 until totalSamples) {
+                    val t = i.toDouble() / sampleRate
+                    val macro = if (t < 0.12) t / 0.12 else exp(-(t - 0.12) * 1.8)
+                    lcg = lcg * 6364136223846793005L + 1L
+                    val n = (((lcg ushr 33).toInt() and 0xFFFF) / 32768.0) - 1.0
+                    val claps = (0.35 + 0.65 * kotlin.math.abs(sin(2.0 * PI * 7.2 * t) * sin(2.0 * PI * 11.4 * t)))
+                    buf[i] = (n * claps * macro * vol * 8800.0)
+                        .toInt()
+                        .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                        .toShort()
+                }
+                val track = AudioTrack.Builder()
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_GAME)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(sampleRate)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build()
+                    )
+                    .setBufferSizeInBytes(buf.size * 2)
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .build()
+                track.write(buf, 0, buf.size)
+                track.play()
+                Thread.sleep(1400L)
+                track.release()
+            } catch (_: Exception) {
+            }
+        }
     }
 
     fun playClick() {
@@ -131,6 +235,7 @@ class BzoneAudio(private val context: Context) {
                 Tone(1046.5, 0.36, 0.85)
             )
         )
+        playApplause()
         vibrate(80)
     }
 

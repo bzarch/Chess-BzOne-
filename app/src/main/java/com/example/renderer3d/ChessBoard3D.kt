@@ -32,19 +32,23 @@ import com.example.core.model.GraphicsQuality
 import com.example.core.model.PieceColor
 import com.example.core.model.PieceTheme
 import com.example.core.model.PieceType
+import com.example.core.model.PlayerSettings
 import com.example.core.model.RobotSkin
 import com.example.core.model.Square
 import com.example.core.model.TableTheme
 import com.example.engine.ChessEngine
 import com.example.renderer2d.BoardPalette
 import com.example.renderer2d.BoardTextureStyle
+import com.example.renderer2d.CommanderStyle
 import com.example.renderer2d.PieceStyle
 import com.example.renderer2d.RobotStyle
 import com.example.renderer2d.TableStyle
+import com.example.renderer2d.commanderStyleFor
 import com.example.renderer2d.paletteFor
 import com.example.renderer2d.pieceStyleFor
 import com.example.renderer2d.robotStyleFor
 import com.example.renderer2d.tableStyleFor
+import com.example.core.model.CommanderSkin
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -67,10 +71,16 @@ class Camera3DController {
     internal var onToggleTopDown: ((Boolean) -> Unit)? = null
     internal var onSetPitchPreset: ((Float) -> Unit)? = null
     internal var onFocusRobot: (() -> Unit)? = null
+    internal var onFocusCommander: (() -> Unit)? = null
+    internal var onFocusSide: (() -> Unit)? = null
+    internal var onCaptureBitmap: (() -> Bitmap?)? = null
     fun resetCamera() = onReset?.invoke() ?: Unit
     fun setTopDown(topDown: Boolean) = onToggleTopDown?.invoke(topDown) ?: Unit
     fun setPitchPreset(degrees: Float) = onSetPitchPreset?.invoke(degrees) ?: Unit
     fun focusRobot() = onFocusRobot?.invoke() ?: Unit
+    fun focusCommander() = onFocusCommander?.invoke() ?: Unit
+    fun focusSide() = onFocusSide?.invoke() ?: Unit
+    fun captureBitmap(): Bitmap? = onCaptureBitmap?.invoke()
 }
 
 @Composable
@@ -96,6 +106,9 @@ fun ChessBoard3D(
     hintMove: ChessMove? = null,
     threatSquares: List<Square> = emptyList(),
     isLightMode: Boolean = false,
+    settings: PlayerSettings? = null,
+    robotSpeaking: Boolean = false,
+    commanderSpeaking: Boolean = false,
     cameraController: Camera3DController? = null,
     onFallback2D: (() -> Unit)? = null,
     onSquareTap: ((Square) -> Unit)? = null,
@@ -123,7 +136,10 @@ fun ChessBoard3D(
             quality = quality,
             hintMove = hintMove,
             threatSquares = threatSquares,
-            isLightMode = isLightMode
+            isLightMode = isLightMode,
+            settings = settings,
+            robotSpeaking = robotSpeaking,
+            commanderSpeaking = commanderSpeaking
         )
     }
     holder.state = state
@@ -147,6 +163,9 @@ fun ChessBoard3D(
     holder.hintMove = hintMove
     holder.threatSquares = threatSquares
     holder.isLightMode = isLightMode
+    holder.settings = settings
+    holder.robotSpeaking = robotSpeaking
+    holder.commanderSpeaking = commanderSpeaking
     holder.onFallback2D = onFallback2D
     holder.onSquareTap = onSquareTap
 
@@ -160,6 +179,9 @@ fun ChessBoard3D(
                 cameraController?.onToggleTopDown = { td -> view.setTopDown(td) }
                 cameraController?.onSetPitchPreset = { deg -> view.setPitchPreset(deg) }
                 cameraController?.onFocusRobot = { view.focusRobot() }
+                cameraController?.onFocusCommander = { view.focusCommander() }
+                cameraController?.onFocusSide = { view.focusSide() }
+                cameraController?.onCaptureBitmap = { view.bitmap }
             }
         },
         update = { view ->
@@ -167,6 +189,9 @@ fun ChessBoard3D(
             cameraController?.onToggleTopDown = { td -> view.setTopDown(td) }
             cameraController?.onSetPitchPreset = { deg -> view.setPitchPreset(deg) }
             cameraController?.onFocusRobot = { view.focusRobot() }
+            cameraController?.onFocusCommander = { view.focusCommander() }
+            cameraController?.onFocusSide = { view.focusSide() }
+            cameraController?.onCaptureBitmap = { view.bitmap }
             view.setLifecycleOwner(lifecycleOwner)
         }
     )
@@ -177,6 +202,9 @@ fun ChessBoard3D(
             cameraController?.onToggleTopDown = null
             cameraController?.onSetPitchPreset = null
             cameraController?.onFocusRobot = null
+            cameraController?.onFocusCommander = null
+            cameraController?.onFocusSide = null
+            cameraController?.onCaptureBitmap = null
         }
     }
 }
@@ -203,6 +231,9 @@ private class SceneStateHolder(
     @Volatile var hintMove: ChessMove? = null,
     @Volatile var threatSquares: List<Square> = emptyList(),
     @Volatile var isLightMode: Boolean = false,
+    @Volatile var settings: PlayerSettings? = null,
+    @Volatile var robotSpeaking: Boolean = false,
+    @Volatile var commanderSpeaking: Boolean = false,
     @Volatile var onFallback2D: (() -> Unit)? = null,
     @Volatile var onSquareTap: ((Square) -> Unit)? = null
 )
@@ -342,6 +373,14 @@ private class ChessTextureView(
 
     fun focusRobot() {
         glThread?.enqueue { renderer.focusRobot(holder.flipped) }
+    }
+
+    fun focusCommander() {
+        glThread?.enqueue { renderer.focusCommander(holder.flipped) }
+    }
+
+    fun focusSide() {
+        glThread?.enqueue { renderer.focusSide() }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -572,6 +611,7 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
     private lateinit var quadVertBuffer: FloatBuffer
     private lateinit var quadUvBuffer: FloatBuffer
     private var lastLightMode: Boolean? = null
+    private var lastEnvKey: String? = null
 
     private val viewMat = FloatArray(16)
     private val projMat = FloatArray(16)
@@ -598,6 +638,11 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
     private var cachedTableStyle: TableStyle? = null
     private var cachedRobotSkin: RobotSkin? = null
     private var cachedRobotStyle: RobotStyle? = null
+    private var cachedCommanderSkin: CommanderSkin? = null
+    private var cachedCommanderStyle: CommanderStyle? = null
+    private val defaultStageSettings = PlayerSettings()
+    private lateinit var hdPrims: HdPrimitiveLibrary
+    private lateinit var hdCtx: HdDrawContext
     private val clockFaceColor = floatArrayOf(0.95f, 0.93f, 0.88f)
     private val clockHandColor = floatArrayOf(0.14f, 0.14f, 0.16f)
     private val cupColor = floatArrayOf(0.88f, 0.85f, 0.79f)
@@ -709,6 +754,8 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         boxMesh = MeshBuilder.createBox()
         discMesh = MeshBuilder.createDisc(discSegs)
         ringMesh = MeshBuilder.createRing(discSegs, innerRadius = 0.72f, outerRadius = 1.0f)
+        hdPrims = HdPrimitiveLibrary.build(highDetail = holder.quality != GraphicsQuality.LOW)
+        hdCtx = HdDrawContext(vpMat, aPos, aNorm, uMvp, uModel, uColor, uAlpha, uShininess, uMetallic, uTextureMode)
         pieceMeshes = mapOf(
             PieceType.PAWN to MeshBuilder.createLathe(
                 listOf(0.0f to 0.30f, 0.09f to 0.30f, 0.14f to 0.22f, 0.42f to 0.11f, 0.50f to 0.17f, 0.62f to 0.17f, 0.72f to 0.11f, 0.78f to 0.02f),
@@ -751,13 +798,14 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
     }
 
     private fun applyClearColor(isLightMode: Boolean) {
-        if (lastLightMode == isLightMode) return
+        val env = holder.settings?.stageEnvironment ?: com.example.core.model.StageEnvironment.TOURNAMENT
+        val tod = holder.settings?.timeOfDay ?: com.example.core.model.TimeOfDay.AUTO_VENUE
+        val key = "${isLightMode}_${env.id}_${tod.id}"
+        if (lastLightMode == isLightMode && lastEnvKey == key) return
         lastLightMode = isLightMode
-        if (isLightMode) {
-            GLES20.glClearColor(0.91f, 0.89f, 0.85f, 1.0f)
-        } else {
-            GLES20.glClearColor(0.063f, 0.082f, 0.114f, 1.0f)
-        }
+        lastEnvKey = key
+        val sky = StageEnvironments3D.skyColorFor(env, isLightMode, tod)
+        GLES20.glClearColor(sky[0], sky[1], sky[2], 1.0f)
     }
 
     private fun createCoordinateAtlasTexture(): Int {
@@ -849,9 +897,23 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
     }
 
     fun focusRobot(flipped: Boolean) {
-        targetYawDeg = if (flipped) 186f else 6f
-        targetPitchDeg = 20f
+        targetYawDeg = if (flipped) 188f else 8f
+        targetPitchDeg = 18f
         targetDistance = if (viewportAspect < 1.0f) 16.2f else 14.8f
+        animatingCamera = true
+    }
+
+    fun focusCommander(flipped: Boolean) {
+        targetYawDeg = if (flipped) 12f else 192f
+        targetPitchDeg = 18f
+        targetDistance = if (viewportAspect < 1.0f) 16.2f else 14.8f
+        animatingCamera = true
+    }
+
+    fun focusSide() {
+        targetYawDeg = 82f
+        targetPitchDeg = 19f
+        targetDistance = if (viewportAspect < 1.0f) 21.0f else 17.5f
         animatingCamera = true
     }
 
@@ -869,6 +931,14 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
             cachedRobotStyle = robotStyleFor(skin)
         }
         return cachedRobotStyle!!
+    }
+
+    private fun resolveCommanderStyle(skin: CommanderSkin): CommanderStyle {
+        if (cachedCommanderSkin != skin || cachedCommanderStyle == null) {
+            cachedCommanderSkin = skin
+            cachedCommanderStyle = commanderStyleFor(skin)
+        }
+        return cachedCommanderStyle!!
     }
 
     private fun resolvePalette(theme: BoardTheme): BoardPalette {
@@ -987,14 +1057,92 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         val halfW = (bw - 1f) / 2f
         val halfH = (bh - 1f) / 2f
 
-        // 0. V8.0 Realistic 3D Chess Table, Props & Seated AI Robot Opponent
+        // 0. V10.0 HD 3D Venue / Weather / Time-of-Day + Table, Props, AI Robot, Commander & Spectators
         if (holder.showTableAndRobot) {
+            val st = holder.settings ?: defaultStageSettings
             val tStyle = resolveTableStyle(holder.tableTheme)
-            drawRealisticTableAndProps(bw, bh, halfW, halfH, tStyle, gs, now)
+            val isGameOver = gs.status is GameStatus.Checkmate || gs.status is GameStatus.VariantWin
+            val isExcited = gs.status is GameStatus.Check || holder.robotSpeaking || holder.commanderSpeaking
+            val checkedSide = (gs.status as? GameStatus.Check)?.side
+            val commanderSide = if (holder.flipped) PieceColor.BLACK else PieceColor.WHITE
+            val robotSide = commanderSide.opposite()
+            val isMovingNow = animFrom != null && animTo != null
+            val lastMover = gs.sideToMove.opposite()
+            val moveWave = if (isMovingNow) sin(animT * PI).toFloat().coerceIn(0f, 1f) else 0f
+            val robotReach = if (isMovingNow && lastMover == robotSide) moveWave else 0f
+            val commanderReach = if (isMovingNow && lastMover == commanderSide) moveWave else 0f
+            StageEnvironments3D.drawEnvironment(
+                ctx = hdCtx,
+                p = hdPrims,
+                env = st.stageEnvironment,
+                halfH = halfH,
+                tStyle = tStyle,
+                nowNs = now,
+                weather = st.weatherMode,
+                timeOfDay = st.timeOfDay
+            )
+            StageScene3D.drawTableAndProps(
+                ctx = hdCtx,
+                p = hdPrims,
+                bw = bw,
+                bh = bh,
+                halfW = halfW,
+                halfH = halfH,
+                tStyle = tStyle,
+                settings = st,
+                gs = gs,
+                isAiThinking = holder.isAiThinking,
+                nowNs = now
+            )
             if (holder.showRobotOpponent) {
                 val rStyle = resolveRobotStyle(holder.robotSkin)
-                drawSeatedAiRobot(halfH, rStyle, holder.flipped, holder.isAiThinking, gs.status is GameStatus.Checkmate, now)
+                StageScene3D.drawHdRobot(
+                    ctx = hdCtx,
+                    p = hdPrims,
+                    halfH = halfH,
+                    rStyle = rStyle,
+                    emote = st.robotEmote,
+                    gender = st.robotGender,
+                    flipped = holder.flipped,
+                    isThinking = holder.isAiThinking,
+                    isSpeaking = holder.robotSpeaking,
+                    isGameOver = isGameOver,
+                    nowNs = now,
+                    hair = st.robotHair,
+                    accessory = st.robotAccessory,
+                    isShocked = checkedSide == robotSide,
+                    moveReach = robotReach
+                )
             }
+            if (st.showCommander) {
+                val cStyle = resolveCommanderStyle(st.commanderSkin)
+                StageScene3D.drawHdCommander(
+                    ctx = hdCtx,
+                    p = hdPrims,
+                    halfH = halfH,
+                    cStyle = cStyle,
+                    emote = st.commanderEmote,
+                    gender = st.commanderGender,
+                    flipped = holder.flipped,
+                    isSpeaking = holder.commanderSpeaking,
+                    isGameOver = isGameOver,
+                    nowNs = now,
+                    hair = st.commanderHair,
+                    accessory = st.commanderAccessory,
+                    isShocked = checkedSide == commanderSide,
+                    moveReach = commanderReach
+                )
+            }
+            StageScene3D.drawTournamentCrowd(
+                ctx = hdCtx,
+                p = hdPrims,
+                crowdMode = st.crowdMode,
+                crowdCount = st.crowdCount,
+                isExcited = isExcited,
+                isGameOver = isGameOver,
+                tStyle = tStyle,
+                nowNs = now
+            )
             // Restore board shader settings
             GLES20.glUniform1f(uShininess, pal.shininess)
             GLES20.glUniform1f(uMetallic, 0f)

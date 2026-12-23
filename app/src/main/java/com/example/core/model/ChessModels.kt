@@ -366,7 +366,21 @@ enum class TableTheme(val id: String, val titleId: String, val titleEn: String) 
     CYBER_DESK("cyber_desk", "Meja Cyber", "Cyber Desk"),
     BAMBOO_TATAMI("bamboo_tatami", "Bambu Zen", "Bamboo Zen"),
     SLATE_ARENA("slate_arena", "Batu Slate", "Slate Arena"),
-    CREAM_STUDIO("cream_studio", "Studio Krem", "Cream Studio")
+    CREAM_STUDIO("cream_studio", "Studio Krem", "Cream Studio"),
+    ROSE_MARBLE("rose_marble", "Marmer Mawar", "Rose Marble"),
+    OBSIDIAN_GLASS("obsidian_glass", "Kaca Obsidian", "Obsidian Glass"),
+    ROYAL_VELVET("royal_velvet", "Beludru Raja", "Royal Velvet"),
+    CRYSTAL_ARCTIC("crystal_arctic", "Kristal Es", "Crystal Arctic")
+}
+
+enum class CharacterGender(val id: String, val labelId: String, val labelEn: String) {
+    MALE("male", "Laki-Laki", "Male"),
+    FEMALE("female", "Perempuan", "Female");
+
+    companion object {
+        fun fromId(id: String): CharacterGender =
+            entries.firstOrNull { it.id == id || it.name == id } ?: MALE
+    }
 }
 
 enum class RobotSkin(val id: String, val titleId: String, val titleEn: String) {
@@ -377,17 +391,213 @@ enum class RobotSkin(val id: String, val titleId: String, val titleEn: String) {
     CRIMSON_MECHA("crimson_mecha", "Mecha Merah", "Crimson Mecha"),
     SAKURA_ANDROID("sakura_android", "Sakura Droid", "Sakura Droid"),
     EMERALD_SENTINEL("emerald_sentinel", "Sentinel Hijau", "Emerald Sentinel"),
-    RETRO_BRONZE("retro_bronze", "Perunggu Retro", "Retro Bronze")
+    RETRO_BRONZE("retro_bronze", "Perunggu Retro", "Retro Bronze"),
+    NEON_SAMURAI("neon_samurai", "Samurai Neon", "Neon Samurai"),
+    FROST_VALKYRIE("frost_valkyrie", "Valkyrie Es", "Frost Valkyrie"),
+    COPPER_STEAMPUNK("copper_steampunk", "Steampunk", "Copper Steampunk"),
+    VOID_PHANTOM("void_phantom", "Void Phantom", "Void Phantom"),
+    SOLAR_APEX("solar_apex", "Solar Apex", "Solar Apex"),
+    AMETHYST_SERAPH("amethyst_seraph", "Seraph Ungu", "Amethyst Seraph"),
+    TOXIC_VENOM("toxic_venom", "Venom Neon", "Toxic Venom"),
+    PEARL_EMPRESS("pearl_empress", "Mutiara Putih", "Pearl Empress"),
+    OBSIDIAN_REAPER("obsidian_reaper", "Reaper Gelap", "Obsidian Reaper"),
+    AURORA_PULSE("aurora_pulse", "Aurora Pulse", "Aurora Pulse"),
+    TITANIUM_VALKYRIE("titanium_valkyrie", "Titan Valkyrie", "Titanium Valkyrie"),
+    MIDNIGHT_JADE("midnight_jade", "Giok Malam", "Midnight Jade"),
+    // V10.0 Khas Indonesia & Nusantara
+    GARUDA_MECHA("garuda_mecha", "Mecha Garuda", "Garuda Mecha"),
+    WAYANG_GOLD("wayang_gold", "Wayang Emas", "Wayang Gold"),
+    BARONG_CYBER("barong_cyber", "Barong Cyber", "Barong Cyber"),
+    WARKOP_BOT("warkop_bot", "Bot Warkop", "Warkop Bot"),
+    KOMODO_ARMOR("komodo_armor", "Armor Komodo", "Komodo Armor"),
+    // V10.0 Anime & Mecha Jepang
+    EVA_UNIT_01("eva_unit_01", "Unit Ungu 01", "Violet Unit 01"),
+    GUNDAM_RX("gundam_rx", "Mecha RX Putih", "White RX Mecha"),
+    SHINOBI_DROID("shinobi_droid", "Droid Shinobi", "Shinobi Droid"),
+    KITSUNE_MECHA("kitsune_mecha", "Mecha Kitsune", "Kitsune Mecha"),
+    AKATSUKI_BOT("akatsuki_bot", "Bot Awan Merah", "Red Cloud Bot")
+}
+
+enum class CommanderSkin(val id: String, val titleId: String, val titleEn: String) {
+    ADMIRAL_CYAN("admiral_cyan", "Laksamana Cyan", "Admiral Cyan"),
+    GOLDEN_GENERAL("golden_general", "Jenderal Emas", "Golden General"),
+    SHADOW_TACTICIAN("shadow_tactician", "Taktisi Bayangan", "Shadow Tactician"),
+    CRIMSON_RONIN("crimson_ronin", "Ronin Merah", "Crimson Ronin"),
+    EMERALD_DUKE("emerald_duke", "Duke Zamrud", "Emerald Duke"),
+    ROYAL_VALKYRIE("royal_valkyrie", "Valkyrie Ungu", "Royal Valkyrie"),
+    CYBER_CAPTAIN("cyber_captain", "Kapten Cyber", "Cyber Captain"),
+    ARCTIC_MARSHAL("arctic_marshal", "Marsekal Es", "Arctic Marshal"),
+    VOLCANIC_LORD("volcanic_lord", "Lord Vulkan", "Volcanic Lord"),
+    CLASSIC_GM("classic_gm", "Grandmaster", "Classic GM"),
+    ROSE_EMPRESS("rose_empress", "Ratu Mawar", "Rose Empress"),
+    SAKURA_QUEEN("sakura_queen", "Putri Sakura", "Sakura Queen"),
+    MIDNIGHT_DUCHESS("midnight_duchess", "Duchess Malam", "Midnight Duchess"),
+    CELESTIAL_ORACLE("celestial_oracle", "Oracle Langit", "Celestial Oracle"),
+    SOLAR_SHOGUN("solar_shogun", "Shogun Surya", "Solar Shogun"),
+    TITAN_WARLORD("titan_warlord", "Warlord Titan", "Titan Warlord"),
+    NEON_PHANTOM("neon_phantom", "Phantom Neon", "Neon Phantom"),
+    JADE_SOVEREIGN("jade_sovereign", "Raja Giok", "Jade Sovereign"),
+    PEARL_MONARCH("pearl_monarch", "Monarki Mutiara", "Pearl Monarch"),
+    OBSIDIAN_KING("obsidian_king", "Raja Obsidian", "Obsidian King"),
+    // V10.0 Karakter Khas Indonesia
+    BATIK_SULTAN("batik_sultan", "Sultan Batik", "Batik Sultan"),
+    PEJUANG_MERDEKA("pejuang_merdeka", "Pejuang Merah Putih", "Freedom Hero"),
+    PENDEKAR_NUSANTARA("pendekar_nusantara", "Pendekar Silat", "Silat Warrior"),
+    KANG_WARKOP("kang_warkop", "Kang Warkop", "Warkop Host"),
+    ABANG_OJOL("abang_ojol", "Abang Ojol", "Green Rider"),
+    PUTRI_KEBAYA("putri_kebaya", "Putri Kebaya", "Kebaya Princess"),
+    GADIS_BATIK_INDIGO("gadis_batik_indigo", "Gadis Batik", "Indigo Batik"),
+    JURAGAN_KOPI("juragan_kopi", "Juragan Kopi", "Coffee Barista"),
+    // V10.0 Karakter Anime Jepang
+    ANIME_SHINOBI("anime_shinobi", "Shinobi Oranye", "Orange Shinobi"),
+    ANIME_SOLO_HUNTER("anime_solo_hunter", "Pemburu Bayangan", "Shadow Hunter"),
+    ANIME_SORCERER("anime_sorcerer", "Penyihir Mata Biru", "Blue-Eye Mage"),
+    ANIME_PIRATE_CAPTAIN("anime_pirate_captain", "Kapten Topi Jerami", "Straw Hat Capt"),
+    ANIME_SHINIGAMI("anime_shinigami", "Kapten Haori", "Haori Captain"),
+    ANIME_MIKO_SHRINE("anime_miko_shrine", "Miko Kuil", "Shrine Maiden"),
+    ANIME_SCHOOL_IDOL("anime_school_idol", "Idol Sailor", "Sailor Idol"),
+    ANIME_KITSUNE_MAIDEN("anime_kitsune_maiden", "Gadis Kitsune", "Kitsune Maiden")
+}
+
+enum class CharacterAccessory(val id: String, val labelId: String, val labelEn: String) {
+    NONE("none", "Polos", "None"),
+    PECI_SONGKOK("peci", "Peci Hitam", "Songkok Cap"),
+    BLANGKON_CROWN("blangkon", "Blangkon Jawa", "Blangkon"),
+    HEADSET_GAMING("headset", "Headset Gaming", "Headset"),
+    SUNGLASSES("sunglasses", "Kacamata Hitam", "Shades"),
+    STRAW_HAT("straw_hat", "Topi Jerami", "Straw Hat"),
+    KITSUNE_MASK("kitsune_mask", "Topeng Kitsune", "Kitsune Mask"),
+    CAP_URBAN("cap_urban", "Topi Santai", "Urban Cap");
+
+    companion object {
+        fun fromId(id: String): CharacterAccessory =
+            entries.firstOrNull { it.id == id || it.name == id } ?: NONE
+    }
+}
+
+enum class HairStyle(val id: String, val labelId: String, val labelEn: String) {
+    DEFAULT("default", "Bawaan", "Default"),
+    SPIKY_ANIME("spiky", "Spiky Anime", "Anime Spiky"),
+    LONG_FLOWING("long", "Panjang Lurus", "Long Flowing"),
+    TWIN_TAILS("twintails", "Kuncir Dua", "Twin Tails"),
+    BUN_CLASSIC("bun", "Sanggul/Cepol", "Classic Bun");
+
+    companion object {
+        fun fromId(id: String): HairStyle =
+            entries.firstOrNull { it.id == id || it.name == id } ?: DEFAULT
+    }
+}
+
+enum class CharacterEmote(val id: String, val labelId: String, val labelEn: String) {
+    IDLE("idle", "Santai", "Idle"),
+    THINKING("thinking", "Berpikir", "Thinking"),
+    DRINK_COFFEE("coffee", "Ngopi", "Coffee"),
+    SMOKE_CIGAR("cigar", "Ngerokok", "Smoke/Cigar"),
+    VAPE_PUFF("vape", "Ngevape", "Vape Puff"),
+    DRINK_TEA("tea", "Ngeteh/Es Teh", "Tea"),
+    EAT_GORENGAN("gorengan", "Ngemil", "Snack"),
+    PLAY_PHONE("phone", "Main HP", "Phone"),
+    ARMS_CROSSED("crossed", "Gaya Cool", "Cool Cross"),
+    ANIME_POSE("anime_pose", "Pose Anime", "Anime Pose"),
+    WAVE("wave", "Sapa", "Wave"),
+    HANDSHAKE("handshake", "Salaman", "Handshake"),
+    CLAP_APPLAUSE("clap", "Tepuk Tangan", "Clap"),
+    CELEBRATE("celebrate", "Selebrasi", "Celebrate"),
+    TAP_TABLE("tap", "Ketuk Meja", "Tap Table"),
+    FACEPALM("facepalm", "Tepok Jidat", "Facepalm");
+
+    companion object {
+        fun fromId(id: String): CharacterEmote =
+            entries.firstOrNull { it.id == id || it.name == id } ?: IDLE
+    }
+}
+
+enum class CrowdMode(val id: String, val labelId: String, val labelEn: String) {
+    NONE("none", "Kosong", "None"),
+    CLASSIC("classic", "Turnamen", "Classic"),
+    ANOMALY("anomaly", "Anomali", "Anomaly"),
+    CHAOS_VIP("chaos_vip", "VIP Penuh", "Full VIP");
+
+    companion object {
+        fun fromId(id: String): CrowdMode =
+            entries.firstOrNull { it.id == id || it.name == id } ?: ANOMALY
+    }
+}
+
+enum class TimeOfDay(val id: String, val labelId: String, val labelEn: String) {
+    AUTO_VENUE("auto", "Ikut Latar", "Venue Default"),
+    MORNING("morning", "Pagi Cerah", "Morning"),
+    SUNSET("sunset", "Sore Senja", "Sunset"),
+    NIGHT("night", "Malam", "Night");
+
+    companion object {
+        fun fromId(id: String): TimeOfDay =
+            entries.firstOrNull { it.id == id || it.name == id } ?: AUTO_VENUE
+    }
+}
+
+enum class WeatherMode(val id: String, val labelId: String, val labelEn: String) {
+    CLEAR("clear", "Cerah", "Clear"),
+    RAIN("rain", "Hujan Petir", "Rain"),
+    SAKURA("sakura", "Angin Sakura", "Sakura"),
+    SNOW("snow", "Salju", "Snow"),
+    FIREFLIES("fireflies", "Kunang-kunang", "Fireflies");
+
+    companion object {
+        fun fromId(id: String): WeatherMode =
+            entries.firstOrNull { it.id == id || it.name == id } ?: CLEAR
+    }
+}
+
+enum class CommentatorStyle(val id: String, val labelId: String, val labelEn: String) {
+    OFF("off", "Mati", "Off"),
+    FORMAL("formal", "Formal Turnamen", "Formal"),
+    TONGKRONGAN("tongkrongan", "Santai Indo", "Casual ID");
+
+    companion object {
+        fun fromId(id: String): CommentatorStyle =
+            entries.firstOrNull { it.id == id || it.name == id } ?: TONGKRONGAN
+    }
+}
+
+enum class StageEnvironment(
+    val id: String,
+    val titleId: String,
+    val titleEn: String,
+    val descId: String,
+    val descEn: String
+) {
+    TOURNAMENT("tournament", "Turnamen", "Tournament", "Panggung kejuaraan resmi & sorot lampu arena", "Grand championship hall & stage spotlights"),
+    TONGKRONGAN("tongkrongan", "Tongkrongan", "Hangout Spot", "Lampu gantung hangat, gerobak kopi & vibes malam", "Warm string lights, night café bar & chill vibe"),
+    WARKOP_INDO("warkop_indo", "Warkop Indo", "Indo Warkop", "Spanduk warkop, bangku panjang, mie & lampu neon hangat", "Classic Indonesian coffee stall & colorful banner"),
+    POS_RONDA("pos_ronda", "Pos Ronda", "Night Post", "Gazebo bambu, kentongan, tikar & lampu desa malam", "Village bamboo watch post with warm hanging lamp"),
+    CANDI_BOROBUDUR("candi_borobudur", "Candi Stupa", "Stone Temple", "Siluet stupa batu vulkanik & cahaya keemasan senja", "Volcanic stone temple stupas at golden hour"),
+    RUMAH("rumah", "Ruang Rumah", "Cozy Home", "Ruang tamu kayu hangat, jendela, rak buku & lukisan", "Warm living room, curtains, bookshelf & art"),
+    CAFE_KOPI("cafe_kopi", "Kedai Kopi", "Coffee Shop", "Bar espresso, dinding bata & lampu gantung estetik", "Espresso counter, brick accent & pendant lamps"),
+    TAMAN_KOTA("taman_kota", "Taman Kota", "City Park", "Rumput hijau, pohon rindang & lampu taman sore", "Green lawn, swaying trees & warm park lamps"),
+    PANTAI_SUNSET("pantai_sunset", "Pantai Senja", "Sunset Beach", "Langit jingga, laut biru, pasir & pohon kelapa", "Golden sunset sky, ocean, sand & palm trees"),
+    ROOFTOP_MALAM("rooftop_malam", "Rooftop Malam", "Night Rooftop", "Pemandangan gedung kota berlampu & pagar kaca", "City skyline lights, glass rail & chill deck"),
+    CYBER_ARENA("cyber_arena", "Cyber Arena", "Cyber Arena", "Menara neon futuristik & cincin hologram", "Futuristic neon monoliths & floating holo rings"),
+    DOJO_JEPANG("dojo_jepang", "Dojo Jepang", "Zen Dojo", "Gerbang torii, dinding shoji & pohon sakura", "Torii gate, shoji screens & sakura blossoms"),
+    AKIHABARA_STREET("akihabara", "Kota Anime", "Anime Street", "Jalan malam Jepang penuh papan neon & lentera", "Glowing Tokyo anime street & lantern arcade"),
+    KUIL_SHIBUYA("kuil_shibuya", "Kuil Sakura", "Sakura Shrine", "Tangga kuil Jepang, lentera batu & guguran sakura", "Japanese hillside shrine framed by lanterns & sakura"),
+    DUNGEON_ANIME("dungeon_anime", "Istana Isekai", "Crystal Hall", "Pilar kristal magis & lingkaran sihir bercahaya", "Arcane crystal pillars & glowing rune circle"),
+    ISTANA_EMAS("istana_emas", "Istana Emas", "Royal Palace", "Pilar marmer megah, karpet merah & kilau emas", "Marble columns, crimson carpet & royal gold");
+
+    companion object {
+        fun fromId(id: String): StageEnvironment =
+            entries.firstOrNull { it.id == id || it.name == id } ?: TOURNAMENT
+    }
 }
 
 enum class ScreenOrientationMode(val id: String, val labelId: String, val labelEn: String) {
-    AUTO("auto", "Otomatis", "Auto"),
-    PORTRAIT("portrait", "Potret", "Portrait"),
-    LANDSCAPE("landscape", "Lanskap", "Landscape");
+    PORTRAIT("portrait", "Kunci Potret", "Portrait"),
+    LANDSCAPE("landscape", "Kunci Lanskap", "Landscape"),
+    AUTO("auto", "Otomatis", "Auto");
 
     companion object {
         fun fromId(id: String): ScreenOrientationMode =
-            entries.firstOrNull { it.id == id || it.name == id } ?: AUTO
+            entries.firstOrNull { it.id == id || it.name == id } ?: PORTRAIT
     }
 }
 
@@ -558,12 +768,50 @@ data class PlayerSettings(
     val coordTrainerBestScore: Int = 0,
     // V8.0 Fullscreen, Orientation, 3D Table & AI Robot, Expanded Skins & BYOK Gemini Key
     val fullscreenMode: Boolean = false,
-    val orientationMode: ScreenOrientationMode = ScreenOrientationMode.AUTO,
+    val orientationMode: ScreenOrientationMode = ScreenOrientationMode.PORTRAIT,
     val tableTheme: TableTheme = TableTheme.WALNUT_CLUB,
     val robotSkin: RobotSkin = RobotSkin.CHROME_TITAN,
     val show3DRobotAndTable: Boolean = true,
     val customGeminiApiKey: String = "",
-    val customGeminiModel: String = "gemini-2.5-flash"
+    val customGeminiModel: String = "gemini-2.5-flash",
+    // V9.0 HD Commander, Gender Models, Emotes, Tournament Decor, Anomaly Crowd, TTS Speech & Custom Text
+    val showCommander: Boolean = true,
+    val commanderGender: CharacterGender = CharacterGender.MALE,
+    val robotGender: CharacterGender = CharacterGender.MALE,
+    val commanderSkin: CommanderSkin = CommanderSkin.ADMIRAL_CYAN,
+    val commanderEmote: CharacterEmote = CharacterEmote.DRINK_COFFEE,
+    val robotEmote: CharacterEmote = CharacterEmote.IDLE,
+    val crowdMode: CrowdMode = CrowdMode.ANOMALY,
+    val crowdCount: Int = 14,
+    val stageEnvironment: StageEnvironment = StageEnvironment.TOURNAMENT,
+    val decorClock: Boolean = true,
+    val decorLamp: Boolean = true,
+    val decorCoffeeSet: Boolean = true,
+    val decorTrophy: Boolean = true,
+    val decorPlants: Boolean = true,
+    val decorBooks: Boolean = true,
+    val decorTray: Boolean = true,
+    val decorBanner: Boolean = true,
+    val characterVoiceEnabled: Boolean = true,
+    val autoCharacterBanter: Boolean = true,
+    val customCommanderSpeech: String = "Ayo mulai pertandingan terbaik!",
+    val customRobotSpeech: String = "Sistem siap. Kalkulasi dimulai!",
+    // V10.0 Time/Weather, Accessories, Hair, Tongkrongan Props, Commentary, Ambient & Cutscene
+    val commanderAccessory: CharacterAccessory = CharacterAccessory.NONE,
+    val robotAccessory: CharacterAccessory = CharacterAccessory.NONE,
+    val commanderHair: HairStyle = HairStyle.DEFAULT,
+    val robotHair: HairStyle = HairStyle.DEFAULT,
+    val timeOfDay: TimeOfDay = TimeOfDay.AUTO_VENUE,
+    val weatherMode: WeatherMode = WeatherMode.CLEAR,
+    val commentatorStyle: CommentatorStyle = CommentatorStyle.TONGKRONGAN,
+    val venueAmbientEnabled: Boolean = true,
+    val cinematicCamera: Boolean = true,
+    val autoIntroHandshake: Boolean = false,
+    val decorGorengan: Boolean = false,
+    val decorEsTeh: Boolean = false,
+    val decorAshtray: Boolean = false,
+    val decorMiniFan: Boolean = false,
+    val trophiesWon: Int = 0
 )
 
 data class AcademyLesson(

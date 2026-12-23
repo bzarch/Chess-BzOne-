@@ -10,14 +10,24 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.core.model.AiDifficulty
 import com.example.core.model.AiPersonality
 import com.example.core.model.BoardTheme
+import com.example.core.model.CharacterAccessory
+import com.example.core.model.CharacterEmote
+import com.example.core.model.CharacterGender
+import com.example.core.model.CommanderSkin
+import com.example.core.model.CommentatorStyle
+import com.example.core.model.CrowdMode
 import com.example.core.model.GameMode
 import com.example.core.model.GraphicsQuality
+import com.example.core.model.HairStyle
 import com.example.core.model.PieceTheme
 import com.example.core.model.PlayerSettings
 import com.example.core.model.RenderMode
 import com.example.core.model.RobotSkin
 import com.example.core.model.ScreenOrientationMode
+import com.example.core.model.StageEnvironment
 import com.example.core.model.TableTheme
+import com.example.core.model.TimeOfDay
+import com.example.core.model.WeatherMode
 import com.example.core.ui.AppLanguage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -77,6 +87,42 @@ class SettingsStore(private val context: Context) {
         val SHOW_3D_TABLE_ROBOT = booleanPreferencesKey("show_3d_table_robot")
         val CUSTOM_GEMINI_KEY = stringPreferencesKey("custom_gemini_api_key")
         val CUSTOM_GEMINI_MODEL = stringPreferencesKey("custom_gemini_model")
+        val SHOW_COMMANDER = booleanPreferencesKey("show_commander")
+        val COMMANDER_GENDER = stringPreferencesKey("commander_gender")
+        val ROBOT_GENDER = stringPreferencesKey("robot_gender")
+        val COMMANDER_SKIN = stringPreferencesKey("commander_skin")
+        val COMMANDER_EMOTE = stringPreferencesKey("commander_emote")
+        val ROBOT_EMOTE = stringPreferencesKey("robot_emote")
+        val CROWD_MODE = stringPreferencesKey("crowd_mode")
+        val CROWD_COUNT = intPreferencesKey("crowd_count")
+        val STAGE_ENV = stringPreferencesKey("stage_env")
+        val DECOR_CLOCK = booleanPreferencesKey("decor_clock")
+        val DECOR_LAMP = booleanPreferencesKey("decor_lamp")
+        val DECOR_COFFEE = booleanPreferencesKey("decor_coffee")
+        val DECOR_TROPHY = booleanPreferencesKey("decor_trophy")
+        val DECOR_PLANTS = booleanPreferencesKey("decor_plants")
+        val DECOR_BOOKS = booleanPreferencesKey("decor_books")
+        val DECOR_TRAY = booleanPreferencesKey("decor_tray")
+        val DECOR_BANNER = booleanPreferencesKey("decor_banner")
+        val CHAR_VOICE = booleanPreferencesKey("char_voice")
+        val AUTO_BANTER = booleanPreferencesKey("auto_banter")
+        val CUSTOM_CMD_SPEECH = stringPreferencesKey("custom_cmd_speech")
+        val CUSTOM_BOT_SPEECH = stringPreferencesKey("custom_bot_speech")
+        val CMD_ACCESSORY = stringPreferencesKey("cmd_accessory")
+        val BOT_ACCESSORY = stringPreferencesKey("bot_accessory")
+        val CMD_HAIR = stringPreferencesKey("cmd_hair")
+        val BOT_HAIR = stringPreferencesKey("bot_hair")
+        val TIME_OF_DAY = stringPreferencesKey("time_of_day")
+        val WEATHER_MODE = stringPreferencesKey("weather_mode")
+        val COMMENTATOR_STYLE = stringPreferencesKey("commentator_style")
+        val VENUE_AMBIENT = booleanPreferencesKey("venue_ambient")
+        val CINEMATIC_CAM = booleanPreferencesKey("cinematic_cam")
+        val AUTO_INTRO_SHAKE = booleanPreferencesKey("auto_intro_shake")
+        val DECOR_GORENGAN = booleanPreferencesKey("decor_gorengan")
+        val DECOR_ES_TEH = booleanPreferencesKey("decor_es_teh")
+        val DECOR_ASHTRAY = booleanPreferencesKey("decor_ashtray")
+        val DECOR_MINI_FAN = booleanPreferencesKey("decor_mini_fan")
+        val TROPHIES_WON = intPreferencesKey("trophies_won")
     }
 
     val settingsFlow: Flow<PlayerSettings> = context.dataStore.data.map { p ->
@@ -125,12 +171,48 @@ class SettingsStore(private val context: Context) {
             onlineCoachEnabled = p[Keys.ONLINE_COACH] ?: true,
             coordTrainerBestScore = p[Keys.COORD_BEST_SCORE] ?: 0,
             fullscreenMode = p[Keys.FULLSCREEN_MODE] ?: false,
-            orientationMode = ScreenOrientationMode.fromId(p[Keys.ORIENTATION_MODE] ?: "auto"),
+            orientationMode = ScreenOrientationMode.fromId(p[Keys.ORIENTATION_MODE] ?: "portrait"),
             tableTheme = TableTheme.entries.firstOrNull { it.id == p[Keys.TABLE_THEME] } ?: TableTheme.WALNUT_CLUB,
             robotSkin = RobotSkin.entries.firstOrNull { it.id == p[Keys.ROBOT_SKIN] } ?: RobotSkin.CHROME_TITAN,
             show3DRobotAndTable = p[Keys.SHOW_3D_TABLE_ROBOT] ?: true,
             customGeminiApiKey = p[Keys.CUSTOM_GEMINI_KEY] ?: "",
-            customGeminiModel = (p[Keys.CUSTOM_GEMINI_MODEL] ?: "gemini-2.5-flash").ifBlank { "gemini-2.5-flash" }
+            customGeminiModel = (p[Keys.CUSTOM_GEMINI_MODEL] ?: "gemini-2.5-flash").ifBlank { "gemini-2.5-flash" },
+            showCommander = p[Keys.SHOW_COMMANDER] ?: true,
+            commanderGender = CharacterGender.fromId(p[Keys.COMMANDER_GENDER] ?: "male"),
+            robotGender = CharacterGender.fromId(p[Keys.ROBOT_GENDER] ?: "male"),
+            commanderSkin = CommanderSkin.entries.firstOrNull { it.id == p[Keys.COMMANDER_SKIN] } ?: CommanderSkin.ADMIRAL_CYAN,
+            commanderEmote = CharacterEmote.fromId(p[Keys.COMMANDER_EMOTE] ?: "coffee"),
+            robotEmote = CharacterEmote.fromId(p[Keys.ROBOT_EMOTE] ?: "idle"),
+            crowdMode = CrowdMode.fromId(p[Keys.CROWD_MODE] ?: "anomaly"),
+            crowdCount = (p[Keys.CROWD_COUNT] ?: 14).coerceIn(0, 24),
+            stageEnvironment = StageEnvironment.fromId(p[Keys.STAGE_ENV] ?: "tournament"),
+            decorClock = p[Keys.DECOR_CLOCK] ?: true,
+            decorLamp = p[Keys.DECOR_LAMP] ?: true,
+            decorCoffeeSet = p[Keys.DECOR_COFFEE] ?: true,
+            decorTrophy = p[Keys.DECOR_TROPHY] ?: true,
+            decorPlants = p[Keys.DECOR_PLANTS] ?: true,
+            decorBooks = p[Keys.DECOR_BOOKS] ?: true,
+            decorTray = p[Keys.DECOR_TRAY] ?: true,
+            decorBanner = p[Keys.DECOR_BANNER] ?: true,
+            characterVoiceEnabled = p[Keys.CHAR_VOICE] ?: true,
+            autoCharacterBanter = p[Keys.AUTO_BANTER] ?: true,
+            customCommanderSpeech = p[Keys.CUSTOM_CMD_SPEECH] ?: "Ayo mulai pertandingan terbaik!",
+            customRobotSpeech = p[Keys.CUSTOM_BOT_SPEECH] ?: "Sistem siap. Kalkulasi dimulai!",
+            commanderAccessory = CharacterAccessory.fromId(p[Keys.CMD_ACCESSORY] ?: "none"),
+            robotAccessory = CharacterAccessory.fromId(p[Keys.BOT_ACCESSORY] ?: "none"),
+            commanderHair = HairStyle.fromId(p[Keys.CMD_HAIR] ?: "default"),
+            robotHair = HairStyle.fromId(p[Keys.BOT_HAIR] ?: "default"),
+            timeOfDay = TimeOfDay.fromId(p[Keys.TIME_OF_DAY] ?: "auto"),
+            weatherMode = WeatherMode.fromId(p[Keys.WEATHER_MODE] ?: "clear"),
+            commentatorStyle = CommentatorStyle.fromId(p[Keys.COMMENTATOR_STYLE] ?: "tongkrongan"),
+            venueAmbientEnabled = p[Keys.VENUE_AMBIENT] ?: true,
+            cinematicCamera = p[Keys.CINEMATIC_CAM] ?: true,
+            autoIntroHandshake = p[Keys.AUTO_INTRO_SHAKE] ?: false,
+            decorGorengan = p[Keys.DECOR_GORENGAN] ?: false,
+            decorEsTeh = p[Keys.DECOR_ES_TEH] ?: false,
+            decorAshtray = p[Keys.DECOR_ASHTRAY] ?: false,
+            decorMiniFan = p[Keys.DECOR_MINI_FAN] ?: false,
+            trophiesWon = (p[Keys.TROPHIES_WON] ?: 0).coerceAtLeast(0)
         )
     }
 
@@ -186,6 +268,42 @@ class SettingsStore(private val context: Context) {
             p[Keys.SHOW_3D_TABLE_ROBOT] = s.show3DRobotAndTable
             p[Keys.CUSTOM_GEMINI_KEY] = s.customGeminiApiKey.trim()
             p[Keys.CUSTOM_GEMINI_MODEL] = s.customGeminiModel.trim().ifBlank { "gemini-2.5-flash" }
+            p[Keys.SHOW_COMMANDER] = s.showCommander
+            p[Keys.COMMANDER_GENDER] = s.commanderGender.id
+            p[Keys.ROBOT_GENDER] = s.robotGender.id
+            p[Keys.COMMANDER_SKIN] = s.commanderSkin.id
+            p[Keys.COMMANDER_EMOTE] = s.commanderEmote.id
+            p[Keys.ROBOT_EMOTE] = s.robotEmote.id
+            p[Keys.CROWD_MODE] = s.crowdMode.id
+            p[Keys.CROWD_COUNT] = s.crowdCount.coerceIn(0, 24)
+            p[Keys.STAGE_ENV] = s.stageEnvironment.id
+            p[Keys.DECOR_CLOCK] = s.decorClock
+            p[Keys.DECOR_LAMP] = s.decorLamp
+            p[Keys.DECOR_COFFEE] = s.decorCoffeeSet
+            p[Keys.DECOR_TROPHY] = s.decorTrophy
+            p[Keys.DECOR_PLANTS] = s.decorPlants
+            p[Keys.DECOR_BOOKS] = s.decorBooks
+            p[Keys.DECOR_TRAY] = s.decorTray
+            p[Keys.DECOR_BANNER] = s.decorBanner
+            p[Keys.CHAR_VOICE] = s.characterVoiceEnabled
+            p[Keys.AUTO_BANTER] = s.autoCharacterBanter
+            p[Keys.CUSTOM_CMD_SPEECH] = s.customCommanderSpeech.take(140)
+            p[Keys.CUSTOM_BOT_SPEECH] = s.customRobotSpeech.take(140)
+            p[Keys.CMD_ACCESSORY] = s.commanderAccessory.id
+            p[Keys.BOT_ACCESSORY] = s.robotAccessory.id
+            p[Keys.CMD_HAIR] = s.commanderHair.id
+            p[Keys.BOT_HAIR] = s.robotHair.id
+            p[Keys.TIME_OF_DAY] = s.timeOfDay.id
+            p[Keys.WEATHER_MODE] = s.weatherMode.id
+            p[Keys.COMMENTATOR_STYLE] = s.commentatorStyle.id
+            p[Keys.VENUE_AMBIENT] = s.venueAmbientEnabled
+            p[Keys.CINEMATIC_CAM] = s.cinematicCamera
+            p[Keys.AUTO_INTRO_SHAKE] = s.autoIntroHandshake
+            p[Keys.DECOR_GORENGAN] = s.decorGorengan
+            p[Keys.DECOR_ES_TEH] = s.decorEsTeh
+            p[Keys.DECOR_ASHTRAY] = s.decorAshtray
+            p[Keys.DECOR_MINI_FAN] = s.decorMiniFan
+            p[Keys.TROPHIES_WON] = s.trophiesWon.coerceAtLeast(0)
         }
     }
 
