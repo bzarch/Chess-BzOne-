@@ -415,7 +415,33 @@ enum class RobotSkin(val id: String, val titleId: String, val titleEn: String) {
     GUNDAM_RX("gundam_rx", "Mecha RX Putih", "White RX Mecha"),
     SHINOBI_DROID("shinobi_droid", "Droid Shinobi", "Shinobi Droid"),
     KITSUNE_MECHA("kitsune_mecha", "Mecha Kitsune", "Kitsune Mecha"),
-    AKATSUKI_BOT("akatsuki_bot", "Bot Awan Merah", "Red Cloud Bot")
+    AKATSUKI_BOT("akatsuki_bot", "Bot Awan Merah", "Red Cloud Bot");
+
+    val family: RobotDesignFamily
+        get() = when (this) {
+            CHROME_TITAN, TITANIUM_VALKYRIE -> RobotDesignFamily.GUARDIAN
+            CYBER_CYAN, AURORA_PULSE, NEON_SAMURAI -> RobotDesignFamily.FUTURISTIC
+            GOLD_GRANDMASTER, PEARL_EMPRESS, WAYANG_GOLD -> RobotDesignFamily.ELEGANT
+            OBSIDIAN_STEALTH, VOID_PHANTOM, SHINOBI_DROID -> RobotDesignFamily.SCOUT
+            CRIMSON_MECHA, KOMODO_ARMOR, EVA_UNIT_01, GUNDAM_RX -> RobotDesignFamily.HEAVY
+            SAKURA_ANDROID, FROST_VALKYRIE, AMETHYST_SERAPH, KITSUNE_MECHA -> RobotDesignFamily.ELEGANT
+            EMERALD_SENTINEL, MIDNIGHT_JADE, GARUDA_MECHA -> RobotDesignFamily.TACTICAL
+            RETRO_BRONZE, COPPER_STEAMPUNK, WARKOP_BOT -> RobotDesignFamily.INDUSTRIAL
+            SOLAR_APEX, BARONG_CYBER, AKATSUKI_BOT -> RobotDesignFamily.EXPERIMENTAL
+            TOXIC_VENOM, OBSIDIAN_REAPER -> RobotDesignFamily.SCOUT
+        }
+}
+
+enum class RobotDesignFamily(val labelId: String, val labelEn: String) {
+    TACTICAL("Taktis", "Tactical"),
+    GUARDIAN("Penjaga", "Guardian"),
+    SCOUT("Pengintai", "Scout"),
+    HEAVY("Berat / Mecha", "Heavy Mecha"),
+    SCHOLAR("Analis", "Scholar"),
+    FUTURISTIC("Futuristik", "Futuristic"),
+    INDUSTRIAL("Industrial", "Industrial"),
+    ELEGANT("Elegan", "Elegant"),
+    EXPERIMENTAL("Eksperimental", "Experimental")
 }
 
 enum class CommanderSkin(val id: String, val titleId: String, val titleEn: String) {
@@ -456,7 +482,26 @@ enum class CommanderSkin(val id: String, val titleId: String, val titleEn: Strin
     ANIME_SHINIGAMI("anime_shinigami", "Kapten Haori", "Haori Captain"),
     ANIME_MIKO_SHRINE("anime_miko_shrine", "Miko Kuil", "Shrine Maiden"),
     ANIME_SCHOOL_IDOL("anime_school_idol", "Idol Sailor", "Sailor Idol"),
-    ANIME_KITSUNE_MAIDEN("anime_kitsune_maiden", "Gadis Kitsune", "Kitsune Maiden")
+    ANIME_KITSUNE_MAIDEN("anime_kitsune_maiden", "Gadis Kitsune", "Kitsune Maiden");
+
+    val archetype: CommanderArchetype
+        get() = when (this) {
+            ADMIRAL_CYAN, CYBER_CAPTAIN, ARCTIC_MARSHAL, CLASSIC_GM, NEON_PHANTOM -> CommanderArchetype.TACTICAL_OFFICER
+            GOLDEN_GENERAL, VOLCANIC_LORD, SOLAR_SHOGUN, TITAN_WARLORD, OBSIDIAN_KING -> CommanderArchetype.IMPERIAL
+            ROSE_EMPRESS, SAKURA_QUEEN, MIDNIGHT_DUCHESS, CELESTIAL_ORACLE, ROYAL_VALKYRIE, JADE_SOVEREIGN, PEARL_MONARCH, EMERALD_DUKE -> CommanderArchetype.ROYAL_ELEGANT
+            BATIK_SULTAN, PEJUANG_MERDEKA, PENDEKAR_NUSANTARA, PUTRI_KEBAYA, GADIS_BATIK_INDIGO -> CommanderArchetype.TRADITIONAL_INDO
+            KANG_WARKOP, ABANG_OJOL, JURAGAN_KOPI -> CommanderArchetype.STREET_CASUAL
+            SHADOW_TACTICIAN, CRIMSON_RONIN, ANIME_SHINOBI, ANIME_SOLO_HUNTER, ANIME_SORCERER, ANIME_PIRATE_CAPTAIN, ANIME_SHINIGAMI, ANIME_MIKO_SHRINE, ANIME_SCHOOL_IDOL, ANIME_KITSUNE_MAIDEN -> CommanderArchetype.ANIME_HERO
+        }
+}
+
+enum class CommanderArchetype(val labelId: String, val labelEn: String) {
+    TACTICAL_OFFICER("Perwira Taktis", "Tactical Officer"),
+    IMPERIAL("Imperial", "Imperial"),
+    ROYAL_ELEGANT("Bangsawan Elegan", "Royal Elegant"),
+    TRADITIONAL_INDO("Khas Nusantara", "Indonesian Heritage"),
+    STREET_CASUAL("Santai / Tongkrongan", "Street Casual"),
+    ANIME_HERO("Hero Anime", "Anime Hero")
 }
 
 enum class CharacterAccessory(val id: String, val labelId: String, val labelEn: String) {
@@ -568,6 +613,24 @@ enum class CommentaryFrequency(val id: String, val labelId: String, val labelEn:
     companion object {
         fun fromId(id: String): CommentaryFrequency =
             entries.firstOrNull { it.id == id || it.name == id } ?: NORMAL
+    }
+}
+
+enum class VoicePersona(
+    val id: String,
+    val labelId: String,
+    val labelEn: String,
+    val pitchMult: Float,
+    val rateMult: Float
+) {
+    PRO_CALM("pro_calm", "Profesional Tenang", "Pro Calm", 0.98f, 0.96f),
+    CASUAL_WARM("casual_warm", "Narator Santai", "Warm Casual", 1.02f, 1.00f),
+    ENERGETIC("energetic", "Energik Turnamen", "Energetic", 1.09f, 1.08f),
+    ANALYTICAL("analytical", "Analitis Strategi", "Analytical", 0.93f, 0.90f);
+
+    companion object {
+        fun fromId(id: String): VoicePersona =
+            entries.firstOrNull { it.id == id || it.name == id } ?: PRO_CALM
     }
 }
 
@@ -833,7 +896,10 @@ data class PlayerSettings(
     val savedBracketRound: Int = 0,
     val savedBracketChampion: Boolean = false,
     val savedBracketDefeatedCsv: String = "",
-    val savedBracketMatchPending: Boolean = false
+    val savedBracketMatchPending: Boolean = false,
+    // V12.0 Visual & Audio Overhaul: Voice Persona & Dedicated UI Volume
+    val voicePersona: VoicePersona = VoicePersona.PRO_CALM,
+    val uiVolume: Float = 0.75f
 )
 
 data class AcademyLesson(

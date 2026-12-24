@@ -30,6 +30,7 @@ class BzoneAudio(private val context: Context) {
     @Volatile private var hasAudioFocus = false
     var masterVolume: Float = 0.8f
     var sfxVolume: Float = 0.9f
+    var uiVolume: Float = 0.75f
     var ambientVolume: Float = 0.35f
     var vibrationEnabled: Boolean = true
     @Volatile var muted: Boolean = false
@@ -37,6 +38,34 @@ class BzoneAudio(private val context: Context) {
     @Volatile private var activeEnv: StageEnvironment = StageEnvironment.TOURNAMENT
     @Volatile private var activeWeather: WeatherMode = WeatherMode.CLEAR
     @Volatile private var venueAmbientEnabled: Boolean = true
+    private val lastPlayedMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val activeTracks = java.util.Collections.synchronizedSet(mutableSetOf<AudioTrack>())
+
+    private fun canPlayChannel(channel: String, cooldownMs: Long): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val prev = lastPlayedMs[channel] ?: 0L
+        if (now - prev < cooldownMs) return false
+        lastPlayedMs[channel] = now
+        return true
+    }
+
+    fun releaseAll() {
+        ambientRunning = false
+        ambientGen.incrementAndGet()
+        synchronized(activeTracks) {
+            activeTracks.forEach { t ->
+                try {
+                    t.pause()
+                    t.flush()
+                    t.stop()
+                    t.release()
+                } catch (_: Exception) {
+                }
+            }
+            activeTracks.clear()
+        }
+        abandonFocus()
+    }
 
     private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
@@ -90,8 +119,8 @@ class BzoneAudio(private val context: Context) {
     }
 
     fun playSelect() {
-        if (muted) return
-        playWoodKnockSequence(listOf(Knock(freqHz = 760.0, durationSec = 0.018, gain = 0.25, noiseAmount = 0.12)))
+        if (muted || !canPlayChannel("ui_select", 45L)) return
+        playWoodKnockSequence(listOf(Knock(freqHz = 760.0, durationSec = 0.018, gain = 0.25, noiseAmount = 0.12)), categoryVol = uiVolume)
         vibrate(6)
     }
 
@@ -294,7 +323,8 @@ class BzoneAudio(private val context: Context) {
     }
 
     fun playClick() {
-        playWoodKnockSequence(listOf(Knock(freqHz = 620.0, durationSec = 0.025, gain = 0.32, noiseAmount = 0.15)))
+        if (muted || !canPlayChannel("ui_click", 45L)) return
+        playWoodKnockSequence(listOf(Knock(freqHz = 620.0, durationSec = 0.025, gain = 0.32, noiseAmount = 0.15)), categoryVol = uiVolume)
         vibrate(8)
     }
 
@@ -335,11 +365,12 @@ class BzoneAudio(private val context: Context) {
     private data class Tone(val freqHz: Double, val durationSec: Double, val gain: Double)
     private data class Knock(val freqHz: Double, val durationSec: Double, val gain: Double, val noiseAmount: Double)
 
-    private fun playWoodKnockSequence(knocks: List<Knock>) {
+    private fun playWoodKnockSequence(knocks: List<Knock>, categoryVol: Float = sfxVolume) {
         if (muted) return
-        val vol = (masterVolume * sfxVolume).coerceIn(0f, 1f)
+        val vol = (masterVolume * categoryVol).coerceIn(0f, 1f)
         if (vol < 0.02f) return
         scope.launch {
+            var track: AudioTrack? = null
             try {
                 val sampleRate = 22050
                 val totalSamples = knocks.sumOf { (it.durationSec * sampleRate).toInt() }
@@ -366,7 +397,7 @@ class BzoneAudio(private val context: Context) {
                     }
                     offset += count
                 }
-                val track = AudioTrack.Builder()
+                track = AudioTrack.Builder()
                     .setAudioAttributes(
                         AudioAttributes.Builder()
                             .setUsage(AudioAttributes.USAGE_GAME)
@@ -383,12 +414,17 @@ class BzoneAudio(private val context: Context) {
                     .setBufferSizeInBytes(buffer.size * 2)
                     .setTransferMode(AudioTrack.MODE_STATIC)
                     .build()
+                activeTracks.add(track)
                 track.write(buffer, 0, buffer.size)
                 track.play()
                 Thread.sleep((totalSamples * 1000L / sampleRate) + 40L)
-                track.release()
             } catch (_: Exception) {
                 // Gracefully ignore on headless JVM / audio unavailable
+            } finally {
+                track?.let {
+                    activeTracks.remove(it)
+                    try { it.release() } catch (_: Exception) {}
+                }
             }
         }
     }

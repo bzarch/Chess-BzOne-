@@ -827,6 +827,11 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
             GLES20.glAttachShader(it, vs)
             GLES20.glAttachShader(it, fs)
             GLES20.glLinkProgram(it)
+            val linkStatus = IntArray(1)
+            GLES20.glGetProgramiv(it, GLES20.GL_LINK_STATUS, linkStatus, 0)
+            if (linkStatus[0] == 0) {
+                android.util.Log.e("Chess3DRenderer", "Program link failed: ${GLES20.glGetProgramInfoLog(it)}")
+            }
         }
         aPos = GLES20.glGetAttribLocation(program, "aPos")
         aNorm = GLES20.glGetAttribLocation(program, "aNorm")
@@ -1392,6 +1397,7 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
                     nowNs = now,
                     hair = st.robotHair,
                     accessory = st.robotAccessory,
+                    family = holder.robotSkin.family,
                     isShocked = checkedSide == robotSide,
                     moveReach = robotReach
                 )
@@ -1411,6 +1417,7 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
                     nowNs = now,
                     hair = st.commanderHair,
                     accessory = st.commanderAccessory,
+                    archetype = st.commanderSkin.archetype,
                     isShocked = checkedSide == commanderSide,
                     moveReach = commanderReach
                 )
@@ -1944,6 +1951,11 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         val shader = GLES20.glCreateShader(type)
         GLES20.glShaderSource(shader, src)
         GLES20.glCompileShader(shader)
+        val compiled = IntArray(1)
+        GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, compiled, 0)
+        if (compiled[0] == 0) {
+            android.util.Log.e("Chess3DRenderer", "Shader compile error ($type): ${GLES20.glGetShaderInfoLog(shader)}")
+        }
         return shader
     }
 
@@ -1981,31 +1993,56 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
             void main() {
                 vec3 N = normalize(vNorm);
                 vec3 Lkey = normalize(uLightDir);
-                vec3 Lfill = normalize(vec3(-0.65, 0.42, -0.55));
+                vec3 Lfill = normalize(vec3(-0.68, 0.44, -0.52));
+                vec3 Lrim = normalize(vec3(0.0, 0.38, -0.92));
                 vec3 V = normalize(uEyePos - vWorldPos);
                 vec3 Hkey = normalize(Lkey + V);
                 float diffKey = max(dot(N, Lkey), 0.0);
-                float diffFill = max(dot(N, Lfill), 0.0) * 0.28;
-                float spec = pow(max(dot(N, Hkey), 0.0), uShininess);
-                float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * (0.20 + uMetallic * 0.14);
-                float hemi = mix(0.24, 0.42, clamp(N.y * 0.5 + 0.5, 0.0, 1.0)) * uAmbientScale;
+                float diffFill = max(dot(N, Lfill), 0.0) * 0.30;
+                float wrapKey = clamp((dot(N, Lkey) + 0.25) / 1.25, 0.0, 1.0);
+                float specPow = max(uShininess, 4.0);
+                float spec = pow(max(dot(N, Hkey), 0.0), specPow);
+                float ndotv = max(dot(N, V), 0.0);
+                float fresnel = pow(1.0 - ndotv, 3.0);
+                float rim = fresnel * (0.18 + uMetallic * 0.16) * (0.65 + 0.35 * max(dot(N, Lrim), 0.0));
+                float hemi = mix(0.24, 0.45, clamp(N.y * 0.5 + 0.5, 0.0, 1.0)) * uAmbientScale;
+                float floorAo = mix(0.84, 1.0, smoothstep(-4.36, -3.1, vWorldPos.y));
                 float grain = 0.0;
                 if (uTextureMode > 0.5 && uTextureMode < 1.5) {
-                    grain = sin(vWorldPos.z * 24.0 + sin(vWorldPos.x * 5.0) * 1.6) * 0.036;
+                    // Wood grain with subtle organic ring variation
+                    float warp = sin(vWorldPos.x * 4.5 + vWorldPos.y * 2.0) * 1.6;
+                    grain = sin(vWorldPos.z * 26.0 + warp) * 0.032 + sin(vWorldPos.z * 7.5 + warp * 0.5) * 0.018;
                 } else if (uTextureMode >= 1.5 && uTextureMode < 2.5) {
-                    float gx = step(0.95, abs(fract(vWorldPos.x) * 2.0 - 1.0));
-                    float gz = step(0.95, abs(fract(vWorldPos.z) * 2.0 - 1.0));
-                    grain = max(gx, gz) * 0.06;
-                } else if (uTextureMode >= 2.5) {
-                    grain = sin(vWorldPos.x * 34.0) * sin(vWorldPos.z * 30.0) * 0.028;
+                    // Architectural panel / tile seam grid
+                    float gx = step(0.955, abs(fract(vWorldPos.x) * 2.0 - 1.0));
+                    float gz = step(0.955, abs(fract(vWorldPos.z) * 2.0 - 1.0));
+                    grain = -max(gx, gz) * 0.055 + sin(vWorldPos.x * 16.0) * 0.012;
+                } else if (uTextureMode >= 2.5 && uTextureMode < 3.5) {
+                    // Anisotropic brushed metal micro-streaks
+                    float streak = sin(vWorldPos.y * 62.0 + vWorldPos.x * 9.0) * 0.022;
+                    grain = streak + sin(vWorldPos.z * 48.0) * 0.010;
+                } else if (uTextureMode >= 3.5 && uTextureMode < 4.5) {
+                    // Matte woven fabric texture
+                    grain = sin(vWorldPos.x * 42.0) * sin(vWorldPos.y * 44.0) * 0.026;
+                } else if (uTextureMode >= 4.5) {
+                    // Stone & marble mineral veining
+                    float vein = abs(sin(vWorldPos.x * 2.8 + sin(vWorldPos.z * 3.6) * 2.1 + vWorldPos.y * 1.9));
+                    grain = (smoothstep(0.08, 0.28, vein) - 0.5) * 0.055;
                 } else {
-                    grain = sin(vWorldPos.x * 12.0 + sin(vWorldPos.z * 8.0) * 1.2) * 0.022;
+                    // Smooth ceramic / resin micro variation
+                    grain = sin(vWorldPos.x * 14.0 + sin(vWorldPos.z * 9.0) * 1.2) * 0.014;
                 }
-                float topSheen = smoothstep(0.55, 1.0, N.y) * 0.04;
+                float topSheen = smoothstep(0.55, 1.0, N.y) * (0.045 - uMetallic * 0.015);
                 vec3 baseCol = clamp(uColor + vec3(grain + topSheen), 0.0, 1.0);
-                vec3 specTint = mix(uKeyColor, baseCol * 1.12 + vec3(0.18), uMetallic * 0.65);
-                vec3 col = baseCol * (hemi + 0.66 * diffKey * uKeyColor + diffFill * uFillColor) + specTint * (spec * (0.42 + uMetallic * 0.25) + rim);
-                gl_FragColor = vec4(col, uAlpha);
+                // Keep non-metals from looking like plastic & preserve dark piece silhouette readability
+                float diffWeight = mix(0.68, 0.44, uMetallic * 0.55);
+                vec3 diffuseTerm = baseCol * (hemi * floorAo + diffWeight * mix(diffKey, wrapKey, 0.22) * uKeyColor + diffFill * uFillColor);
+                vec3 specTint = mix(uKeyColor, baseCol * 1.10 + vec3(0.16), uMetallic * 0.70);
+                float specScale = mix(0.32, 0.64, uMetallic);
+                vec3 col = diffuseTerm + specTint * (spec * specScale + rim);
+                // Soft highlight compression prevents white piece blowout
+                vec3 mapped = col / (vec3(1.0) + max(col - vec3(0.65), vec3(0.0)) * 0.42);
+                gl_FragColor = vec4(clamp(mapped, 0.0, 1.0), uAlpha);
             }
         """
 

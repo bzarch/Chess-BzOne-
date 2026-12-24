@@ -108,7 +108,7 @@ fun HomeScreen(
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = "V10.1",
+                        text = "V12.0",
                         style = MaterialTheme.typography.labelSmall,
                         color = V4Gold
                     )
@@ -248,7 +248,7 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "BZONE AI CORE • V10.1",
+                text = "BZONE AI CORE • V12.0",
                 style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.1.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

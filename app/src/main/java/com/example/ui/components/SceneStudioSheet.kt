@@ -55,6 +55,7 @@ import com.example.core.model.PlayerSettings
 import com.example.core.model.RobotSkin
 import com.example.core.model.StageEnvironment
 import com.example.core.model.TimeOfDay
+import com.example.core.model.VoicePersona
 import com.example.core.model.WeatherMode
 import com.example.core.ui.GlassBottomSheet
 import com.example.core.ui.GlassSegmentedControl
@@ -99,7 +100,7 @@ fun SceneStudioSheet(
             )
             Column {
                 Text(
-                    text = if (s.isIndonesian) "Studio 3D BZONE V10.1" else "BZONE V10.1 3D Studio",
+                    text = if (s.isIndonesian) "Studio 3D BZONE V12.0" else "BZONE V12.0 3D Studio",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -589,6 +590,27 @@ fun SceneStudioSheet(
                     selectedIndex = CommentaryFrequency.entries.indexOf(settings.commentaryFrequency).coerceAtLeast(0),
                     onSelect = { i -> onUpdateSettings { it.copy(commentaryFrequency = CommentaryFrequency.entries[i]) } }
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    if (s.isIndonesian) "Persona Suara TTS" else "TTS Voice Persona",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = GrandmasterAccent
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    VoicePersona.entries.forEach { persona ->
+                        FilterChip(
+                            selected = settings.voicePersona == persona,
+                            onClick = { onUpdateSettings { it.copy(voicePersona = persona) } },
+                            modifier = Modifier.testTag("tts_persona_${persona.id}"),
+                            label = { Text(if (s.isIndonesian) persona.labelId else persona.labelEn) }
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = if (s.isIndonesian) {

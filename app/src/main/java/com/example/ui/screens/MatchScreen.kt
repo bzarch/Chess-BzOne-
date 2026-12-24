@@ -74,6 +74,7 @@ import android.widget.Toast
 import androidx.compose.material.icons.rounded.PhotoCamera
 import com.example.audio.CharacterSpeaker
 import com.example.audio.CommentaryEvent
+import com.example.audio.CommentaryGate
 import com.example.audio.SpeakerTarget
 import com.example.audio.commentaryLineFor
 import com.example.ai.BzoneCoach
@@ -210,6 +211,8 @@ fun MatchScreen(
     val robotSpeaking = speechBubbleText != null && speechBubbleSpeaker == SpeakerTarget.ROBOT
     val commanderSpeaking = speechBubbleText != null && speechBubbleSpeaker == SpeakerTarget.COMMANDER
 
+    val commentaryGate = remember { CommentaryGate() }
+
     fun sayLine(text: String, target: SpeakerTarget) {
         if (photoMode) return
         val clean = text.trim()
@@ -225,8 +228,16 @@ fun MatchScreen(
                 isIndonesian = s.isIndonesian,
                 gender = gender,
                 volume = settings.ttsVolume,
-                speechRate = settings.ttsSpeechRate
+                speechRate = settings.ttsSpeechRate,
+                persona = settings.voicePersona
             )
+        }
+    }
+
+    fun sayEvent(event: CommentaryEvent, target: SpeakerTarget, seed: Int, fallback: String? = null) {
+        val line = commentaryLineFor(event, settings.commentatorStyle, s.isIndonesian, settings.commentaryFrequency, seed) ?: fallback ?: return
+        if (commentaryGate.allow(event, line, System.currentTimeMillis())) {
+            sayLine(line, target)
         }
     }
 
@@ -285,16 +296,17 @@ fun MatchScreen(
     LaunchedEffect(gs.status, gs.history.size, settings.autoCharacterBanter, settings.commentatorStyle, settings.commentaryFrequency, settings.cinematicCamera) {
         val last = gs.lastMove()
         val seed = gs.history.size
+        if (seed == 0) commentaryGate.reset()
+        val pieceCount = gs.board.size
         when (val st = gs.status) {
             is GameStatus.Check -> {
                 if (settings.autoCharacterBanter || settings.commentatorStyle != CommentatorStyle.OFF) {
-                    val cLine = commentaryLineFor(CommentaryEvent.CHECK, settings.commentatorStyle, s.isIndonesian, settings.commentaryFrequency, seed)
-                    val msg = cLine ?: if (st.side == uiState.playerSide) {
+                    val fallback = if (st.side == uiState.playerSide) {
                         if (s.isIndonesian) "Skak! Hati-hati rajamu!" else "Check! Watch your king!"
                     } else {
                         if (s.isIndonesian) "Skak! Langkah tajam Commander!" else "Check! Sharp move Commander!"
                     }
-                    sayLine(msg, if (st.side == uiState.playerSide) SpeakerTarget.ROBOT else SpeakerTarget.COMMANDER)
+                    sayEvent(CommentaryEvent.CHECK, if (st.side == uiState.playerSide) SpeakerTarget.ROBOT else SpeakerTarget.COMMANDER, seed, fallback)
                 }
                 if (settings.cinematicCamera && !photoMode) {
                     cameraControllerRef[0]?.focusSide()
@@ -305,49 +317,48 @@ fun MatchScreen(
             is GameStatus.Checkmate -> {
                 if (settings.autoCharacterBanter || settings.commentatorStyle != CommentatorStyle.OFF) {
                     val won = st.winner == uiState.playerSide
-                    val cLine = commentaryLineFor(CommentaryEvent.CHECKMATE, settings.commentatorStyle, s.isIndonesian, settings.commentaryFrequency, seed)
-                    val msg = cLine ?: if (won) {
+                    val outcomeEv = if (won) CommentaryEvent.GAME_WON else CommentaryEvent.GAME_LOST
+                    val fallback = if (won) {
                         if (s.isIndonesian) "Skakmat! Pertandingan hebat!" else "Checkmate! Great match!"
                     } else {
                         if (s.isIndonesian) "Skakmat! Terima kasih sudah bermain." else "Checkmate! Good game!"
                     }
-                    sayLine(msg, if (won) SpeakerTarget.COMMANDER else SpeakerTarget.ROBOT)
+                    sayEvent(CommentaryEvent.CHECKMATE, if (won) SpeakerTarget.COMMANDER else SpeakerTarget.ROBOT, seed, fallback)
+                    delay(1400L)
+                    sayEvent(outcomeEv, if (won) SpeakerTarget.COMMANDER else SpeakerTarget.ROBOT, seed)
                 }
             }
             is GameStatus.Draw -> {
                 if (settings.commentatorStyle != CommentatorStyle.OFF) {
-                    commentaryLineFor(CommentaryEvent.DRAW, settings.commentatorStyle, s.isIndonesian, settings.commentaryFrequency, seed)?.let {
-                        sayLine(it, SpeakerTarget.COMMANDER)
-                    }
+                    sayEvent(CommentaryEvent.DRAW, SpeakerTarget.COMMANDER, seed)
                 }
             }
             else -> {
                 if (last != null && settings.commentatorStyle != CommentatorStyle.OFF) {
+                    val prevStatus = if (gs.history.size >= 2) gs.history[gs.history.lastIndex - 1].move else null
                     when {
                         last.promotion != null -> {
-                            commentaryLineFor(CommentaryEvent.PROMOTION, settings.commentatorStyle, s.isIndonesian, settings.commentaryFrequency, seed)?.let {
-                                sayLine(it, if (gs.sideToMove == uiState.playerSide) SpeakerTarget.ROBOT else SpeakerTarget.COMMANDER)
-                            }
+                            sayEvent(CommentaryEvent.PROMOTION, if (gs.sideToMove == uiState.playerSide) SpeakerTarget.ROBOT else SpeakerTarget.COMMANDER, seed)
                         }
                         last.isCastleKingSide || last.isCastleQueenSide -> {
-                            commentaryLineFor(CommentaryEvent.CASTLE, settings.commentatorStyle, s.isIndonesian, settings.commentaryFrequency, seed)?.let {
-                                sayLine(it, SpeakerTarget.COMMANDER)
-                            }
+                            sayEvent(CommentaryEvent.CASTLE, SpeakerTarget.COMMANDER, seed)
                             if (settings.cinematicCamera && !photoMode) {
                                 cameraControllerRef[0]?.focusSide()
                                 delay(2200L)
                                 if (!photoMode) cameraControllerRef[0]?.resetCamera()
                             }
                         }
-                        last.isCapture -> {
-                            commentaryLineFor(CommentaryEvent.CAPTURE, settings.commentatorStyle, s.isIndonesian, settings.commentaryFrequency, seed)?.let {
-                                sayLine(it, if (gs.sideToMove == uiState.playerSide) SpeakerTarget.ROBOT else SpeakerTarget.COMMANDER)
-                            }
+                        pieceCount in 3..10 && seed > 18 -> {
+                            sayEvent(CommentaryEvent.ENDGAME_STARTED, SpeakerTarget.COMMANDER, seed)
                         }
-                        seed in 2..8 -> {
-                            commentaryLineFor(CommentaryEvent.DEVELOPMENT, settings.commentatorStyle, s.isIndonesian, settings.commentaryFrequency, seed)?.let {
-                                sayLine(it, SpeakerTarget.COMMANDER)
-                            }
+                        last.isCapture -> {
+                            sayEvent(CommentaryEvent.CAPTURE, if (gs.sideToMove == uiState.playerSide) SpeakerTarget.ROBOT else SpeakerTarget.COMMANDER, seed)
+                        }
+                        seed == 2 && prevStatus == null -> {
+                            sayEvent(CommentaryEvent.OPENING_PHASE, SpeakerTarget.COMMANDER, seed)
+                        }
+                        seed in 3..8 -> {
+                            sayEvent(CommentaryEvent.DEVELOPMENT, SpeakerTarget.COMMANDER, seed)
                         }
                     }
                 }

@@ -884,4 +884,52 @@ class ChessEngineTest {
         assertTrue(rivals.map { it.personality }.toSet().size >= 4)
         assertTrue(rivals.map { it.venue }.toSet().size >= 6)
     }
+
+    @Test
+    fun v12_characterFamiliesPronunciationAndCommentaryGate() {
+        // Every RobotSkin maps cleanly to a RobotDesignFamily (multiple distinct silhouettes)
+        val families = RobotSkin.entries.map { it.family }.toSet()
+        assertTrue("Expected >= 6 distinct robot design families, got ${families.size}", families.size >= 6)
+
+        // Every CommanderSkin maps cleanly to a CommanderArchetype
+        val archetypes = CommanderSkin.entries.map { it.archetype }.toSet()
+        assertEquals(6, archetypes.size)
+
+        // VoicePersona prosody profiles
+        val personas = com.example.core.model.VoicePersona.entries
+        assertEquals(4, personas.size)
+        personas.forEach { vp ->
+            assertTrue(vp.pitchMult in 0.85f..1.2f)
+            assertTrue(vp.rateMult in 0.85f..1.2f)
+            assertEquals(vp, com.example.core.model.VoicePersona.fromId(vp.id))
+        }
+
+        // Indonesian & English chess pronunciation dictionary
+        val spokenId = com.example.audio.ChessPronunciationDictionary.normalizeForSpeech("BZONE O-O-O e4 checkmate!", true)
+        assertTrue(spokenId.contains("Bi Zon"))
+        assertTrue(spokenId.contains("rokade panjang"))
+        assertTrue(spokenId.contains("E 4"))
+        assertTrue(spokenId.contains("skakmat"))
+
+        val spokenEn = com.example.audio.ChessPronunciationDictionary.normalizeForSpeech("O-O Nf3", false)
+        assertTrue(spokenEn.contains("kingside castling"))
+
+        // CommentaryGate prevents immediate duplicate spam while allowing after cooldown
+        val gate = com.example.audio.CommentaryGate()
+        assertTrue(gate.allow(CommentaryEvent.CAPTURE, "Sikat!", 1_000L))
+        assertFalse(gate.allow(CommentaryEvent.CAPTURE, "Bidak lain!", 2_000L)) // cooldown active
+        assertFalse(gate.allow(CommentaryEvent.CAPTURE, "Sikat!", 10_000L)) // recently repeated
+        assertTrue(gate.allow(CommentaryEvent.CAPTURE, "Lumayan tuh!", 10_000L)) // past cooldown & fresh
+
+        // V12 PlayerSettings defaults
+        val defaults = PlayerSettings()
+        assertEquals(com.example.core.model.VoicePersona.PRO_CALM, defaults.voicePersona)
+        assertTrue(defaults.uiVolume in 0.0f..1.0f)
+
+        // MINIMAL commentary allows GAME_WON / GAME_LOST / CHECKMATE / DRAW
+        assertTrue(shouldSpeakEvent(CommentaryEvent.GAME_WON, CommentaryFrequency.MINIMAL))
+        assertTrue(shouldSpeakEvent(CommentaryEvent.GAME_LOST, CommentaryFrequency.MINIMAL))
+        assertFalse(shouldSpeakEvent(CommentaryEvent.OPENING_PHASE, CommentaryFrequency.NORMAL))
+        assertTrue(shouldSpeakEvent(CommentaryEvent.ENDGAME_STARTED, CommentaryFrequency.DETAIL))
+    }
 }

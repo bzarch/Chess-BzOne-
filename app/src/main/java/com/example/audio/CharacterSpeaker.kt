@@ -11,6 +11,7 @@ import android.speech.tts.UtteranceProgressListener
 import com.example.core.model.CharacterGender
 import com.example.core.model.CommentatorStyle
 import com.example.core.model.CommentaryFrequency
+import com.example.core.model.VoicePersona
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -19,15 +20,90 @@ enum class SpeakerTarget(val id: String, val labelId: String, val labelEn: Strin
     ROBOT("robot", "Robot AI", "AI Robot")
 }
 
-enum class CommentaryEvent {
-    INTRO, CHECK, CHECKMATE, CAPTURE, CASTLE, PROMOTION, DEVELOPMENT, DRAW
+enum class CommentaryEvent(val cooldownMs: Long, val priority: Int) {
+    INTRO(8_000L, 2),
+    OPENING_PHASE(14_000L, 1),
+    DEVELOPMENT(10_000L, 1),
+    CASTLE(6_000L, 2),
+    CAPTURE(4_500L, 1),
+    MATERIAL_BALANCE_CHANGED(9_000L, 2),
+    CHECK(2_500L, 3),
+    CHECK_RESOLVED(5_000L, 1),
+    PROMOTION(3_000L, 3),
+    ENDGAME_STARTED(12_000L, 2),
+    CHECKMATE(1_500L, 4),
+    GAME_WON(1_500L, 4),
+    GAME_LOST(1_500L, 4),
+    DRAW(1_500L, 4)
+}
+
+/**
+ * Normalizes chess terms and abbreviations into natural spoken Indonesian/English
+ * before sending text to the offline Android TextToSpeech engine.
+ */
+object ChessPronunciationDictionary {
+    private val idReplacements = listOf(
+        Regex("\\bO-O-O\\b") to "rokade panjang",
+        Regex("\\bO-O\\b") to "rokade pendek",
+        Regex("\\bBZONE\\b", RegexOption.IGNORE_CASE) to "Bi Zon",
+        Regex("\\bTTS\\b") to "te te es",
+        Regex("\\bAI\\b") to "ey ay",
+        Regex("\\bendgame\\b", RegexOption.IGNORE_CASE) to "permainan akhir",
+        Regex("\\bfork\\b", RegexOption.IGNORE_CASE) to "garpu",
+        Regex("\\bcheckmate\\b", RegexOption.IGNORE_CASE) to "skakmat",
+        Regex("\\bcheck\\b", RegexOption.IGNORE_CASE) to "skak",
+        Regex("\\bdraw\\b", RegexOption.IGNORE_CASE) to "remis"
+    )
+    private val enReplacements = listOf(
+        Regex("\\bO-O-O\\b") to "queenside castling",
+        Regex("\\bO-O\\b") to "kingside castling",
+        Regex("\\bBZONE\\b", RegexOption.IGNORE_CASE) to "B Zone"
+    )
+    private val algebraicSquare = Regex("\\b([a-h])([1-8])\\b")
+
+    fun normalizeForSpeech(raw: String, isIndonesian: Boolean): String {
+        var text = raw.replace(Regex("[*_`#]+"), "").trim()
+        val rules = if (isIndonesian) idReplacements else enReplacements
+        for ((pattern, replacement) in rules) {
+            text = pattern.replace(text, replacement)
+        }
+        // Give crisp pause around punctuation & square coordinates
+        text = algebraicSquare.replace(text) { m -> "${m.groupValues[1].uppercase()} ${m.groupValues[2]}" }
+        return text.replace(Regex("\\s{2,}"), " ").trim().take(200)
+    }
+}
+
+/** Prevents rapid repeated lines or low-priority spam interrupting high-priority events */
+class CommentaryGate {
+    private val lastSpokenAt = mutableMapOf<CommentaryEvent, Long>()
+    private val recentLines = ArrayDeque<String>()
+
+    fun allow(event: CommentaryEvent, line: String, nowMs: Long): Boolean {
+        val last = lastSpokenAt[event]
+        if (last != null && nowMs - last < event.cooldownMs) return false
+        if (event.priority < 4 && recentLines.contains(line)) return false
+        lastSpokenAt[event] = nowMs
+        recentLines.addLast(line)
+        while (recentLines.size > 4) recentLines.removeFirst()
+        return true
+    }
+
+    fun reset() {
+        lastSpokenAt.clear()
+        recentLines.clear()
+    }
 }
 
 fun shouldSpeakEvent(event: CommentaryEvent, frequency: CommentaryFrequency): Boolean = when (frequency) {
     CommentaryFrequency.MINIMAL -> event == CommentaryEvent.CHECK ||
         event == CommentaryEvent.CHECKMATE ||
+        event == CommentaryEvent.GAME_WON ||
+        event == CommentaryEvent.GAME_LOST ||
         event == CommentaryEvent.DRAW
-    CommentaryFrequency.NORMAL -> event != CommentaryEvent.CAPTURE && event != CommentaryEvent.DEVELOPMENT
+    CommentaryFrequency.NORMAL -> event != CommentaryEvent.CAPTURE &&
+        event != CommentaryEvent.DEVELOPMENT &&
+        event != CommentaryEvent.CHECK_RESOLVED &&
+        event != CommentaryEvent.OPENING_PHASE
     CommentaryFrequency.DETAIL -> true
 }
 
@@ -63,6 +139,30 @@ private val formalIdLines: Map<CommentaryEvent, List<String>> = mapOf(
     CommentaryEvent.DRAW to listOf(
         "Pertandingan berakhir imbang.",
         "Kedua pihak sepakat hasil remis."
+    ),
+    CommentaryEvent.OPENING_PHASE to listOf(
+        "Fase pembukaan berjalan terukur. Perebutan pusat papan dimulai.",
+        "Kedua pemain menyusun struktur pembukaan dengan hati-hati."
+    ),
+    CommentaryEvent.CHECK_RESOLVED to listOf(
+        "Ancaman skak berhasil diatasi.",
+        "Raja kembali berada di posisi aman."
+    ),
+    CommentaryEvent.MATERIAL_BALANCE_CHANGED to listOf(
+        "Keseimbangan materi berubah, tempo pertandingan meningkat.",
+        "Keunggulan materi kini mulai terlihat di papan."
+    ),
+    CommentaryEvent.ENDGAME_STARTED to listOf(
+        "Memasuki permainan akhir. Setiap tempo pion menjadi krusial.",
+        "Fase akhir dimulai. Aktivitas raja akan menentukan hasil."
+    ),
+    CommentaryEvent.GAME_WON to listOf(
+        "Selamat, Commander meraih kemenangan yang solid.",
+        "Hasil gemilang. Strategi Anda berjalan tepat."
+    ),
+    CommentaryEvent.GAME_LOST to listOf(
+        "Pertandingan yang ketat. Mari evaluasi langkah untuk laga berikutnya.",
+        "Lawan bermain tajam hari ini. Tetap semangat untuk tanding ulang."
     )
 )
 
@@ -74,7 +174,13 @@ private val formalEnLines: Map<CommentaryEvent, List<String>> = mapOf(
     CommentaryEvent.CASTLE to listOf("Castling secures the king."),
     CommentaryEvent.PROMOTION to listOf("Pawn promotion! The balance shifts."),
     CommentaryEvent.DEVELOPMENT to listOf("Clean development toward the center."),
-    CommentaryEvent.DRAW to listOf("The match ends in a draw.")
+    CommentaryEvent.DRAW to listOf("The match ends in a draw."),
+    CommentaryEvent.OPENING_PHASE to listOf("The opening phase is underway. Both sides contest the center."),
+    CommentaryEvent.CHECK_RESOLVED to listOf("The check has been neutralized."),
+    CommentaryEvent.MATERIAL_BALANCE_CHANGED to listOf("Material balance shifts as tension rises."),
+    CommentaryEvent.ENDGAME_STARTED to listOf("We have entered the endgame. King activity is critical now."),
+    CommentaryEvent.GAME_WON to listOf("Congratulations, Commander. A well-earned victory."),
+    CommentaryEvent.GAME_LOST to listOf("Tough match. Let us review the key moments and go again.")
 )
 
 private val casualIdLines: Map<CommentaryEvent, List<String>> = mapOf(
@@ -111,6 +217,30 @@ private val casualIdLines: Map<CommentaryEvent, List<String>> = mapOf(
     CommentaryEvent.DRAW to listOf(
         "Seri nih! Gimana, lanjut rematch?",
         "Imbang ketat, dua-duanya kuat."
+    ),
+    CommentaryEvent.OPENING_PHASE to listOf(
+        "Baru mulai nih, santai tapi tetap rebut tengah papan.",
+        "Pembukaan jalan terus, jangan kasih kendor."
+    ),
+    CommentaryEvent.CHECK_RESOLVED to listOf(
+        "Aman, skak sudah lepas.",
+        "Mantap, raja selamat lagi."
+    ),
+    CommentaryEvent.MATERIAL_BALANCE_CHANGED to listOf(
+        "Wah beda materi mulai kerasa nih.",
+        "Keunggulan tipis, jangan sampai blunder."
+    ),
+    CommentaryEvent.ENDGAME_STARTED to listOf(
+        "Masuk permainan akhir nih! Pion kecil bisa jadi pahlawan.",
+        "Akhir laga makin tegang, raja ikut maju."
+    ),
+    CommentaryEvent.GAME_WON to listOf(
+        "Menang telak! Ngopi santai dulu buat selebrasi.",
+        "Mantap banget Commander, skor diamankan!"
+    ),
+    CommentaryEvent.GAME_LOST to listOf(
+        "Kalah tipis nih. Yuk balas di ronde berikutnya!",
+        "Lawan lagi on fire. Istirahat sebentar lalu rematch."
     )
 )
 
@@ -122,7 +252,13 @@ private val casualEnLines: Map<CommentaryEvent, List<String>> = mapOf(
     CommentaryEvent.CASTLE to listOf("Smart move, tucking the king behind the rook."),
     CommentaryEvent.PROMOTION to listOf("Promotion! Big upgrade on the board."),
     CommentaryEvent.DEVELOPMENT to listOf("Smooth opening development."),
-    CommentaryEvent.DRAW to listOf("Hard-fought draw. Run it back?")
+    CommentaryEvent.DRAW to listOf("Hard-fought draw. Run it back?"),
+    CommentaryEvent.OPENING_PHASE to listOf("Opening phase looks solid so far."),
+    CommentaryEvent.CHECK_RESOLVED to listOf("Escaped the check cleanly."),
+    CommentaryEvent.MATERIAL_BALANCE_CHANGED to listOf("Material balance just tilted."),
+    CommentaryEvent.ENDGAME_STARTED to listOf("Endgame time! Every pawn counts now."),
+    CommentaryEvent.GAME_WON to listOf("Awesome win, Commander!"),
+    CommentaryEvent.GAME_LOST to listOf("Tough break. Ready for a rematch?")
 )
 
 fun commentaryLineFor(
@@ -172,6 +308,7 @@ class CharacterSpeaker(context: Context) {
         val gender: CharacterGender,
         val volume: Float,
         val speechRate: Float,
+        val persona: VoicePersona,
         val gen: Int
     )
 
@@ -208,7 +345,8 @@ class CharacterSpeaker(context: Context) {
                             pending.isIndonesian,
                             pending.gender,
                             pending.volume,
-                            pending.speechRate
+                            pending.speechRate,
+                            pending.persona
                         )
                     }
                 } else {
@@ -267,9 +405,10 @@ class CharacterSpeaker(context: Context) {
         isIndonesian: Boolean,
         gender: CharacterGender = CharacterGender.MALE,
         volume: Float = 0.85f,
-        speechRate: Float = 0.94f
+        speechRate: Float = 0.94f,
+        persona: VoicePersona = VoicePersona.PRO_CALM
     ) {
-        val clean = text.replace(Regex("[*_`#]+"), "").trim().take(180)
+        val clean = ChessPronunciationDictionary.normalizeForSpeech(text, isIndonesian)
         if (clean.isEmpty()) return
         val vol = volume.coerceIn(0f, 1f)
         if (vol < 0.02f) {
@@ -279,7 +418,7 @@ class CharacterSpeaker(context: Context) {
         val engine = tts ?: return
         val myGen = seq.incrementAndGet()
         if (!ready) {
-            pendingSpeak = PendingUtterance(clean, target, isIndonesian, gender, vol, speechRate, myGen)
+            pendingSpeak = PendingUtterance(clean, target, isIndonesian, gender, vol, speechRate, persona, myGen)
             return
         }
         try {
@@ -288,14 +427,16 @@ class CharacterSpeaker(context: Context) {
             if (avail == TextToSpeech.LANG_MISSING_DATA || avail == TextToSpeech.LANG_NOT_SUPPORTED) {
                 engine.setLanguage(Locale.US)
             }
-            val baseRate = speechRate.coerceIn(0.6f, 1.4f)
+            val baseRate = (speechRate * persona.rateMult).coerceIn(0.6f, 1.4f)
             when (target) {
                 SpeakerTarget.COMMANDER -> {
-                    engine.setPitch(if (gender == CharacterGender.FEMALE) 1.12f else 0.94f)
+                    val basePitch = if (gender == CharacterGender.FEMALE) 1.12f else 0.94f
+                    engine.setPitch((basePitch * persona.pitchMult).coerceIn(0.65f, 1.45f))
                     engine.setSpeechRate((if (gender == CharacterGender.FEMALE) baseRate * 1.02f else baseRate).coerceIn(0.6f, 1.4f))
                 }
                 SpeakerTarget.ROBOT -> {
-                    engine.setPitch(if (gender == CharacterGender.FEMALE) 1.06f else 0.78f)
+                    val basePitch = if (gender == CharacterGender.FEMALE) 1.06f else 0.78f
+                    engine.setPitch((basePitch * persona.pitchMult).coerceIn(0.6f, 1.4f))
                     engine.setSpeechRate((baseRate * 0.95f).coerceIn(0.6f, 1.4f))
                 }
             }

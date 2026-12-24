@@ -139,11 +139,34 @@ internal object StageEnvironments3D {
     ) {
         val tSec = nowNs * 1.0e-9
         val floorRgb = floorColorFor(env, tStyle)
-        ctx.setMaterial(if (env == StageEnvironment.ISTANA_EMAS || env == StageEnvironment.CYBER_ARENA || env == StageEnvironment.DUNGEON_ANIME) 52f else 12f, 0.08f, 0f)
+        val floorTexMode = when (env) {
+            StageEnvironment.RUMAH, StageEnvironment.CAFE_KOPI, StageEnvironment.DOJO_JEPANG -> 1f // wood parquet / tatami
+            StageEnvironment.WARKOP_INDO, StageEnvironment.TOURNAMENT, StageEnvironment.ROOFTOP_MALAM, StageEnvironment.AKIHABARA_STREET -> 2f // tile / panel seams
+            StageEnvironment.CYBER_ARENA, StageEnvironment.DUNGEON_ANIME -> 3f // brushed metal / arcane slate
+            StageEnvironment.TAMAN_KOTA, StageEnvironment.POS_RONDA -> 4f // soft woven/grass surface
+            StageEnvironment.CANDI_BOROBUDUR, StageEnvironment.ISTANA_EMAS, StageEnvironment.KUIL_SHIBUYA -> 5f // stone & marble veins
+            else -> 0f
+        }
+        val floorMetallic = when (env) {
+            StageEnvironment.CYBER_ARENA -> 0.42f
+            StageEnvironment.ISTANA_EMAS, StageEnvironment.DUNGEON_ANIME -> 0.24f
+            StageEnvironment.AKIHABARA_STREET -> 0.18f
+            else -> 0.06f
+        }
+        val floorShininess = when (env) {
+            StageEnvironment.ISTANA_EMAS, StageEnvironment.CYBER_ARENA, StageEnvironment.DUNGEON_ANIME -> 58f
+            StageEnvironment.RUMAH, StageEnvironment.CAFE_KOPI -> 26f
+            StageEnvironment.AKIHABARA_STREET -> 42f
+            else -> 12f
+        }
+        ctx.setMaterial(floorShininess, floorMetallic, floorTexMode)
         ctx.draw(p.box, 0f, -4.42f, 0f, 64f, 0.14f, 64f, floorRgb)
         // Soft grounded shadow under the tournament table footprint for convincing contact
         ctx.setMaterial(6f, 0f, 0f)
         ctx.draw(p.disc, 0f, -4.34f, 0f, 7.8f, 0.02f, 7.2f, floatArrayOf(0.03f, 0.04f, 0.06f), 0.34f)
+        // Subtle horizon rim silhouette ring for consistent foreground/midground/background depth
+        ctx.setMaterial(10f, 0.04f, 0f)
+        ctx.draw(p.ring, 0f, -4.35f, 0f, 16.5f, 0.02f, 16.5f, floatArrayOf(floorRgb[0] * 0.72f, floorRgb[1] * 0.72f, floorRgb[2] * 0.76f), 0.28f)
 
         // Subtle night moon / morning sun disc high in the rear sky when user overrides TimeOfDay
         when (timeOfDay) {

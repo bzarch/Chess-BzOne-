@@ -2,14 +2,14 @@
 
 <img src="app/src/main/res/drawable/ic_bzone_chess_fg.jpg" alt="BZONE CHESS Icon" width="128" height="128" />
 
-# BZONE CHESS V10.1
+# BZONE CHESS V12.0
 
-### *Overhaul Kualitas 3D (3 Siluet Bidak, Kamera/Inersia Halus, Lighting TimeOfDay), Grounding Objek, Audio/TTS Offline Stabil, Mode Foto Bersih & Bracket Turnamen Persisten*
+### *9 Keluarga Siluet Robot AI, 6 Arketipe Commander, Shader PBR-Lite 6 Material GLES2, Persona Suara TTS, Kamus Pengucapan Catur ID/EN, Cooldown Audio/Komentar & `ASSET_CREDITS.md`*
 
-Aplikasi catur Android **offline-first** yang dibangun dengan **Kotlin**, **Jetpack Compose M3**, **OpenGL ES 2.0**, dan **Room v4** — dilengkapi **16 latar venue 3D** (*Warkop Indo, Pos Ronda, Candi Stupa, Kota Anime, Kuil Sakura, Istana Isekai, Tongkrongan, dll.*), **cuaca & waktu hari dinamis**, **66 skin karakter** (**36 Commander + 30 Robot AI**), **3 keluarga geometri bidak 3D prosedural** (*Classic Staunton, Modern Cyber, Royal Imperial*), **8 aksesori & 5 gaya rambut**, **16 pose/emote**, **audio ambient & komentator TTS offline yang lebih stabil**, **Mode Foto zero-permission**, serta **Turnamen Lokal 4/8/16 pemain** yang tersimpan lokal.
+Aplikasi catur Android **offline-first** yang dibangun dengan **Kotlin**, **Jetpack Compose M3**, **OpenGL ES 2.0**, dan **Room v4** — kini dengan **9 keluarga desain Robot AI**, **6 arketipe siluet Commander**, **shader material GLES2 6 mode** (*ceramic, wood, tile/panel, brushed metal, woven fabric, stone/marble*), **kompresi sorotan agar bidak putih tidak silau**, **AO lantai**, **4 persona suara TTS**, **kamus pengucapan istilah catur Indonesia/Inggris**, **gerbang anti-spam komentar (`CommentaryGate`)**, **volume UI terpisah + cleanup `AudioTrack`**, serta **dokumentasi lisensi aset jujur di [`ASSET_CREDITS.md`](ASSET_CREDITS.md)**.
 
 <p>
-  <img src="https://img.shields.io/badge/Version-10.1-71C7E8?style=for-the-badge" alt="Version 10.1" />
+  <img src="https://img.shields.io/badge/Version-12.0-71C7E8?style=for-the-badge" alt="Version 12.0" />
   <img src="https://img.shields.io/badge/Platform-Android%20(API%2024%2B)-0EA5E9?style=for-the-badge&logo=android&logoColor=white" alt="Android API 24+" />
   <img src="https://img.shields.io/badge/Language-Kotlin-7C3AED?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20M3-22D3EE?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -18,12 +18,32 @@ Aplikasi catur Android **offline-first** yang dibangun dengan **Kotlin**, **Jetp
 </p>
 
 <p>
-  <a href="releases/BZONE-CHESS-v10.1-debug.apk">
-    <img src="https://img.shields.io/badge/Download%20APK-v10.1%20Debug%20(25%20MB)-71C7E8?style=for-the-badge&logo=android&logoColor=10151D" alt="Download APK V10.1" />
+  <a href="releases/BZONE-CHESS-v12.0-debug.apk">
+    <img src="https://img.shields.io/badge/Download%20APK-v12.0%20Debug%20(25%20MB)-71C7E8?style=for-the-badge&logo=android&logoColor=10151D" alt="Download APK V12.0" />
   </a>
 </p>
 
 </div>
+
+---
+
+## Ringkasan Perubahan V10.1 → V12.0
+
+- **9 Keluarga Siluet Robot AI & 6 Arketipe Commander (`ChessModels.kt`, `StageScene3D.kt`, `ChessBoard3D.kt`):**
+  - Seluruh **30 `RobotSkin`** kini dipetakan ke **9 `RobotDesignFamily`** (*Tactical, Guardian, Scout, Heavy, Scholar, Futuristic, Industrial, Elegant, Experimental*) dengan modul punggung, bahu, halo, sirip, knalpot/boiler, dan node energi berbeda — bukan sekadar recolor.
+  - Seluruh **36 `CommanderSkin`** dipetakan ke **6 `CommanderArchetype`** (*Tactical Officer, Imperial, Royal Elegant, Traditional Indo, Street Casual, Anime Hero*) lengkap dengan detail kerah tinggi, selendang Nusantara, syal anime, bros kerajaan, jaket santai, dan tali taktis.
+- **Shader Material PBR-Lite GLES2 & Validasi Kompilasi (`ChessBoard3D.kt`, `StageEnvironments3D.kt`):**
+  - `FRAGMENT_SHADER` ditingkatkan ke **6 mode material prosedural** (`0` *ceramic/resin*, `1` *wood grain*, `2` *tile/panel seam*, `3` *brushed metal streaks*, `4` *woven fabric*, `5` *stone/marble veins*) lengkap dengan **floor AO**, rim lighting lembut, dan **kompresi highlight** agar bidak putih tidak silau sementara detail bidak hitam tetap terbaca.
+  - Setiap lantai pada **16 venue 3D** otomatis memakai mode material & kilau sesuai konteks + cincin kedalaman horizon halus.
+  - Kompilasi & linking shader GLSL kini diverifikasi dengan `glGetShaderiv` / `glGetProgramiv` dan log error eksplisit.
+- **Persona Suara TTS, Kamus Pengucapan Catur & Komentar Kontekstual (`CharacterSpeaker.kt`, `MatchScreen.kt`, `SceneStudioSheet.kt`):**
+  - Menambahkan **`VoicePersona`** (*Profesional Tenang, Narator Santai, Energik Turnamen, Analitis Strategi*) dengan pengali pitch/tempo terkalibrasi.
+  - **`ChessPronunciationDictionary`** menormalkan istilah & notasi catur (`O-O`, `O-O-O`, `e4`, `BZONE`, `checkmate`, `endgame`, `fork`, `draw`) agar pelafalan TTS Bahasa Indonesia & Inggris lebih natural.
+  - **`CommentaryEvent`** diperluas (*`OPENING_PHASE`, `CHECK_RESOLVED`, `MATERIAL_BALANCE_CHANGED`, `ENDGAME_STARTED`, `GAME_WON`, `GAME_LOST`*) dengan **`CommentaryGate`** (cooldown per event + anti-ulang kalimat terakhir).
+- **Audio Manager & Lifecycle Cleanup (`BzoneAudio.kt`, `BzoneViewModel.kt`, `SettingsScreen.kt`, `SettingsStore.kt`):**
+  - Menambahkan slider **`uiVolume`** terpisah dari `sfxVolume`/`ambientVolume`, pembatasan cooldown klik cepat agar `AudioTrack` tidak bertumpuk, serta pelacakan & pembersihan **`releaseAll()`** di `BzoneViewModel.onCleared()`.
+- **Transparansi Lisensi Aset ([`ASSET_CREDITS.md`](ASSET_CREDITS.md)):**
+  - Mencatat dengan jujur bahwa seluruh mesh 3D, material GLSL, dan audio sintetis adalah **100% kode orisinal** tanpa file pihak ketiga belum terverifikasi.
 
 ---
 
@@ -163,11 +183,11 @@ Aplikasi catur Android **offline-first** yang dibangun dengan **Kotlin**, **Jetp
 
 ## Unduh & Instal APK
 
-- **Terbaru:** [`releases/BZONE-CHESS-v10.1-debug.apk`](releases/BZONE-CHESS-v10.1-debug.apk) (`versionCode 11`, `versionName 10.1`, 25 MB)
-- *Arsip rilis sebelumnya:* [`releases/BZONE-CHESS-v10.0-debug.apk`](releases/BZONE-CHESS-v10.0-debug.apk) • [`releases/BZONE-CHESS-v9.0-debug.apk`](releases/BZONE-CHESS-v9.0-debug.apk) • [`releases/BZONE-CHESS-v8.0-debug.apk`](releases/BZONE-CHESS-v8.0-debug.apk) • [`releases/BZONE-CHESS-v7.5-debug.apk`](releases/BZONE-CHESS-v7.5-debug.apk) • [`releases/BZONE-CHESS-v6.0-debug.apk`](releases/BZONE-CHESS-v6.0-debug.apk) • [`releases/BZONE-CHESS-v5.0-debug.apk`](releases/BZONE-CHESS-v5.0-debug.apk) • [`releases/BZONE-CHESS-v4.0-debug.apk`](releases/BZONE-CHESS-v4.0-debug.apk) • [`releases/BZONE-CHESS-v3.1-debug.apk`](releases/BZONE-CHESS-v3.1-debug.apk) • [`releases/BZONE-CHESS-v1.0-debug.apk`](releases/BZONE-CHESS-v1.0-debug.apk)
+- **Terbaru:** [`releases/BZONE-CHESS-v12.0-debug.apk`](releases/BZONE-CHESS-v12.0-debug.apk) (`versionCode 12`, `versionName 12.0`, 25 MB)
+- *Arsip rilis sebelumnya:* [`releases/BZONE-CHESS-v10.1-debug.apk`](releases/BZONE-CHESS-v10.1-debug.apk) • [`releases/BZONE-CHESS-v10.0-debug.apk`](releases/BZONE-CHESS-v10.0-debug.apk) • [`releases/BZONE-CHESS-v9.0-debug.apk`](releases/BZONE-CHESS-v9.0-debug.apk) • [`releases/BZONE-CHESS-v8.0-debug.apk`](releases/BZONE-CHESS-v8.0-debug.apk) • [`releases/BZONE-CHESS-v7.5-debug.apk`](releases/BZONE-CHESS-v7.5-debug.apk) • [`releases/BZONE-CHESS-v6.0-debug.apk`](releases/BZONE-CHESS-v6.0-debug.apk) • [`releases/BZONE-CHESS-v5.0-debug.apk`](releases/BZONE-CHESS-v5.0-debug.apk) • [`releases/BZONE-CHESS-v4.0-debug.apk`](releases/BZONE-CHESS-v4.0-debug.apk) • [`releases/BZONE-CHESS-v3.1-debug.apk`](releases/BZONE-CHESS-v3.1-debug.apk) • [`releases/BZONE-CHESS-v1.0-debug.apk`](releases/BZONE-CHESS-v1.0-debug.apk)
 
 **Cara instal di Android:**
-1. Unduh file `BZONE-CHESS-v10.1-debug.apk` ke perangkat Android Anda.
+1. Unduh file `BZONE-CHESS-v12.0-debug.apk` ke perangkat Android Anda.
 2. Buka file APK melalui folder Downloads / File Manager.
 3. Jika diminta, izinkan **Instal aplikasi dari sumber tidak dikenal**.
 4. Jalankan **BZONE CHESS** — permainan utama langsung berjalan offline tanpa akun.
@@ -178,23 +198,23 @@ Aplikasi catur Android **offline-first** yang dibangun dengan **Kotlin**, **Jetp
 
 ## Hasil Pengujian & Verifikasi
 
-Pengujian dijalankan melalui `./gradlew :app:testDebugUnitTest --console=plain` — **52/52 lulus** (`0` gagal, `0` error, `0` dilewati):
+Pengujian dijalankan melalui `./gradlew :app:testDebugUnitTest --console=plain` — **53/53 lulus** (`0` gagal, `0` error, `0` dilewati):
 
-- **`ChessEngineTest` (50 test):** seluruh 48 test sebelumnya + 2 test regresi V10.1: **`commentaryV101_frequencyGatingAndSeedVariationWork`** (`CommentaryFrequency` gating untuk `MINIMAL`/`NORMAL`/`DETAIL`, variasi kalimat ID/EN lintas seed, dan `OFF` selalu diam) & **`playerSettingsV101_defaultsAndBracketRivalDiversity`** (default `PlayerSettings` V10.1 termasuk sensitivitas kamera, TTS volume/rate, bracket size/round, serta keberagaman warna/kepribadian/venue pada 15 rival turnamen).
+- **`ChessEngineTest` (51 test):** seluruh 50 test sebelumnya + **`v12_characterFamiliesPronunciationAndCommentaryGate`** (verifikasi pemetaan seluruh 30 `RobotSkin` → `RobotDesignFamily`, seluruh 36 `CommanderSkin` → `CommanderArchetype`, 4 `VoicePersona`, normalisasi `ChessPronunciationDictionary` ID/EN, cooldown & anti-ulang `CommentaryGate`, default `uiVolume`/`voicePersona`, dan gating `GAME_WON`/`GAME_LOST`/`OPENING_PHASE`/`ENDGAME_STARTED`).
 - **`ExampleRobolectricTest` (1 test)** & **`ExampleUnitTest` (1 test)**.
-- **Build & Kompilasi:** `compile_applet` dan `./gradlew assembleDebug` berhasil tanpa error (`versionCode 11`, `versionName 10.1`, ukuran APK debug `25 MB` di `releases/BZONE-CHESS-v10.1-debug.apk`; seluruh APK versi sebelumnya `v1.0`–`v10.0` tetap tersimpan).
+- **Build & Kompilasi:** `compile_applet` dan `./gradlew assembleDebug` berhasil tanpa error (`versionCode 12`, `versionName 12.0`, ukuran APK debug `25 MB` di `releases/BZONE-CHESS-v12.0-debug.apk`; seluruh APK versi sebelumnya `v1.0`–`v10.1` tetap tersimpan).
 
 ### Matriks Verifikasi Jujur (Build/Unit Test vs Perangkat Fisik)
 
 | Area | Status di Lingkungan Ini |
 | :--- | :--- |
-| Mesin catur, AI, opening book, puzzle, PGN/FEN, skin enum | **Terverifikasi** (`50` unit test `ChessEngineTest` lulus) |
-| Gating `CommentaryFrequency`, variasi seed komentar, default V10.1 & rival bracket | **Terverifikasi** (unit test lulus) |
-| Kompilasi Kotlin/Compose/GLES2 & pengemasan APK debug V10.1 | **Terverifikasi** (`compile_applet` + `assembleDebug` sukses, `25 MB`) |
-| Render visual 3D (3 siluet bidak, lighting `TimeOfDay`, bayangan kontak, roda kursi) | **Belum diuji di perangkat fisik** (tidak ada emulator/ADB) |
+| Mesin catur, AI, opening book, puzzle, PGN/FEN, skin enum | **Terverifikasi** (`51` unit test `ChessEngineTest` lulus) |
+| Keluarga Robot/Commander, `VoicePersona`, `ChessPronunciationDictionary`, `CommentaryGate` | **Terverifikasi** (unit test lulus) |
+| Kompilasi Kotlin/Compose/GLES2 & pengemasan APK debug V12.0 | **Terverifikasi** (`compile_applet` + `assembleDebug` sukses, `25 MB`) |
+| Render visual 3D (9 keluarga robot, 6 arketipe commander, 6 material GLSL, floor AO) | **Belum diuji di perangkat fisik** (tidak ada emulator/ADB) |
 | Sentuhan kamera (fling inertia, double-tap reset, multi-touch, lock orbit) | **Belum diuji di perangkat fisik** |
-| Audio ambient, fokus/ducking `AudioManager`, pelafalan TTS ID/EN & `glReadPixels` Mode Foto | **Belum diuji di perangkat fisik** |
-| Pengukuran FPS/RAM/baterai untuk `Performance`/`Balanced`/`Ultra` & panggilan Gemini online | **Belum diuji di perangkat fisik** |
+| Audio ambient, `uiVolume`, cooldown `AudioTrack`, pelafalan TTS ID/EN & `glReadPixels` Mode Foto | **Belum diuji di perangkat fisik** |
+| Pengukuran FPS/RAM/baterai (`Performance`/`Balanced`/`Ultra`) & panggilan Gemini online | **Belum diuji di perangkat fisik** |
 
 ---
 
@@ -212,7 +232,7 @@ Pengujian dijalankan melalui `./gradlew :app:testDebugUnitTest --console=plain` 
 ## Build & Test Dari Source
 
 ```bash
-# Jalankan seluruh Unit & Robolectric Tests (52 test)
+# Jalankan seluruh Unit & Robolectric Tests (53 test)
 ./gradlew :app:testDebugUnitTest
 
 # Build Debug APK
@@ -223,10 +243,10 @@ Pengujian dijalankan melalui `./gradlew :app:testDebugUnitTest --console=plain` 
 ./gradlew assembleRelease
 ```
 
-**Spesifikasi:** `compileSdk 37` • `minSdk 24` • `targetSdk 37` • `applicationId: com.aistudio.bzonechess.kxmqvr` • `versionCode: 11` • `versionName: 10.1`
+**Spesifikasi:** `compileSdk 37` • `minSdk 24` • `targetSdk 37` • `applicationId: com.aistudio.bzonechess.kxmqvr` • `versionCode: 12` • `versionName: 12.0`
 
 ---
 
 <div align="center">
-  BZONE CHESS V10.1 — Dibangun untuk catur offline-first, 3D prosedural berkualitas, audio/TTS stabil & turnamen lokal persisten.
+  BZONE CHESS V12.0 — Dibangun untuk catur offline-first, 3D prosedural beragam, audio/TTS natural & transparansi lisensi penuh.
 </div>

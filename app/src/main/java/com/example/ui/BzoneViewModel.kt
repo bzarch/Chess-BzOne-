@@ -218,6 +218,7 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
             settings.collect { s ->
                 audio.masterVolume = s.masterVolume
                 audio.sfxVolume = s.sfxVolume
+                audio.uiVolume = s.uiVolume
                 audio.ambientVolume = s.ambientVolume
                 audio.vibrationEnabled = s.vibrationEnabled
                 audio.muted = s.audioMuted
@@ -1584,6 +1585,6 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
         clockJob?.cancel()
         onlineCoachJob?.cancel()
         multiPvJob?.cancel()
-        audio.updateAmbient(false)
+        audio.releaseAll()
     }
 }

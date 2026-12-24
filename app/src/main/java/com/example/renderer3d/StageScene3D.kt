@@ -3,11 +3,13 @@ package com.example.renderer3d
 import com.example.core.model.CharacterAccessory
 import com.example.core.model.CharacterEmote
 import com.example.core.model.CharacterGender
+import com.example.core.model.CommanderArchetype
 import com.example.core.model.CrowdMode
 import com.example.core.model.GameState
 import com.example.core.model.HairStyle
 import com.example.core.model.PieceColor
 import com.example.core.model.PlayerSettings
+import com.example.core.model.RobotDesignFamily
 import com.example.renderer2d.CommanderStyle
 import com.example.renderer2d.RobotStyle
 import com.example.renderer2d.TableStyle
@@ -320,6 +322,7 @@ internal object StageScene3D {
         gender: CharacterGender = CharacterGender.MALE,
         hair: HairStyle = HairStyle.DEFAULT,
         accessory: CharacterAccessory = CharacterAccessory.NONE,
+        family: RobotDesignFamily = RobotDesignFamily.GUARDIAN,
         flipped: Boolean,
         isThinking: Boolean,
         isSpeaking: Boolean,
@@ -373,7 +376,8 @@ internal object StageScene3D {
         }
         val speakBob = if (isSpeaking) (sin(tSec * 14.0) * 0.045).toFloat() else 0f
 
-        ctx.setMaterial(rStyle.glShininess, rStyle.glMetallic, 0f)
+        // Brushed metal shader mode (uTextureMode = 3f) for crisp robot armor panels
+        ctx.setMaterial(rStyle.glShininess, rStyle.glMetallic, 3f)
 
         // Pelvis & Rounded Seated Legs with Sphere Knee Joints (sleeker hips/thighs for female android)
         val hipW = if (isFemale) 1.62f else 1.55f
@@ -422,6 +426,8 @@ internal object StageScene3D {
                 world(p.ring, s * 1.18f, torsoY + 0.68f, torsoZ + 0.04f, 0.72f, 0.08f, 0.72f, coreRgb, alpha = 0.75f, rotZ = 90f)
             }
         }
+        // V12: Distinct silhouette modules per RobotDesignFamily
+        drawRobotFamilyModules(p, family, torsoY, torsoZ, lean, pulse, tSec, rStyle.glPrimaryRgb, rStyle.glSecondaryRgb, coreRgb, ::world)
 
         // Articulated Left & Right Arms + Emote Prop Kinematics (+ dynamic move reach!)
         drawArticulatedArmsAndProps(
@@ -494,6 +500,7 @@ internal object StageScene3D {
         gender: CharacterGender = CharacterGender.MALE,
         hair: HairStyle = HairStyle.DEFAULT,
         accessory: CharacterAccessory = CharacterAccessory.NONE,
+        archetype: CommanderArchetype = CommanderArchetype.TACTICAL_OFFICER,
         flipped: Boolean,
         isSpeaking: Boolean,
         isGameOver: Boolean,
@@ -535,7 +542,8 @@ internal object StageScene3D {
         }
         val headYaw = (sin(tSec * 0.75 + 0.8) * 10.0).toFloat()
 
-        ctx.setMaterial(cStyle.glShininess, cStyle.glMetallic, 0f)
+        // Matte woven fabric shader mode (uTextureMode = 4f) for natural commander tailoring
+        ctx.setMaterial(cStyle.glShininess.coerceAtMost(34f), cStyle.glMetallic.coerceAtMost(0.22f), 4f)
 
         // Seated Trousers / Skirt & Boots
         val legX = if (isFemale) 0.44f else 0.50f
@@ -584,6 +592,8 @@ internal object StageScene3D {
         world(p.cylinder, 0f, torsoY + 0.98f, torsoZ - 0.02f, if (isFemale) 0.78f else 0.92f, 0.34f, if (isFemale) 0.74f else 0.86f, cStyle.glCoatRgb)
         // Cape draping smoothly behind chair backrest
         world(p.box, 0f, torsoY - 0.38f, torsoZ - 0.68f, if (isFemale) 1.68f else 1.82f, 2.38f, 0.16f, cStyle.glCapeRgb, rotX = -10f + capeSway * 0.5f)
+        // V12: Distinct silhouette accents per CommanderArchetype
+        drawCommanderArchetypeDetails(p, archetype, isFemale, torsoY, torsoZ, lean, capeSway, cStyle, ::world)
 
         // Articulated Arms + Emote Props (+ dynamic move reach!)
         drawArticulatedArmsAndProps(
@@ -643,6 +653,145 @@ internal object StageScene3D {
         }
         drawHairOverlay(p, hair, headY, headZ, headPitch, headYaw, cStyle.glHairRgb, tSec, ::world)
         drawAccessoryOverlay(p, accessory, headY, headZ, headPitch, headYaw, cStyle.glTrimRgb, ::world)
+    }
+
+    private fun drawRobotFamilyModules(
+        p: HdPrimitiveLibrary,
+        family: RobotDesignFamily,
+        torsoY: Float,
+        torsoZ: Float,
+        lean: Float,
+        pulse: Float,
+        tSec: Double,
+        primaryRgb: FloatArray,
+        secondaryRgb: FloatArray,
+        coreRgb: FloatArray,
+        world: (HdMesh, Float, Float, Float, Float, Float, Float, FloatArray, Float, Float, Float, Float) -> Unit
+    ) {
+        val hover = (sin(tSec * 2.2) * 0.08).toFloat()
+        when (family) {
+            RobotDesignFamily.HEAVY -> {
+                // Wide armored shoulder shields & twin dorsal vents
+                for (s in floatArrayOf(-1f, 1f)) {
+                    world(p.box, s * 1.48f, torsoY + 0.72f, torsoZ - 0.04f, 0.56f, 0.92f, 1.05f, primaryRgb, 1f, 0f, 0f, -s * 12f)
+                    world(p.cylinder, s * 0.58f, torsoY + 0.95f, torsoZ - 0.66f, 0.34f, 0.85f, 0.34f, secondaryRgb, 1f, -18f, 0f, 0f)
+                    world(p.sphere, s * 0.58f, torsoY + 1.38f, torsoZ - 0.78f, 0.24f, 0.14f, 0.24f, coreRgb, 0.9f, 0f, 0f, 0f)
+                }
+            }
+            RobotDesignFamily.ELEGANT -> {
+                // Swept wing fins & floating halo behind shoulders
+                for (s in floatArrayOf(-1f, 1f)) {
+                    world(p.cone, s * 1.42f, torsoY + 0.86f, torsoZ - 0.58f, 0.34f, 1.85f, 0.14f, coreRgb, 0.82f, -16f, 0f, -s * 42f)
+                    world(p.cone, s * 1.18f, torsoY + 0.42f, torsoZ - 0.62f, 0.26f, 1.32f, 0.12f, secondaryRgb, 0.95f, -12f, 0f, -s * 54f)
+                }
+                world(p.torus, 0f, torsoY + 1.38f + hover * 0.5f, torsoZ - 0.62f, 1.65f, 0.09f, 1.65f, coreRgb, 0.76f, 90f, 0f, 0f)
+            }
+            RobotDesignFamily.SCOUT -> {
+                // Sleek angled recon pack & side comms blade
+                for (s in floatArrayOf(-1f, 1f)) {
+                    world(p.box, s * 0.68f, torsoY + 0.48f, torsoZ - 0.70f, 0.22f, 1.25f, 0.46f, secondaryRgb, 1f, -20f, 0f, -s * 14f)
+                    world(p.cylinder, s * 0.78f, torsoY + 1.18f, torsoZ - 0.74f, 0.06f, 0.95f, 0.06f, coreRgb, 0.95f, -16f, 0f, -s * 8f)
+                }
+            }
+            RobotDesignFamily.GUARDIAN -> {
+                // Tall fortified collar & dorsal barrier crest
+                world(p.cylinder, 0f, torsoY + 0.92f, torsoZ - 0.18f, 1.62f, 0.42f, 1.22f, secondaryRgb, 1f, 0f, 0f, 0f)
+                world(p.box, 0f, torsoY + 0.32f, torsoZ - 0.70f, 1.56f, 1.36f, 0.38f, primaryRgb, 1f, -6f, 0f, 0f)
+                world(p.sphere, 0f, torsoY + 0.42f, torsoZ - 0.92f, 0.46f, 0.46f, 0.22f, coreRgb, 0.85f + 0.15f * pulse, 0f, 0f, 0f)
+            }
+            RobotDesignFamily.FUTURISTIC -> {
+                // Twin floating cyber fins orbiting shoulder plane
+                val spin = (tSec * 28.0).toFloat()
+                world(p.torus, 0f, torsoY + 0.44f, torsoZ - 0.66f, 1.92f, 0.08f, 1.92f, coreRgb, 0.80f, 90f, spin * 0.1f, 0f)
+                for (s in floatArrayOf(-1f, 1f)) {
+                    world(p.box, s * 1.36f, torsoY + 0.82f + hover, torsoZ - 0.46f, 0.18f, 1.18f, 0.42f, coreRgb, 0.78f, 12f, 0f, -s * 24f)
+                }
+            }
+            RobotDesignFamily.INDUSTRIAL -> {
+                // Twin brass/steel boiler exhaust stacks & pressure gauge disc
+                for (s in floatArrayOf(-1f, 1f)) {
+                    world(p.cylinder, s * 0.62f, torsoY + 0.92f, torsoZ - 0.66f, 0.26f, 1.28f, 0.26f, secondaryRgb, 1f, -8f, 0f, 0f)
+                    world(p.torus, s * 0.62f, torsoY + 1.52f, torsoZ - 0.74f, 0.34f, 0.08f, 0.34f, coreRgb, 0.85f, 0f, 0f, 0f)
+                }
+                world(p.cylinder, 0f, torsoY + 0.36f, torsoZ - 0.68f, 0.88f, 0.88f, 0.36f, primaryRgb, 1f, 90f, 0f, 0f)
+            }
+            RobotDesignFamily.TACTICAL -> {
+                // Reinforced shoulder comms & angled chest cross-brace
+                world(p.box, -0.1f, torsoY + 0.34f, torsoZ + 0.56f, 1.52f, 0.18f, 0.14f, secondaryRgb, 1f, lean, 0f, 34f)
+                world(p.cylinder, -0.82f, torsoY + 1.22f, torsoZ - 0.52f, 0.07f, 1.10f, 0.07f, secondaryRgb, 1f, -12f, 0f, 0f)
+                world(p.sphere, -0.82f, torsoY + 1.78f, torsoZ - 0.62f, 0.16f, 0.16f, 0.16f, coreRgb, 0.9f, 0f, 0f, 0f)
+            }
+            RobotDesignFamily.EXPERIMENTAL -> {
+                // Orbiting arcane/quantum energy ring & floating diamond nodes
+                val spin = (tSec * 52.0).toFloat()
+                world(p.torus, 0f, torsoY + 0.92f + hover, torsoZ - 0.58f, 1.88f, 0.10f, 1.88f, coreRgb, 0.78f, 75f, 0f, spin)
+                for (i in 0 until 3) {
+                    val a = tSec * 2.1 + i * (2.0 * PI / 3.0)
+                    world(
+                        p.sphere,
+                        (cos(a) * 1.18).toFloat(),
+                        torsoY + 0.92f + (sin(a) * 0.65).toFloat(),
+                        torsoZ - 0.56f,
+                        0.22f, 0.22f, 0.22f,
+                        coreRgb, 0.92f, 0f, 0f, 0f
+                    )
+                }
+            }
+            RobotDesignFamily.SCHOLAR -> {
+                // Twin data-scroll cylinders & optical mono-lens rack
+                for (s in floatArrayOf(-1f, 1f)) {
+                    world(p.cylinder, s * 0.74f, torsoY + 0.56f, torsoZ - 0.64f, 0.28f, 1.05f, 0.28f, primaryRgb, 1f, 0f, 0f, -s * 16f)
+                }
+                world(p.torus, 0f, torsoY + 0.96f, torsoZ - 0.62f, 1.10f, 0.10f, 1.10f, coreRgb, 0.7f, 0f, 0f, 0f)
+            }
+        }
+    }
+
+    private fun drawCommanderArchetypeDetails(
+        p: HdPrimitiveLibrary,
+        archetype: CommanderArchetype,
+        isFemale: Boolean,
+        torsoY: Float,
+        torsoZ: Float,
+        lean: Float,
+        capeSway: Float,
+        cStyle: CommanderStyle,
+        world: (HdMesh, Float, Float, Float, Float, Float, Float, FloatArray, Float, Float, Float, Float) -> Unit
+    ) {
+        when (archetype) {
+            CommanderArchetype.IMPERIAL -> {
+                // Ornate high imperial collar & armored shoulder mantle plates
+                world(p.torus, 0f, torsoY + 0.92f, torsoZ - 0.04f, if (isFemale) 1.48f else 1.66f, 0.20f, 1.32f, cStyle.glTrimRgb, 1f, -12f, 0f, 0f)
+                for (s in floatArrayOf(-1f, 1f)) {
+                    world(p.cone, s * 1.18f, torsoY + 0.94f, torsoZ, 0.54f, 0.44f, 0.72f, cStyle.glTrimRgb, 1f, 0f, 0f, -s * 24f)
+                }
+            }
+            CommanderArchetype.TRADITIONAL_INDO -> {
+                // Nusantara selendang diagonal sash & golden belt buckle
+                world(p.box, 0f, torsoY + 0.24f, torsoZ + 0.58f, if (isFemale) 1.42f else 1.62f, 0.28f, 0.12f, cStyle.glTrimRgb, 1f, lean, 0f, 38f)
+                world(p.box, 0f, torsoY - 0.48f, torsoZ + 0.50f, 0.42f, 0.26f, 0.12f, goldTrophyColor, 1f, lean, 0f, 0f)
+            }
+            CommanderArchetype.ANIME_HERO -> {
+                // Flowing dramatic hero scarf trailing smoothly behind shoulder
+                world(p.torus, 0f, torsoY + 0.88f, torsoZ + 0.02f, if (isFemale) 1.16f else 1.28f, 0.22f, 1.16f, cStyle.glVisorRgb, 1f, 10f, 0f, 0f)
+                world(p.box, 0.36f, torsoY + 0.18f, torsoZ - 0.76f, 0.46f, 1.85f, 0.12f, cStyle.glVisorRgb, 0.96f, -18f + capeSway * 0.8f, 0f, 14f)
+            }
+            CommanderArchetype.ROYAL_ELEGANT -> {
+                // Velvet royal mantle collar & jeweled chest brooch
+                world(p.torus, 0f, torsoY + 0.82f, torsoZ + 0.02f, if (isFemale) 1.42f else 1.56f, 0.26f, 1.28f, pageColor, 0.96f, 8f, 0f, 0f)
+                world(p.sphere, 0f, torsoY + 0.62f, torsoZ + 0.62f, 0.22f, 0.26f, 0.14f, cStyle.glVisorRgb, 1f, lean, 0f, 0f)
+            }
+            CommanderArchetype.STREET_CASUAL -> {
+                // Relaxed open jacket collar & layered tee highlight
+                world(p.torus, 0f, torsoY + 0.88f, torsoZ - 0.12f, 1.20f, 0.22f, 0.96f, cStyle.glSecondaryRgb, 1f, 18f, 0f, 0f)
+                world(p.box, 0f, torsoY + 0.16f, torsoZ + 0.56f, 0.56f, 1.12f, 0.09f, pageColor, 0.96f, lean, 0f, 0f)
+            }
+            CommanderArchetype.TACTICAL_OFFICER -> {
+                // Cross chest tactical strap & officer insignia badge
+                world(p.box, 0f, torsoY + 0.22f, torsoZ + 0.58f, 1.48f, 0.16f, 0.12f, cStyle.glSecondaryRgb, 1f, lean, 0f, -34f)
+                world(p.disc, -0.44f, torsoY + 0.44f, torsoZ + 0.64f, 0.18f, 0.05f, 0.18f, cStyle.glTrimRgb, 1f, 90f + lean, 0f, 0f)
+            }
+        }
     }
 
     private fun drawHairOverlay(
@@ -739,7 +888,7 @@ internal object StageScene3D {
         trimRgb: FloatArray,
         world: (HdMesh, Float, Float, Float, Float, Float, Float, FloatArray, Float, Float) -> Unit
     ) {
-        ctx.setMaterial(26f, 0.10f, 0f)
+        ctx.setMaterial(22f, 0.06f, 4f)
         // Contoured cushion seat
         world(p.capsule, 0f, -2.05f, 0.05f, 2.75f, 0.42f, 2.40f, leatherRgb, 0f, 1f)
         // Tall curved gaming/tournament backrest

@@ -28,6 +28,7 @@ import com.example.core.model.ScreenOrientationMode
 import com.example.core.model.StageEnvironment
 import com.example.core.model.TableTheme
 import com.example.core.model.TimeOfDay
+import com.example.core.model.VoicePersona
 import com.example.core.model.WeatherMode
 import com.example.core.ui.AppLanguage
 import kotlinx.coroutines.flow.Flow
@@ -134,6 +135,8 @@ class SettingsStore(private val context: Context) {
         val SAVED_BRACKET_CHAMP = booleanPreferencesKey("saved_bracket_champ")
         val SAVED_BRACKET_DEFEATED = stringPreferencesKey("saved_bracket_defeated")
         val SAVED_BRACKET_PENDING = booleanPreferencesKey("saved_bracket_pending")
+        val VOICE_PERSONA = stringPreferencesKey("voice_persona")
+        val UI_VOL = floatPreferencesKey("ui_volume")
     }
 
     val settingsFlow: Flow<PlayerSettings> = context.dataStore.data.map { p ->
@@ -233,7 +236,9 @@ class SettingsStore(private val context: Context) {
             savedBracketRound = (p[Keys.SAVED_BRACKET_ROUND] ?: 0).coerceAtLeast(0),
             savedBracketChampion = p[Keys.SAVED_BRACKET_CHAMP] ?: false,
             savedBracketDefeatedCsv = p[Keys.SAVED_BRACKET_DEFEATED] ?: "",
-            savedBracketMatchPending = p[Keys.SAVED_BRACKET_PENDING] ?: false
+            savedBracketMatchPending = p[Keys.SAVED_BRACKET_PENDING] ?: false,
+            voicePersona = VoicePersona.fromId(p[Keys.VOICE_PERSONA] ?: "pro_calm"),
+            uiVolume = (p[Keys.UI_VOL] ?: 0.75f).coerceIn(0f, 1f)
         )
     }
 
@@ -335,6 +340,8 @@ class SettingsStore(private val context: Context) {
             p[Keys.SAVED_BRACKET_CHAMP] = s.savedBracketChampion
             p[Keys.SAVED_BRACKET_DEFEATED] = s.savedBracketDefeatedCsv
             p[Keys.SAVED_BRACKET_PENDING] = s.savedBracketMatchPending
+            p[Keys.VOICE_PERSONA] = s.voicePersona.id
+            p[Keys.UI_VOL] = s.uiVolume.coerceIn(0f, 1f)
         }
     }
 
