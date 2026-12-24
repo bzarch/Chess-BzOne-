@@ -36,9 +36,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.core.model.AiDifficulty
+import com.example.core.model.AiPersonality
 import com.example.core.model.CharacterAccessory
 import com.example.core.model.CharacterGender
 import com.example.core.model.HairStyle
+import com.example.core.model.PieceColor
 import com.example.core.model.PlayerSettings
 import com.example.core.model.RobotSkin
 import com.example.core.model.StageEnvironment
@@ -54,25 +56,27 @@ data class BracketRival(
     val hair: HairStyle,
     val accessory: CharacterAccessory,
     val venue: StageEnvironment,
-    val difficulty: AiDifficulty
+    val difficulty: AiDifficulty,
+    val playerColor: PieceColor = PieceColor.WHITE,
+    val personality: AiPersonality = AiPersonality.BALANCED
 )
 
 val OFFLINE_BRACKET_RIVALS: List<BracketRival> = listOf(
-    BracketRival("Bang Joko", "Warkop", RobotSkin.WARKOP_BOT, CharacterGender.MALE, HairStyle.DEFAULT, CharacterAccessory.PECI_SONGKOK, StageEnvironment.WARKOP_INDO, AiDifficulty.EASY),
-    BracketRival("Gatot Mech", "Nusantara", RobotSkin.GARUDA_MECHA, CharacterGender.MALE, HairStyle.SPIKY_ANIME, CharacterAccessory.BLANGKON_CROWN, StageEnvironment.CANDI_BOROBUDUR, AiDifficulty.MEDIUM),
-    BracketRival("Sakura-01", "Anime", RobotSkin.EVA_UNIT_01, CharacterGender.FEMALE, HairStyle.TWIN_TAILS, CharacterAccessory.KITSUNE_MASK, StageEnvironment.KUIL_SHIBUYA, AiDifficulty.MEDIUM),
-    BracketRival("Raka Pos Ronda", "Indo", RobotSkin.KOMODO_ARMOR, CharacterGender.MALE, HairStyle.DEFAULT, CharacterAccessory.CAP_URBAN, StageEnvironment.POS_RONDA, AiDifficulty.EASY),
-    BracketRival("Siti Barong", "Indo", RobotSkin.BARONG_CYBER, CharacterGender.FEMALE, HairStyle.BUN_CLASSIC, CharacterAccessory.HEADSET_GAMING, StageEnvironment.CAFE_KOPI, AiDifficulty.HARD),
-    BracketRival("Akira RX", "Anime", RobotSkin.GUNDAM_RX, CharacterGender.MALE, HairStyle.SPIKY_ANIME, CharacterAccessory.SUNGLASSES, StageEnvironment.AKIHABARA_STREET, AiDifficulty.HARD),
-    BracketRival("Wayang Emas", "Nusantara", RobotSkin.WAYANG_GOLD, CharacterGender.MALE, HairStyle.DEFAULT, CharacterAccessory.BLANGKON_CROWN, StageEnvironment.CANDI_BOROBUDUR, AiDifficulty.EXPERT),
-    BracketRival("Kitsune Holo", "Anime", RobotSkin.KITSUNE_MECHA, CharacterGender.FEMALE, HairStyle.LONG_FLOWING, CharacterAccessory.KITSUNE_MASK, StageEnvironment.KUIL_SHIBUYA, AiDifficulty.EXPERT),
-    BracketRival("Sakura Droid", "Anime", RobotSkin.SAKURA_ANDROID, CharacterGender.FEMALE, HairStyle.TWIN_TAILS, CharacterAccessory.HEADSET_GAMING, StageEnvironment.AKIHABARA_STREET, AiDifficulty.MEDIUM),
-    BracketRival("Shinobi Bot", "Anime", RobotSkin.SHINOBI_DROID, CharacterGender.MALE, HairStyle.SPIKY_ANIME, CharacterAccessory.CAP_URBAN, StageEnvironment.DOJO_JEPANG, AiDifficulty.EASY),
-    BracketRival("Awan Merah", "Anime", RobotSkin.AKATSUKI_BOT, CharacterGender.MALE, HairStyle.LONG_FLOWING, CharacterAccessory.STRAW_HAT, StageEnvironment.DOJO_JEPANG, AiDifficulty.HARD),
-    BracketRival("Stealth Knight", "Arena", RobotSkin.OBSIDIAN_STEALTH, CharacterGender.MALE, HairStyle.DEFAULT, CharacterAccessory.SUNGLASSES, StageEnvironment.TOURNAMENT, AiDifficulty.MASTER),
-    BracketRival("Frost Valkyrie", "Arena", RobotSkin.FROST_VALKYRIE, CharacterGender.FEMALE, HairStyle.LONG_FLOWING, CharacterAccessory.HEADSET_GAMING, StageEnvironment.CYBER_ARENA, AiDifficulty.MASTER),
-    BracketRival("Void Phantom", "Anime", RobotSkin.VOID_PHANTOM, CharacterGender.FEMALE, HairStyle.BUN_CLASSIC, CharacterAccessory.NONE, StageEnvironment.DUNGEON_ANIME, AiDifficulty.HARD),
-    BracketRival("Solar Apex", "Final", RobotSkin.SOLAR_APEX, CharacterGender.MALE, HairStyle.DEFAULT, CharacterAccessory.SUNGLASSES, StageEnvironment.ISTANA_EMAS, AiDifficulty.MASTER)
+    BracketRival("Bang Joko", "Warkop", RobotSkin.WARKOP_BOT, CharacterGender.MALE, HairStyle.DEFAULT, CharacterAccessory.PECI_SONGKOK, StageEnvironment.WARKOP_INDO, AiDifficulty.EASY, PieceColor.WHITE, AiPersonality.BALANCED),
+    BracketRival("Gatot Mech", "Nusantara", RobotSkin.GARUDA_MECHA, CharacterGender.MALE, HairStyle.SPIKY_ANIME, CharacterAccessory.BLANGKON_CROWN, StageEnvironment.CANDI_BOROBUDUR, AiDifficulty.MEDIUM, PieceColor.BLACK, AiPersonality.AGGRESSIVE),
+    BracketRival("Sakura-01", "Anime", RobotSkin.EVA_UNIT_01, CharacterGender.FEMALE, HairStyle.TWIN_TAILS, CharacterAccessory.KITSUNE_MASK, StageEnvironment.KUIL_SHIBUYA, AiDifficulty.MEDIUM, PieceColor.WHITE, AiPersonality.TACTICAL),
+    BracketRival("Raka Pos Ronda", "Indo", RobotSkin.KOMODO_ARMOR, CharacterGender.MALE, HairStyle.DEFAULT, CharacterAccessory.CAP_URBAN, StageEnvironment.POS_RONDA, AiDifficulty.EASY, PieceColor.BLACK, AiPersonality.DEFENSIVE),
+    BracketRival("Siti Barong", "Indo", RobotSkin.BARONG_CYBER, CharacterGender.FEMALE, HairStyle.BUN_CLASSIC, CharacterAccessory.HEADSET_GAMING, StageEnvironment.CAFE_KOPI, AiDifficulty.HARD, PieceColor.WHITE, AiPersonality.POSITIONAL),
+    BracketRival("Akira RX", "Anime", RobotSkin.GUNDAM_RX, CharacterGender.MALE, HairStyle.SPIKY_ANIME, CharacterAccessory.SUNGLASSES, StageEnvironment.AKIHABARA_STREET, AiDifficulty.HARD, PieceColor.BLACK, AiPersonality.AGGRESSIVE),
+    BracketRival("Wayang Emas", "Nusantara", RobotSkin.WAYANG_GOLD, CharacterGender.MALE, HairStyle.DEFAULT, CharacterAccessory.BLANGKON_CROWN, StageEnvironment.CANDI_BOROBUDUR, AiDifficulty.EXPERT, PieceColor.WHITE, AiPersonality.POSITIONAL),
+    BracketRival("Kitsune Holo", "Anime", RobotSkin.KITSUNE_MECHA, CharacterGender.FEMALE, HairStyle.LONG_FLOWING, CharacterAccessory.KITSUNE_MASK, StageEnvironment.KUIL_SHIBUYA, AiDifficulty.EXPERT, PieceColor.BLACK, AiPersonality.TACTICAL),
+    BracketRival("Sakura Droid", "Anime", RobotSkin.SAKURA_ANDROID, CharacterGender.FEMALE, HairStyle.TWIN_TAILS, CharacterAccessory.HEADSET_GAMING, StageEnvironment.AKIHABARA_STREET, AiDifficulty.MEDIUM, PieceColor.WHITE, AiPersonality.BALANCED),
+    BracketRival("Shinobi Bot", "Anime", RobotSkin.SHINOBI_DROID, CharacterGender.MALE, HairStyle.SPIKY_ANIME, CharacterAccessory.CAP_URBAN, StageEnvironment.DOJO_JEPANG, AiDifficulty.EASY, PieceColor.BLACK, AiPersonality.AGGRESSIVE),
+    BracketRival("Awan Merah", "Anime", RobotSkin.AKATSUKI_BOT, CharacterGender.MALE, HairStyle.LONG_FLOWING, CharacterAccessory.STRAW_HAT, StageEnvironment.DOJO_JEPANG, AiDifficulty.HARD, PieceColor.WHITE, AiPersonality.TACTICAL),
+    BracketRival("Stealth Knight", "Arena", RobotSkin.OBSIDIAN_STEALTH, CharacterGender.MALE, HairStyle.DEFAULT, CharacterAccessory.SUNGLASSES, StageEnvironment.TOURNAMENT, AiDifficulty.MASTER, PieceColor.BLACK, AiPersonality.DEFENSIVE),
+    BracketRival("Frost Valkyrie", "Arena", RobotSkin.FROST_VALKYRIE, CharacterGender.FEMALE, HairStyle.LONG_FLOWING, CharacterAccessory.HEADSET_GAMING, StageEnvironment.CYBER_ARENA, AiDifficulty.MASTER, PieceColor.WHITE, AiPersonality.POSITIONAL),
+    BracketRival("Void Phantom", "Anime", RobotSkin.VOID_PHANTOM, CharacterGender.FEMALE, HairStyle.BUN_CLASSIC, CharacterAccessory.NONE, StageEnvironment.DUNGEON_ANIME, AiDifficulty.HARD, PieceColor.BLACK, AiPersonality.TACTICAL),
+    BracketRival("Solar Apex", "Final", RobotSkin.SOLAR_APEX, CharacterGender.MALE, HairStyle.DEFAULT, CharacterAccessory.SUNGLASSES, StageEnvironment.ISTANA_EMAS, AiDifficulty.MASTER, PieceColor.WHITE, AiPersonality.AGGRESSIVE)
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -85,20 +89,22 @@ fun LocalTournamentSheet(
 ) {
     val s = LocalBzoneStrings.current
     val sizes = listOf(4, 8, 16)
-    var bracketSize by remember { mutableIntStateOf(8) }
-    var roundIndex by remember { mutableIntStateOf(0) }
-    var champion by remember { mutableStateOf(false) }
-    val defeated = remember { mutableStateListOf<String>() }
-
+    val bracketSize = settings.savedBracketSize.takeIf { it in sizes } ?: 8
     val totalRounds = when (bracketSize) {
         4 -> 2
         8 -> 3
         else -> 4
     }
+    val roundIndex = settings.savedBracketRound.coerceIn(0, totalRounds)
+    val champion = settings.savedBracketChampion
+    val defeated = remember(settings.savedBracketDefeatedCsv) {
+        settings.savedBracketDefeatedCsv.split(",").filter { it.isNotBlank() }
+    }
+
     val stageName = when {
         champion -> if (s.isIndonesian) "JUARA!" else "CHAMPION!"
         roundIndex >= totalRounds - 1 -> "Final"
-        roundIndex == totalRounds - 2 -> if (s.isIndonesian) "Semifinal" else "Semifinal"
+        roundIndex == totalRounds - 2 -> "Semifinal"
         roundIndex == totalRounds - 3 && bracketSize >= 8 -> if (s.isIndonesian) "Perempat Final" else "Quarterfinal"
         else -> if (s.isIndonesian) "Babak 1" else "Round 1"
     }
@@ -151,14 +157,55 @@ fun LocalTournamentSheet(
                 FilterChip(
                     selected = bracketSize == sz,
                     onClick = {
-                        bracketSize = sz
-                        roundIndex = 0
-                        champion = false
-                        defeated.clear()
+                        onUpdateSettings {
+                            it.copy(
+                                savedBracketSize = sz,
+                                savedBracketRound = 0,
+                                savedBracketChampion = false,
+                                savedBracketDefeatedCsv = "",
+                                savedBracketMatchPending = false
+                            )
+                        }
                     },
                     modifier = Modifier.testTag("tournament_size_$sz"),
                     label = { Text("$sz ${if (s.isIndonesian) "Pemain" else "Players"}") }
                 )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        // Visual round-by-round bracket progress strip
+        val roundLabels = remember(totalRounds, s.isIndonesian) {
+            when (totalRounds) {
+                2 -> listOf("Semifinal", "Final")
+                3 -> listOf(if (s.isIndonesian) "Perempat" else "QF", "Semifinal", "Final")
+                else -> listOf(if (s.isIndonesian) "Babak 1" else "R1", if (s.isIndonesian) "Perempat" else "QF", "Semifinal", "Final")
+            }
+        }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            roundLabels.forEachIndexed { idx, lbl ->
+                val done = champion || idx < roundIndex
+                val active = !champion && idx == roundIndex
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = when {
+                        done -> GrandmasterAccent.copy(alpha = 0.24f)
+                        active -> MaterialTheme.colorScheme.primaryContainer
+                        else -> MaterialTheme.colorScheme.surfaceContainerLow
+                    }
+                ) {
+                    Text(
+                        text = if (done) "✓ $lbl" else lbl,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (active || done) FontWeight.Bold else FontWeight.Normal,
+                        color = if (done) GrandmasterAccent else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                    )
+                }
             }
         }
 
@@ -184,15 +231,28 @@ fun LocalTournamentSheet(
                     text = if (champion) {
                         if (s.isIndonesian) "Trofi baru sudah ditambahkan ke profil lokal kamu." else "A new trophy has been added to your local profile."
                     } else {
-                        "${activeRival.name} (${activeRival.tag})  •  AI ${activeRival.difficulty.title}\n" +
-                            "${if (s.isIndonesian) "Latar" else "Venue"}: ${if (s.isIndonesian) activeRival.venue.titleId else activeRival.venue.titleEn}"
+                        val colorLbl = if (activeRival.playerColor == PieceColor.WHITE) {
+                            if (s.isIndonesian) "Putih" else "White"
+                        } else {
+                            if (s.isIndonesian) "Hitam" else "Black"
+                        }
+                        "${activeRival.name} (${activeRival.tag})  •  AI ${activeRival.difficulty.title} (${activeRival.personality.title})\n" +
+                            "${if (s.isIndonesian) "Warna Kamu" else "Your Side"}: $colorLbl  •  ${if (s.isIndonesian) activeRival.venue.titleId else activeRival.venue.titleEn}"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+                if (defeated.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (s.isIndonesian) "Dikalahkan: ${defeated.joinToString(", ")}" else "Defeated: ${defeated.joinToString(", ")}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = if (s.isIndonesian) "Progres Bagan: ${roundIndex.coerceAtMost(totalRounds)} / $totalRounds babak" else "Bracket Progress: ${roundIndex.coerceAtMost(totalRounds)} / $totalRounds rounds",
+                    text = if (s.isIndonesian) "Progres Bagan: ${roundIndex.coerceAtMost(totalRounds)} / $totalRounds babak (tersimpan otomatis)" else "Bracket Progress: ${roundIndex.coerceAtMost(totalRounds)} / $totalRounds rounds (auto-saved)",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -213,7 +273,9 @@ fun LocalTournamentSheet(
                                 robotGender = activeRival.gender,
                                 robotHair = activeRival.hair,
                                 robotAccessory = activeRival.accessory,
-                                stageEnvironment = activeRival.venue
+                                stageEnvironment = activeRival.venue,
+                                savedBracketSize = bracketSize,
+                                savedBracketMatchPending = true
                             )
                         }
                         onLaunchBracketMatch(activeRival)
@@ -229,12 +291,17 @@ fun LocalTournamentSheet(
                 }
                 OutlinedButton(
                     onClick = {
-                        defeated.add(activeRival.name)
-                        if (roundIndex + 1 >= totalRounds) {
-                            champion = true
-                            onUpdateSettings { it.copy(trophiesWon = it.trophiesWon + 1) }
-                        } else {
-                            roundIndex++
+                        val updated = (defeated + activeRival.name).distinct()
+                        val nextRound = roundIndex + 1
+                        val wonAll = nextRound >= totalRounds
+                        onUpdateSettings {
+                            it.copy(
+                                savedBracketRound = if (wonAll) totalRounds else nextRound,
+                                savedBracketChampion = wonAll,
+                                savedBracketDefeatedCsv = updated.joinToString(","),
+                                savedBracketMatchPending = false,
+                                trophiesWon = if (wonAll) it.trophiesWon + 1 else it.trophiesWon
+                            )
                         }
                     },
                     modifier = Modifier
@@ -248,9 +315,14 @@ fun LocalTournamentSheet(
             } else {
                 Button(
                     onClick = {
-                        roundIndex = 0
-                        champion = false
-                        defeated.clear()
+                        onUpdateSettings {
+                            it.copy(
+                                savedBracketRound = 0,
+                                savedBracketChampion = false,
+                                savedBracketDefeatedCsv = "",
+                                savedBracketMatchPending = false
+                            )
+                        }
                     },
                     modifier = Modifier
                         .fillMaxWidth()

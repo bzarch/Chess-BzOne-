@@ -211,6 +211,7 @@ fun MatchScreen(
     val commanderSpeaking = speechBubbleText != null && speechBubbleSpeaker == SpeakerTarget.COMMANDER
 
     fun sayLine(text: String, target: SpeakerTarget) {
+        if (photoMode) return
         val clean = text.trim()
         if (clean.isEmpty()) return
         speechBubbleSpeaker = target
@@ -218,7 +219,24 @@ fun MatchScreen(
         speechSeq++
         if (settings.characterVoiceEnabled) {
             val gender = if (target == SpeakerTarget.COMMANDER) settings.commanderGender else settings.robotGender
-            speaker.speak(clean, target, s.isIndonesian, gender)
+            speaker.speak(
+                text = clean,
+                target = target,
+                isIndonesian = s.isIndonesian,
+                gender = gender,
+                volume = settings.ttsVolume,
+                speechRate = settings.ttsSpeechRate
+            )
+        }
+    }
+
+    LaunchedEffect(photoMode, settings.characterVoiceEnabled) {
+        if (photoMode) {
+            showCameraControls = false
+            speechBubbleText = null
+            speaker.stop()
+        } else if (!settings.characterVoiceEnabled) {
+            speaker.stop()
         }
     }
 
@@ -232,7 +250,9 @@ fun MatchScreen(
     val cameraControllerRef = remember { arrayOf<Camera3DController?>(null) }
 
     LaunchedEffect(gs.history.size, settings.autoIntroHandshake) {
-        if (gs.history.isEmpty() && settings.autoIntroHandshake && !glFallback2D && uiState.renderMode == RenderMode.MODE_3D) {
+        if (gs.history.isEmpty() && settings.autoIntroHandshake && !glFallback2D && uiState.renderMode == RenderMode.MODE_3D && !photoMode) {
+            val prevCmdEmote = settings.commanderEmote
+            val prevBotEmote = settings.robotEmote
             delay(350L)
             onUpdateSettings {
                 it.copy(
@@ -241,21 +261,34 @@ fun MatchScreen(
                 )
             }
             cameraControllerRef[0]?.focusSide()
-            val intro = commentaryLineFor(CommentaryEvent.INTRO, settings.commentatorStyle, s.isIndonesian)
-                ?: if (s.isIndonesian) "Salam sportivitas! Selamat bertanding!" else "Good game! Let's shake hands!"
+            val intro = commentaryLineFor(
+                event = CommentaryEvent.INTRO,
+                style = settings.commentatorStyle,
+                isIndonesian = s.isIndonesian,
+                frequency = settings.commentaryFrequency,
+                seedIndex = 0
+            ) ?: if (s.isIndonesian) "Salam sportivitas! Selamat bertanding!" else "Good game! Let's shake hands!"
             sayLine(intro, SpeakerTarget.COMMANDER)
+            delay(2800L)
+            onUpdateSettings {
+                it.copy(
+                    commanderEmote = if (it.commanderEmote == CharacterEmote.HANDSHAKE) prevCmdEmote else it.commanderEmote,
+                    robotEmote = if (it.robotEmote == CharacterEmote.HANDSHAKE) prevBotEmote else it.robotEmote
+                )
+            }
+            if (!photoMode) {
+                cameraControllerRef[0]?.resetCamera()
+            }
         }
     }
 
-    LaunchedEffect(gs.status, gs.history.size, settings.autoCharacterBanter, settings.commentatorStyle, settings.cinematicCamera) {
+    LaunchedEffect(gs.status, gs.history.size, settings.autoCharacterBanter, settings.commentatorStyle, settings.commentaryFrequency, settings.cinematicCamera) {
         val last = gs.lastMove()
+        val seed = gs.history.size
         when (val st = gs.status) {
             is GameStatus.Check -> {
-                if (settings.cinematicCamera && !photoMode) {
-                    cameraControllerRef[0]?.focusSide()
-                }
                 if (settings.autoCharacterBanter || settings.commentatorStyle != CommentatorStyle.OFF) {
-                    val cLine = commentaryLineFor(CommentaryEvent.CHECK, settings.commentatorStyle, s.isIndonesian)
+                    val cLine = commentaryLineFor(CommentaryEvent.CHECK, settings.commentatorStyle, s.isIndonesian, settings.commentaryFrequency, seed)
                     val msg = cLine ?: if (st.side == uiState.playerSide) {
                         if (s.isIndonesian) "Skak! Hati-hati rajamu!" else "Check! Watch your king!"
                     } else {
@@ -263,11 +296,16 @@ fun MatchScreen(
                     }
                     sayLine(msg, if (st.side == uiState.playerSide) SpeakerTarget.ROBOT else SpeakerTarget.COMMANDER)
                 }
+                if (settings.cinematicCamera && !photoMode) {
+                    cameraControllerRef[0]?.focusSide()
+                    delay(2200L)
+                    if (!photoMode) cameraControllerRef[0]?.resetCamera()
+                }
             }
             is GameStatus.Checkmate -> {
                 if (settings.autoCharacterBanter || settings.commentatorStyle != CommentatorStyle.OFF) {
                     val won = st.winner == uiState.playerSide
-                    val cLine = commentaryLineFor(CommentaryEvent.CHECKMATE, settings.commentatorStyle, s.isIndonesian)
+                    val cLine = commentaryLineFor(CommentaryEvent.CHECKMATE, settings.commentatorStyle, s.isIndonesian, settings.commentaryFrequency, seed)
                     val msg = cLine ?: if (won) {
                         if (s.isIndonesian) "Skakmat! Pertandingan hebat!" else "Checkmate! Great match!"
                     } else {
@@ -278,7 +316,7 @@ fun MatchScreen(
             }
             is GameStatus.Draw -> {
                 if (settings.commentatorStyle != CommentatorStyle.OFF) {
-                    commentaryLineFor(CommentaryEvent.DRAW, settings.commentatorStyle, s.isIndonesian)?.let {
+                    commentaryLineFor(CommentaryEvent.DRAW, settings.commentatorStyle, s.isIndonesian, settings.commentaryFrequency, seed)?.let {
                         sayLine(it, SpeakerTarget.COMMANDER)
                     }
                 }
@@ -286,19 +324,71 @@ fun MatchScreen(
             else -> {
                 if (last != null && settings.commentatorStyle != CommentatorStyle.OFF) {
                     when {
+                        last.promotion != null -> {
+                            commentaryLineFor(CommentaryEvent.PROMOTION, settings.commentatorStyle, s.isIndonesian, settings.commentaryFrequency, seed)?.let {
+                                sayLine(it, if (gs.sideToMove == uiState.playerSide) SpeakerTarget.ROBOT else SpeakerTarget.COMMANDER)
+                            }
+                        }
                         last.isCastleKingSide || last.isCastleQueenSide -> {
-                            if (settings.cinematicCamera && !photoMode) cameraControllerRef[0]?.focusSide()
-                            commentaryLineFor(CommentaryEvent.CASTLE, settings.commentatorStyle, s.isIndonesian)?.let {
+                            commentaryLineFor(CommentaryEvent.CASTLE, settings.commentatorStyle, s.isIndonesian, settings.commentaryFrequency, seed)?.let {
                                 sayLine(it, SpeakerTarget.COMMANDER)
+                            }
+                            if (settings.cinematicCamera && !photoMode) {
+                                cameraControllerRef[0]?.focusSide()
+                                delay(2200L)
+                                if (!photoMode) cameraControllerRef[0]?.resetCamera()
                             }
                         }
                         last.isCapture -> {
-                            commentaryLineFor(CommentaryEvent.CAPTURE, settings.commentatorStyle, s.isIndonesian)?.let {
+                            commentaryLineFor(CommentaryEvent.CAPTURE, settings.commentatorStyle, s.isIndonesian, settings.commentaryFrequency, seed)?.let {
                                 sayLine(it, if (gs.sideToMove == uiState.playerSide) SpeakerTarget.ROBOT else SpeakerTarget.COMMANDER)
+                            }
+                        }
+                        seed in 2..8 -> {
+                            commentaryLineFor(CommentaryEvent.DEVELOPMENT, settings.commentatorStyle, s.isIndonesian, settings.commentaryFrequency, seed)?.let {
+                                sayLine(it, SpeakerTarget.COMMANDER)
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // Automatically persist local offline tournament bracket result when a bracket match finishes
+    LaunchedEffect(gs.status) {
+        if (!settings.savedBracketMatchPending) return@LaunchedEffect
+        val winner = when (val st = gs.status) {
+            is GameStatus.Checkmate -> st.winner
+            is GameStatus.VariantWin -> st.winner
+            is GameStatus.Timeout -> st.winner
+            is GameStatus.Resigned -> st.winner
+            else -> null
+        } ?: return@LaunchedEffect
+        val playerWon = winner == uiState.playerSide
+        val totalRounds = when (settings.savedBracketSize) {
+            4 -> 2
+            8 -> 3
+            else -> 4
+        }
+        onUpdateSettings { prev ->
+            if (!prev.savedBracketMatchPending) prev
+            else if (playerWon) {
+                val pool = com.example.ui.components.OFFLINE_BRACKET_RIVALS.take((prev.savedBracketSize - 1).coerceAtLeast(1))
+                val rivalName = pool.getOrNull(prev.savedBracketRound.coerceAtMost(pool.lastIndex))?.name
+                val existing = prev.savedBracketDefeatedCsv.split(",").filter { it.isNotBlank() }.toMutableList()
+                if (rivalName != null && rivalName !in existing) existing.add(rivalName)
+                val nextRound = prev.savedBracketRound + 1
+                val becameChampion = nextRound >= totalRounds
+                prev.copy(
+                    savedBracketMatchPending = false,
+                    savedBracketRound = if (becameChampion) totalRounds else nextRound,
+                    savedBracketChampion = becameChampion,
+                    savedBracketDefeatedCsv = existing.joinToString(","),
+                    trophiesWon = if (becameChampion) prev.trophiesWon + 1 else prev.trophiesWon
+                )
+            } else {
+                prev.copy(savedBracketMatchPending = false)
             }
         }
     }
@@ -477,9 +567,9 @@ fun MatchScreen(
                         onSquareTap = onSquareTap,
                         modifier = Modifier.fillMaxSize()
                     )
-                    // Floating animated character speech bubble
+                    // Floating animated character speech bubble (hidden cleanly in Photo Mode)
                     val bubbleMsg = speechBubbleText
-                    if (bubbleMsg != null) {
+                    if (bubbleMsg != null && !photoMode) {
                         Surface(
                             color = GrandmasterGlassSurface.copy(alpha = 0.94f),
                             shape = RoundedCornerShape(14.dp),
@@ -593,7 +683,7 @@ fun MatchScreen(
                             )
                         }
                     }
-                    if (showCameraControls) {
+                    if (showCameraControls && !photoMode) {
                         val solidFallback = glassConfig.reduceTransparency || glassConfig.highContrast
                         Column(
                             modifier = Modifier
@@ -1704,6 +1794,8 @@ fun MatchScreen(
                 speaker.stop()
                 speechBubbleText = null
             },
+            ttsAvailable = speaker.isAvailable(),
+            ttsUnavailableReason = speaker.unavailableReason,
             onDismiss = { showSceneStudio = false }
         )
     }

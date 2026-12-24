@@ -134,12 +134,16 @@ internal object StageEnvironments3D {
         tStyle: TableStyle,
         nowNs: Long,
         weather: WeatherMode = WeatherMode.CLEAR,
-        timeOfDay: TimeOfDay = TimeOfDay.AUTO_VENUE
+        timeOfDay: TimeOfDay = TimeOfDay.AUTO_VENUE,
+        particleScale: Float = 1.0f
     ) {
         val tSec = nowNs * 1.0e-9
         val floorRgb = floorColorFor(env, tStyle)
         ctx.setMaterial(if (env == StageEnvironment.ISTANA_EMAS || env == StageEnvironment.CYBER_ARENA || env == StageEnvironment.DUNGEON_ANIME) 52f else 12f, 0.08f, 0f)
         ctx.draw(p.box, 0f, -4.42f, 0f, 64f, 0.14f, 64f, floorRgb)
+        // Soft grounded shadow under the tournament table footprint for convincing contact
+        ctx.setMaterial(6f, 0f, 0f)
+        ctx.draw(p.disc, 0f, -4.34f, 0f, 7.8f, 0.02f, 7.2f, floatArrayOf(0.03f, 0.04f, 0.06f), 0.34f)
 
         // Subtle night moon / morning sun disc high in the rear sky when user overrides TimeOfDay
         when (timeOfDay) {
@@ -175,7 +179,7 @@ internal object StageEnvironments3D {
         }
 
         if (weather != WeatherMode.CLEAR) {
-            drawWeatherParticles(ctx, p, weather, tSec)
+            drawWeatherParticles(ctx, p, weather, tSec, particleScale)
         }
     }
 
@@ -568,13 +572,15 @@ internal object StageEnvironments3D {
         ctx: HdDrawContext,
         p: HdPrimitiveLibrary,
         weather: WeatherMode,
-        tSec: Double
+        tSec: Double,
+        particleScale: Float = 1.0f
     ) {
         when (weather) {
             WeatherMode.RAIN -> {
                 val rainCol = floatArrayOf(0.76f, 0.88f, 1.0f)
                 ctx.setMaterial(40f, 0.2f, 0f)
-                for (i in 0 until 44) {
+                val rainCount = (44 * particleScale).toInt().coerceAtLeast(14)
+                for (i in 0 until rainCount) {
                     val speed = 2.6 + (i % 5) * 0.35
                     val ph = ((tSec * speed + i * 0.19) % 1.0).toFloat()
                     val rx = ((i * 7.3f) % 30f) - 15f
@@ -590,7 +596,8 @@ internal object StageEnvironments3D {
             }
             WeatherMode.SAKURA -> {
                 ctx.setMaterial(14f, 0f, 0f)
-                for (i in 0 until 32) {
+                val count = (32 * particleScale).toInt().coerceAtLeast(10)
+                for (i in 0 until count) {
                     val ph = ((tSec * 0.24 + i * 0.17) % 1.0).toFloat()
                     val px = (((i * 6.7f) % 26f) - 13f) + sin(tSec * 1.5 + i).toFloat() * 1.8f
                     val pz = (((i * 4.9f) % 24f) - 12f) + cos(tSec * 1.2 + i).toFloat() * 1.2f
@@ -601,7 +608,8 @@ internal object StageEnvironments3D {
             WeatherMode.SNOW -> {
                 val snowCol = floatArrayOf(0.96f, 0.98f, 1.0f)
                 ctx.setMaterial(16f, 0f, 0f)
-                for (i in 0 until 38) {
+                val count = (38 * particleScale).toInt().coerceAtLeast(12)
+                for (i in 0 until count) {
                     val ph = ((tSec * 0.22 + i * 0.13) % 1.0).toFloat()
                     val sx = (((i * 7.1f) % 28f) - 14f) + sin(tSec * 0.9 + i).toFloat() * 1.1f
                     val sz = (((i * 5.3f) % 26f) - 13f)
@@ -612,7 +620,8 @@ internal object StageEnvironments3D {
             WeatherMode.FIREFLIES -> {
                 val flyCol = floatArrayOf(0.98f, 0.94f, 0.36f)
                 ctx.setMaterial(90f, 0.5f, 0f)
-                for (i in 0 until 24) {
+                val count = (24 * particleScale).toInt().coerceAtLeast(8)
+                for (i in 0 until count) {
                     val ang = tSec * 0.45 + i * 1.1
                     val rad = 5.5f + (i % 6) * 1.5f
                     val fx = (cos(ang) * rad).toFloat()

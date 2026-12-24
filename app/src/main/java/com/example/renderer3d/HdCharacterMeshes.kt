@@ -30,7 +30,8 @@ internal class HdDrawContext(
     private val uAlpha: Int,
     private val uShininess: Int,
     private val uMetallic: Int,
-    private val uTextureMode: Int
+    private val uTextureMode: Int,
+    private val uNormInvSq: Int = -1
 ) {
     private val modelMat = FloatArray(16)
     private val mvpMat = FloatArray(16)
@@ -65,6 +66,12 @@ internal class HdDrawContext(
 
         GLES20.glUniformMatrix4fv(uMvp, 1, false, mvpMat, 0)
         GLES20.glUniformMatrix4fv(uModel, 1, false, modelMat, 0)
+        if (uNormInvSq >= 0) {
+            val ix = 1f / (sx * sx).coerceAtLeast(1e-4f)
+            val iy = 1f / (sy * sy).coerceAtLeast(1e-4f)
+            val iz = 1f / (sz * sz).coerceAtLeast(1e-4f)
+            GLES20.glUniform3f(uNormInvSq, ix, iy, iz)
+        }
         GLES20.glUniform3f(uColor, rgb[0], rgb[1], rgb[2])
         GLES20.glUniform1f(uAlpha, alpha)
 

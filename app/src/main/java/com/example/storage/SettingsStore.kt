@@ -14,6 +14,7 @@ import com.example.core.model.CharacterAccessory
 import com.example.core.model.CharacterEmote
 import com.example.core.model.CharacterGender
 import com.example.core.model.CommanderSkin
+import com.example.core.model.CommentaryFrequency
 import com.example.core.model.CommentatorStyle
 import com.example.core.model.CrowdMode
 import com.example.core.model.GameMode
@@ -123,6 +124,16 @@ class SettingsStore(private val context: Context) {
         val DECOR_ASHTRAY = booleanPreferencesKey("decor_ashtray")
         val DECOR_MINI_FAN = booleanPreferencesKey("decor_mini_fan")
         val TROPHIES_WON = intPreferencesKey("trophies_won")
+        val CAMERA_SENSITIVITY = floatPreferencesKey("camera_sensitivity")
+        val CAMERA_LOCK_ORBIT = booleanPreferencesKey("camera_lock_orbit")
+        val TTS_VOLUME = floatPreferencesKey("tts_volume")
+        val TTS_SPEECH_RATE = floatPreferencesKey("tts_speech_rate")
+        val COMMENTARY_FREQ = stringPreferencesKey("commentary_freq")
+        val SAVED_BRACKET_SIZE = intPreferencesKey("saved_bracket_size")
+        val SAVED_BRACKET_ROUND = intPreferencesKey("saved_bracket_round")
+        val SAVED_BRACKET_CHAMP = booleanPreferencesKey("saved_bracket_champ")
+        val SAVED_BRACKET_DEFEATED = stringPreferencesKey("saved_bracket_defeated")
+        val SAVED_BRACKET_PENDING = booleanPreferencesKey("saved_bracket_pending")
     }
 
     val settingsFlow: Flow<PlayerSettings> = context.dataStore.data.map { p ->
@@ -212,7 +223,17 @@ class SettingsStore(private val context: Context) {
             decorEsTeh = p[Keys.DECOR_ES_TEH] ?: false,
             decorAshtray = p[Keys.DECOR_ASHTRAY] ?: false,
             decorMiniFan = p[Keys.DECOR_MINI_FAN] ?: false,
-            trophiesWon = (p[Keys.TROPHIES_WON] ?: 0).coerceAtLeast(0)
+            trophiesWon = (p[Keys.TROPHIES_WON] ?: 0).coerceAtLeast(0),
+            cameraSensitivity = (p[Keys.CAMERA_SENSITIVITY] ?: 1.0f).coerceIn(0.4f, 2.2f),
+            cameraLockOrbit = p[Keys.CAMERA_LOCK_ORBIT] ?: false,
+            ttsVolume = (p[Keys.TTS_VOLUME] ?: 0.85f).coerceIn(0f, 1f),
+            ttsSpeechRate = (p[Keys.TTS_SPEECH_RATE] ?: 0.94f).coerceIn(0.6f, 1.4f),
+            commentaryFrequency = CommentaryFrequency.fromId(p[Keys.COMMENTARY_FREQ] ?: "normal"),
+            savedBracketSize = p[Keys.SAVED_BRACKET_SIZE] ?: 0,
+            savedBracketRound = (p[Keys.SAVED_BRACKET_ROUND] ?: 0).coerceAtLeast(0),
+            savedBracketChampion = p[Keys.SAVED_BRACKET_CHAMP] ?: false,
+            savedBracketDefeatedCsv = p[Keys.SAVED_BRACKET_DEFEATED] ?: "",
+            savedBracketMatchPending = p[Keys.SAVED_BRACKET_PENDING] ?: false
         )
     }
 
@@ -304,6 +325,16 @@ class SettingsStore(private val context: Context) {
             p[Keys.DECOR_ASHTRAY] = s.decorAshtray
             p[Keys.DECOR_MINI_FAN] = s.decorMiniFan
             p[Keys.TROPHIES_WON] = s.trophiesWon.coerceAtLeast(0)
+            p[Keys.CAMERA_SENSITIVITY] = s.cameraSensitivity.coerceIn(0.4f, 2.2f)
+            p[Keys.CAMERA_LOCK_ORBIT] = s.cameraLockOrbit
+            p[Keys.TTS_VOLUME] = s.ttsVolume.coerceIn(0f, 1f)
+            p[Keys.TTS_SPEECH_RATE] = s.ttsSpeechRate.coerceIn(0.6f, 1.4f)
+            p[Keys.COMMENTARY_FREQ] = s.commentaryFrequency.id
+            p[Keys.SAVED_BRACKET_SIZE] = s.savedBracketSize
+            p[Keys.SAVED_BRACKET_ROUND] = s.savedBracketRound.coerceAtLeast(0)
+            p[Keys.SAVED_BRACKET_CHAMP] = s.savedBracketChampion
+            p[Keys.SAVED_BRACKET_DEFEATED] = s.savedBracketDefeatedCsv
+            p[Keys.SAVED_BRACKET_PENDING] = s.savedBracketMatchPending
         }
     }
 

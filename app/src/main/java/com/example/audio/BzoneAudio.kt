@@ -8,6 +8,9 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import java.util.concurrent.atomic.AtomicInteger
 import com.example.core.model.PieceTheme
 import com.example.core.model.StageEnvironment
 import com.example.core.model.WeatherMode
@@ -21,6 +24,10 @@ import kotlin.math.sin
 class BzoneAudio(private val context: Context) {
 
     private val scope = CoroutineScope(Dispatchers.IO)
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private val ambientGen = AtomicInteger(0)
+    private var focusRequest: AudioFocusRequest? = null
+    @Volatile private var hasAudioFocus = false
     var masterVolume: Float = 0.8f
     var sfxVolume: Float = 0.9f
     var ambientVolume: Float = 0.35f
@@ -30,6 +37,57 @@ class BzoneAudio(private val context: Context) {
     @Volatile private var activeEnv: StageEnvironment = StageEnvironment.TOURNAMENT
     @Volatile private var activeWeather: WeatherMode = WeatherMode.CLEAR
     @Volatile private var venueAmbientEnabled: Boolean = true
+
+    private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { change ->
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                hasAudioFocus = false
+                updateAmbient(false)
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                hasAudioFocus = true
+            }
+        }
+    }
+
+    private fun requestFocusIfNeeded(): Boolean {
+        val am = audioManager ?: return true
+        return try {
+            val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val req = focusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_GAME)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build()
+                    )
+                    .setOnAudioFocusChangeListener(focusChangeListener)
+                    .build().also { focusRequest = it }
+                am.requestAudioFocus(req)
+            } else {
+                @Suppress("DEPRECATION")
+                am.requestAudioFocus(focusChangeListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            }
+            (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED).also { hasAudioFocus = it }
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    private fun abandonFocus() {
+        val am = audioManager ?: return
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                focusRequest?.let { am.abandonAudioFocusRequest(it) }
+            } else {
+                @Suppress("DEPRECATION")
+                am.abandonAudioFocus(focusChangeListener)
+            }
+        } catch (_: Exception) {
+        } finally {
+            hasAudioFocus = false
+        }
+    }
 
     fun playSelect() {
         if (muted) return
@@ -45,20 +103,27 @@ class BzoneAudio(private val context: Context) {
 
     fun updateAmbient(enabled: Boolean) {
         val vol = if (muted) 0f else (masterVolume * ambientVolume).coerceIn(0f, 1f)
+        val myGen: Int
         synchronized(this) {
             if (!enabled || vol < 0.03f) {
                 ambientRunning = false
+                ambientGen.incrementAndGet()
+                abandonFocus()
                 return
             }
             if (ambientRunning) return
             ambientRunning = true
+            myGen = ambientGen.incrementAndGet()
         }
+        requestFocusIfNeeded()
         scope.launch {
+            var track: AudioTrack? = null
             try {
                 val sampleRate = 16000
-                val chunkSamples = sampleRate * 2 // 2s seamless ambient slice
+                // 250ms chunks give fast mute/venue switching & clean fade without stutter
+                val chunkSamples = sampleRate / 4
                 val buf = ShortArray(chunkSamples)
-                val track = AudioTrack.Builder()
+                track = AudioTrack.Builder()
                     .setAudioAttributes(
                         AudioAttributes.Builder()
                             .setUsage(AudioAttributes.USAGE_GAME)
@@ -72,15 +137,16 @@ class BzoneAudio(private val context: Context) {
                             .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                             .build()
                     )
-                    .setBufferSizeInBytes(buf.size * 2)
+                    .setBufferSizeInBytes(maxOf(buf.size * 2, AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)))
                     .setTransferMode(AudioTrack.MODE_STREAM)
                     .build()
                 track.play()
                 var phase = 0.0
                 var lcg = 0x1A2B3C4DL
                 var lp = 0.0
-                while (ambientRunning) {
-                    val v = (masterVolume * ambientVolume).coerceIn(0f, 1f) * 900.0
+                var fade = 0.0
+                while (ambientRunning && ambientGen.get() == myGen) {
+                    val targetGain = if (muted) 0.0 else (masterVolume * ambientVolume).coerceIn(0f, 1f) * 860.0
                     val env = activeEnv
                     val weather = activeWeather
                     val useVenue = venueAmbientEnabled
@@ -101,6 +167,7 @@ class BzoneAudio(private val context: Context) {
                             env == StageEnvironment.POS_RONDA
                         )
                     for (i in buf.indices) {
+                        fade += (1.0 - fade) * 0.0005
                         val t = (phase + i) / sampleRate
                         val swell = 0.65 + 0.35 * sin(2.0 * PI * 0.12 * t)
                         var wave = (sin(2.0 * PI * baseHz * t) * 0.45 +
@@ -110,19 +177,29 @@ class BzoneAudio(private val context: Context) {
                             lcg = lcg * 6364136223846793005L + 1L
                             val white = (((lcg ushr 33).toInt() and 0xFFFF) / 32768.0) - 1.0
                             lp += (white - lp) * (if (wantRain) 0.18 else 0.045)
-                            if (wantRain) wave += lp * 0.95 + white * 0.14
-                            if (wantSurf) wave += lp * (0.55 + 0.45 * sin(2.0 * PI * 0.18 * t)) * 0.95
-                            if (wantCafeHum) wave += lp * (0.28 + 0.12 * sin(2.0 * PI * 0.65 * t))
+                            if (wantRain) wave += lp * 0.85 + white * 0.11
+                            if (wantSurf) wave += lp * (0.55 + 0.45 * sin(2.0 * PI * 0.18 * t)) * 0.85
+                            if (wantCafeHum) wave += lp * (0.24 + 0.10 * sin(2.0 * PI * 0.65 * t))
                         }
-                        buf[i] = (wave * v).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                        buf[i] = (wave * targetGain * fade)
+                            .toInt()
+                            .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                            .toShort()
                     }
                     phase += chunkSamples
+                    if (ambientGen.get() != myGen) break
                     track.write(buf, 0, buf.size)
                 }
-                track.stop()
-                track.release()
             } catch (_: Exception) {
-                ambientRunning = false
+                if (ambientGen.get() == myGen) ambientRunning = false
+            } finally {
+                try {
+                    track?.pause()
+                    track?.flush()
+                    track?.stop()
+                    track?.release()
+                } catch (_: Exception) {
+                }
             }
         }
     }

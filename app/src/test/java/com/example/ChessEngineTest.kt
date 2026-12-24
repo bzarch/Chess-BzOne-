@@ -18,6 +18,7 @@ import com.example.core.model.AiDifficulty
 import com.example.core.model.AiPersonality
 import com.example.audio.CommentaryEvent
 import com.example.audio.commentaryLineFor
+import com.example.audio.shouldSpeakEvent
 import com.example.core.model.BoardTheme
 import com.example.core.model.CharacterAccessory
 import com.example.core.model.CharacterEmote
@@ -26,7 +27,9 @@ import com.example.core.model.ChessMove
 import com.example.core.model.ChessPiece
 import com.example.core.model.CommanderSkin
 import com.example.core.model.CommentatorStyle
+import com.example.core.model.CommentaryFrequency
 import com.example.core.model.CrowdMode
+import com.example.core.model.PlayerSettings
 import com.example.core.model.GameMode
 import com.example.core.model.GameStatus
 import com.example.core.model.HairStyle
@@ -58,6 +61,7 @@ import com.example.renderer3d.StageEnvironments3D
 import com.example.storage.EloCalculator
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -826,5 +830,58 @@ class ChessEngineTest {
             val score = PositionEvaluator.evaluateSideToMove(st, PersonalityProfile.BZ_TITAN, EvalWeights.DEFAULT)
             assertTrue("Score should be finite for $mode", score in -50_000..50_000)
         }
+    }
+
+    @Test
+    fun commentaryV101_frequencyGatingAndSeedVariationWork() {
+        assertEquals(3, CommentaryFrequency.entries.size)
+        // MINIMAL only permits CHECK, CHECKMATE, DRAW
+        assertTrue(shouldSpeakEvent(CommentaryEvent.CHECK, CommentaryFrequency.MINIMAL))
+        assertTrue(shouldSpeakEvent(CommentaryEvent.CHECKMATE, CommentaryFrequency.MINIMAL))
+        assertTrue(shouldSpeakEvent(CommentaryEvent.DRAW, CommentaryFrequency.MINIMAL))
+        assertFalse(shouldSpeakEvent(CommentaryEvent.CAPTURE, CommentaryFrequency.MINIMAL))
+        assertFalse(shouldSpeakEvent(CommentaryEvent.DEVELOPMENT, CommentaryFrequency.MINIMAL))
+
+        // NORMAL skips CAPTURE and DEVELOPMENT
+        assertTrue(shouldSpeakEvent(CommentaryEvent.PROMOTION, CommentaryFrequency.NORMAL))
+        assertFalse(shouldSpeakEvent(CommentaryEvent.CAPTURE, CommentaryFrequency.NORMAL))
+        assertFalse(shouldSpeakEvent(CommentaryEvent.DEVELOPMENT, CommentaryFrequency.NORMAL))
+
+        // DETAIL allows all events
+        CommentaryEvent.entries.forEach { ev ->
+            assertTrue("DETAIL should speak $ev", shouldSpeakEvent(ev, CommentaryFrequency.DETAIL))
+        }
+
+        // Seed variation yields distinct natural ID lines for CHECK
+        val line0 = commentaryLineFor(CommentaryEvent.CHECK, CommentatorStyle.TONGKRONGAN, true, CommentaryFrequency.NORMAL, 0)
+        val line1 = commentaryLineFor(CommentaryEvent.CHECK, CommentatorStyle.TONGKRONGAN, true, CommentaryFrequency.NORMAL, 1)
+        assertNotNull(line0)
+        assertNotNull(line1)
+        assertTrue("Expected varied CHECK commentary lines across seeds", line0 != line1)
+
+        // OFF style always suppresses speech
+        assertTrue(commentaryLineFor(CommentaryEvent.CHECKMATE, CommentatorStyle.OFF, true, CommentaryFrequency.DETAIL, 0) == null)
+    }
+
+    @Test
+    fun playerSettingsV101_defaultsAndBracketRivalDiversity() {
+        val defaults = PlayerSettings()
+        assertTrue(defaults.cameraSensitivity in 0.4f..2.2f)
+        assertFalse(defaults.cameraLockOrbit)
+        assertTrue(defaults.ttsVolume in 0.0f..1.0f)
+        assertTrue(defaults.ttsSpeechRate in 0.6f..1.4f)
+        assertEquals(CommentaryFrequency.NORMAL, defaults.commentaryFrequency)
+        assertEquals(0, defaults.savedBracketSize)
+        assertEquals(0, defaults.savedBracketRound)
+        assertFalse(defaults.savedBracketChampion)
+        assertFalse(defaults.savedBracketMatchPending)
+
+        val rivals = com.example.ui.components.OFFLINE_BRACKET_RIVALS
+        assertTrue(rivals.size >= 15)
+        assertEquals(rivals.size, rivals.map { it.name }.toSet().size)
+        assertTrue(rivals.any { it.playerColor == PieceColor.WHITE })
+        assertTrue(rivals.any { it.playerColor == PieceColor.BLACK })
+        assertTrue(rivals.map { it.personality }.toSet().size >= 4)
+        assertTrue(rivals.map { it.venue }.toSet().size >= 6)
     }
 }

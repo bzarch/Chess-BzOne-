@@ -560,6 +560,17 @@ enum class CommentatorStyle(val id: String, val labelId: String, val labelEn: St
     }
 }
 
+enum class CommentaryFrequency(val id: String, val labelId: String, val labelEn: String) {
+    MINIMAL("minimal", "Minimal", "Minimal"),
+    NORMAL("normal", "Normal", "Normal"),
+    DETAIL("detail", "Detail", "Detailed");
+
+    companion object {
+        fun fromId(id: String): CommentaryFrequency =
+            entries.firstOrNull { it.id == id || it.name == id } ?: NORMAL
+    }
+}
+
 enum class StageEnvironment(
     val id: String,
     val titleId: String,
@@ -811,7 +822,18 @@ data class PlayerSettings(
     val decorEsTeh: Boolean = false,
     val decorAshtray: Boolean = false,
     val decorMiniFan: Boolean = false,
-    val trophiesWon: Int = 0
+    val trophiesWon: Int = 0,
+    // V10.1 Quality Overhaul: Camera Controls, Natural TTS Tuning & Persistent Bracket
+    val cameraSensitivity: Float = 1.0f,
+    val cameraLockOrbit: Boolean = false,
+    val ttsVolume: Float = 0.85f,
+    val ttsSpeechRate: Float = 0.94f,
+    val commentaryFrequency: CommentaryFrequency = CommentaryFrequency.NORMAL,
+    val savedBracketSize: Int = 0,
+    val savedBracketRound: Int = 0,
+    val savedBracketChampion: Boolean = false,
+    val savedBracketDefeatedCsv: String = "",
+    val savedBracketMatchPending: Boolean = false
 )
 
 data class AcademyLesson(

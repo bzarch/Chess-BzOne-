@@ -143,6 +143,8 @@ internal object StageScene3D {
         // Editable Prop 1: Dual Chess Clock
         if (settings.decorClock) {
             val clockX = halfW + 1.85f
+            ctx.setMaterial(8f, 0f, 0f)
+            ctx.draw(p.disc, clockX, -0.422f, 0f, 0.56f, 0.01f, 1.18f, visorDarkColor, 0.36f)
             ctx.setMaterial(44f, 0.2f, 0f)
             ctx.draw(p.box, clockX, -0.17f, 0f, 0.88f, 0.54f, 2.08f, tStyle.glClockRgb)
             ctx.draw(p.cylinder, clockX - 0.45f, -0.15f, -0.50f, 0.42f, 0.05f, 0.42f, clockFaceColor, rotZDeg = 90f)
@@ -181,6 +183,8 @@ internal object StageScene3D {
         if (settings.decorCoffeeSet) {
             val mugX = halfW + 1.85f
             val mugZ = halfH + 1.35f
+            ctx.setMaterial(8f, 0f, 0f)
+            ctx.draw(p.disc, mugX, -0.422f, mugZ, 0.66f, 0.01f, 0.66f, visorDarkColor, 0.34f)
             ctx.setMaterial(54f, 0.3f, 0f)
             ctx.draw(p.disc, mugX, -0.41f, mugZ, 0.56f, 0.04f, 0.56f, tStyle.glTrimRgb)
             ctx.draw(p.cylinder, mugX, -0.09f, mugZ, 0.56f, 0.62f, 0.56f, cupColor)
@@ -194,6 +198,8 @@ internal object StageScene3D {
         if (settings.decorTrophy) {
             val tx = -halfW - 1.95f
             val tz = -halfH - 1.35f
+            ctx.setMaterial(8f, 0f, 0f)
+            ctx.draw(p.disc, tx, -0.422f, tz, 0.68f, 0.01f, 0.68f, visorDarkColor, 0.36f)
             ctx.setMaterial(96f, 0.92f, 0f)
             ctx.draw(p.box, tx, -0.27f, tz, 0.92f, 0.32f, 0.92f, bannerDarkColor)
             ctx.draw(p.trophyCup, tx, -0.11f, tz, 1.05f, 1.38f, 1.05f, goldTrophyColor)
@@ -205,6 +211,8 @@ internal object StageScene3D {
         if (settings.decorLamp) {
             val lx = halfW + 1.95f
             val lz = -halfH - 1.30f
+            ctx.setMaterial(8f, 0f, 0f)
+            ctx.draw(p.disc, lx, -0.422f, lz, 0.52f, 0.01f, 0.52f, visorDarkColor, 0.36f)
             ctx.setMaterial(86f, 0.88f, 0f)
             ctx.draw(p.cylinder, lx, -0.34f, lz, 0.72f, 0.18f, 0.72f, brassColor)
             ctx.draw(p.cylinder, lx, 0.65f, lz, 0.12f, 1.85f, 0.12f, brassColor)
@@ -219,6 +227,8 @@ internal object StageScene3D {
         if (settings.decorPlants) {
             val px = -halfW - 1.90f
             val pz = halfH + 1.35f
+            ctx.setMaterial(8f, 0f, 0f)
+            ctx.draw(p.disc, px, -0.422f, pz, 0.62f, 0.01f, 0.62f, visorDarkColor, 0.36f)
             ctx.setMaterial(28f, 0.05f, 0f)
             ctx.draw(p.cylinder, px, -0.14f, pz, 0.84f, 0.56f, 0.84f, potColor)
             ctx.draw(p.cylinder, px, 0.16f, pz, 0.94f, 0.12f, 0.94f, potColor)
@@ -341,8 +351,8 @@ internal object StageScene3D {
         }
 
         // Ergonomic Swivel Tournament Chair
-        drawContourChair(ctx, p, rStyle.glChairRgb, chromeColor, rStyle.glSecondaryRgb) { m, lx, ly, lz, sx, sy, sz, rgb, rx ->
-            world(m, lx, ly, lz, sx, sy, sz, rgb, rotX = rx)
+        drawContourChair(ctx, p, rStyle.glChairRgb, chromeColor, rStyle.glSecondaryRgb) { m, lx, ly, lz, sx, sy, sz, rgb, rx, a ->
+            world(m, lx, ly, lz, sx, sy, sz, rgb, alpha = a, rotX = rx)
         }
 
         val breath = (sin(tSec * 2.1) * 0.06).toFloat()
@@ -509,8 +519,8 @@ internal object StageScene3D {
             ctx.draw(mesh, lx * dir, ly, seatZ + lz * dir, sx, sy, sz, rgb, alpha, facingYaw + rotY, rotX, rotZ)
         }
 
-        drawContourChair(ctx, p, cStyle.glChairRgb, brassColor, cStyle.glTrimRgb) { m, lx, ly, lz, sx, sy, sz, rgb, rx ->
-            world(m, lx, ly, lz, sx, sy, sz, rgb, rotX = rx)
+        drawContourChair(ctx, p, cStyle.glChairRgb, brassColor, cStyle.glTrimRgb) { m, lx, ly, lz, sx, sy, sz, rgb, rx, a ->
+            world(m, lx, ly, lz, sx, sy, sz, rgb, alpha = a, rotX = rx)
         }
 
         val breath = (sin(tSec * 1.9 + 1.2) * 0.055).toFloat()
@@ -727,28 +737,34 @@ internal object StageScene3D {
         leatherRgb: FloatArray,
         metalRgb: FloatArray,
         trimRgb: FloatArray,
-        world: (HdMesh, Float, Float, Float, Float, Float, Float, FloatArray, Float) -> Unit
+        world: (HdMesh, Float, Float, Float, Float, Float, Float, FloatArray, Float, Float) -> Unit
     ) {
         ctx.setMaterial(26f, 0.10f, 0f)
         // Contoured cushion seat
-        world(p.capsule, 0f, -2.05f, 0.05f, 2.75f, 0.42f, 2.40f, leatherRgb, 0f)
+        world(p.capsule, 0f, -2.05f, 0.05f, 2.75f, 0.42f, 2.40f, leatherRgb, 0f, 1f)
         // Tall curved gaming/tournament backrest
-        world(p.capsule, 0f, 0.0f, -1.12f, 2.65f, 3.85f, 0.46f, leatherRgb, -7f)
+        world(p.capsule, 0f, 0.0f, -1.12f, 2.65f, 3.85f, 0.46f, leatherRgb, -7f, 1f)
         // Headrest bolster
-        world(p.capsule, 0f, 1.82f, -1.26f, 1.85f, 0.68f, 0.52f, trimRgb, -7f)
+        world(p.capsule, 0f, 1.82f, -1.26f, 1.85f, 0.68f, 0.52f, trimRgb, -7f, 1f)
         // Side wing bolsters
-        world(p.capsule, -1.28f, -0.05f, -0.92f, 0.42f, 3.20f, 0.64f, leatherRgb, -7f)
-        world(p.capsule, 1.28f, -0.05f, -0.92f, 0.42f, 3.20f, 0.64f, leatherRgb, -7f)
+        world(p.capsule, -1.28f, -0.05f, -0.92f, 0.42f, 3.20f, 0.64f, leatherRgb, -7f, 1f)
+        world(p.capsule, 1.28f, -0.05f, -0.92f, 0.42f, 3.20f, 0.64f, leatherRgb, -7f, 1f)
         // Armrests
-        world(p.capsule, -1.42f, -1.16f, 0.10f, 0.30f, 0.24f, 1.95f, leatherRgb, 0f)
-        world(p.capsule, 1.42f, -1.16f, 0.10f, 0.30f, 0.24f, 1.95f, leatherRgb, 0f)
-        world(p.cylinder, -1.42f, -1.62f, -0.45f, 0.18f, 0.85f, 0.18f, metalRgb, 0f)
-        world(p.cylinder, 1.42f, -1.62f, -0.45f, 0.18f, 0.85f, 0.18f, metalRgb, 0f)
-        // Swivel pedestal star base
+        world(p.capsule, -1.42f, -1.16f, 0.10f, 0.30f, 0.24f, 1.95f, leatherRgb, 0f, 1f)
+        world(p.capsule, 1.42f, -1.16f, 0.10f, 0.30f, 0.24f, 1.95f, leatherRgb, 0f, 1f)
+        world(p.cylinder, -1.42f, -1.62f, -0.45f, 0.18f, 0.85f, 0.18f, metalRgb, 0f, 1f)
+        world(p.cylinder, 1.42f, -1.62f, -0.45f, 0.18f, 0.85f, 0.18f, metalRgb, 0f, 1f)
+        // Swivel pedestal star base + grounded caster wheels + soft floor contact shadow
         ctx.setMaterial(86f, 0.88f, 0f)
-        world(p.cylinder, 0f, -3.15f, -0.15f, 0.38f, 1.95f, 0.38f, metalRgb, 0f)
-        world(p.box, 0f, -4.10f, -0.15f, 2.85f, 0.16f, 0.24f, metalRgb, 0f)
-        world(p.box, 0f, -4.10f, -0.15f, 0.24f, 0.16f, 2.85f, metalRgb, 0f)
+        world(p.cylinder, 0f, -3.15f, -0.15f, 0.38f, 1.95f, 0.38f, metalRgb, 0f, 1f)
+        world(p.box, 0f, -4.10f, -0.15f, 2.85f, 0.16f, 0.24f, metalRgb, 0f, 1f)
+        world(p.box, 0f, -4.10f, -0.15f, 0.24f, 0.16f, 2.85f, metalRgb, 0f, 1f)
+        world(p.sphere, -1.35f, -4.24f, -0.15f, 0.22f, 0.22f, 0.22f, visorDarkColor, 0f, 1f)
+        world(p.sphere,  1.35f, -4.24f, -0.15f, 0.22f, 0.22f, 0.22f, visorDarkColor, 0f, 1f)
+        world(p.sphere, 0f, -4.24f, -1.50f, 0.22f, 0.22f, 0.22f, visorDarkColor, 0f, 1f)
+        world(p.sphere, 0f, -4.24f,  1.20f, 0.22f, 0.22f, 0.22f, visorDarkColor, 0f, 1f)
+        ctx.setMaterial(8f, 0f, 0f)
+        world(p.disc, 0f, -4.34f, -0.05f, 1.85f, 0.01f, 1.85f, visorDarkColor, 0f, 0.38f)
     }
 
     private fun drawArticulatedArmsAndProps(

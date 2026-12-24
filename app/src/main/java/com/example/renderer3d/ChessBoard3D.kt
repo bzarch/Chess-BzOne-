@@ -11,9 +11,11 @@ import android.graphics.Typeface
 import android.opengl.GLES20
 import android.opengl.GLUtils
 import android.opengl.Matrix
+import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.TextureView
+import android.view.VelocityTracker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -49,10 +51,13 @@ import com.example.renderer2d.pieceStyleFor
 import com.example.renderer2d.robotStyleFor
 import com.example.renderer2d.tableStyleFor
 import com.example.core.model.CommanderSkin
+import com.example.core.model.TimeOfDay
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.egl.EGLContext
@@ -62,6 +67,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -181,7 +187,7 @@ fun ChessBoard3D(
                 cameraController?.onFocusRobot = { view.focusRobot() }
                 cameraController?.onFocusCommander = { view.focusCommander() }
                 cameraController?.onFocusSide = { view.focusSide() }
-                cameraController?.onCaptureBitmap = { view.bitmap }
+                cameraController?.onCaptureBitmap = { view.captureBitmapGl() }
             }
         },
         update = { view ->
@@ -191,7 +197,7 @@ fun ChessBoard3D(
             cameraController?.onFocusRobot = { view.focusRobot() }
             cameraController?.onFocusCommander = { view.focusCommander() }
             cameraController?.onFocusSide = { view.focusSide() }
-            cameraController?.onCaptureBitmap = { view.bitmap }
+            cameraController?.onCaptureBitmap = { view.captureBitmapGl() }
             view.setLifecycleOwner(lifecycleOwner)
         }
     )
@@ -235,7 +241,14 @@ private class SceneStateHolder(
     @Volatile var robotSpeaking: Boolean = false,
     @Volatile var commanderSpeaking: Boolean = false,
     @Volatile var onFallback2D: (() -> Unit)? = null,
-    @Volatile var onSquareTap: ((Square) -> Unit)? = null
+    @Volatile var onSquareTap: ((Square) -> Unit)? = null,
+    @Volatile var camInitialized: Boolean = false,
+    @Volatile var camYaw: Float = 0f,
+    @Volatile var camPitch: Float = 36f,
+    @Volatile var camDistance: Float = 14.8f,
+    @Volatile var camLookX: Float = 0f,
+    @Volatile var camLookY: Float = 0f,
+    @Volatile var camLookZ: Float = 0f
 )
 
 /**
@@ -262,16 +275,40 @@ private class ChessTextureView(
         }
     }
 
+    private var activePointerId = MotionEvent.INVALID_POINTER_ID
     private var lastX = 0f
     private var lastY = 0f
     private var downX = 0f
     private var downY = 0f
     private var moved = false
+    private var velocityTracker: VelocityTracker? = null
+    private val density = context.resources.displayMetrics.density.coerceAtLeast(1f)
+    private val dragSlopPx = 8f * density
+    private var wasMultiTouch = false
+
     private val scaleDetector = ScaleGestureDetector(
         context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                wasMultiTouch = true
+                glThread?.enqueue { renderer.cancelFling() }
+                return true
+            }
             override fun onScale(detector: ScaleGestureDetector): Boolean {
-                renderer.zoomBy(detector.scaleFactor)
+                val factor = detector.scaleFactor.coerceIn(0.6f, 1.6f)
+                glThread?.enqueue { renderer.zoomBy(factor) }
+                return true
+            }
+        }
+    )
+
+    private val gestureDetector = GestureDetector(
+        context,
+        object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                if (!wasMultiTouch) {
+                    glThread?.enqueue { renderer.resetCamera(holder.flipped) }
+                }
                 return true
             }
         }
@@ -291,6 +328,8 @@ private class ChessTextureView(
     }
 
     override fun onDetachedFromWindow() {
+        velocityTracker?.recycle()
+        velocityTracker = null
         boundLifecycle?.removeObserver(lifecycleObserver)
         boundLifecycle = null
         stopThread()
@@ -383,31 +422,103 @@ private class ChessTextureView(
         glThread?.enqueue { renderer.focusSide() }
     }
 
+    fun captureBitmapGl(): Bitmap? {
+        val thread = glThread
+        if (thread != null && thread.isReadyForCapture()) {
+            val latch = CountDownLatch(1)
+            var result: Bitmap? = null
+            thread.enqueue {
+                result = try {
+                    renderer.captureCurrentFrameBitmap()
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    latch.countDown()
+                }
+            }
+            try {
+                latch.await(600L, TimeUnit.MILLISECONDS)
+            } catch (_: InterruptedException) {
+            }
+            if (result != null) return result
+        }
+        return if (isAvailable) bitmap else null
+    }
+
+    private fun sensitivityScale(): Float {
+        val userSens = (holder.settings?.cameraSensitivity ?: 1.0f).coerceIn(0.4f, 2.2f)
+        return 0.38f * userSens / density
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         scaleDetector.onTouchEvent(event)
+        gestureDetector.onTouchEvent(event)
+
+        val locked = holder.settings?.cameraLockOrbit == true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                velocityTracker?.clear() ?: run { velocityTracker = VelocityTracker.obtain() }
+                velocityTracker?.addMovement(event)
+                activePointerId = event.getPointerId(0)
                 lastX = event.x
                 lastY = event.y
                 downX = event.x
                 downY = event.y
                 moved = false
+                wasMultiTouch = false
+                glThread?.enqueue { renderer.cancelFling() }
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                wasMultiTouch = true
+                moved = true
+                glThread?.enqueue { renderer.cancelFling() }
             }
             MotionEvent.ACTION_MOVE -> {
-                if (event.pointerCount == 1 && !scaleDetector.isInProgress) {
-                    val dx = event.x - lastX
-                    val dy = event.y - lastY
-                    if (abs(event.x - downX) > 12f || abs(event.y - downY) > 12f) {
+                velocityTracker?.addMovement(event)
+                val idx = event.findPointerIndex(activePointerId)
+                if (idx >= 0 && event.pointerCount == 1 && !scaleDetector.isInProgress && !wasMultiTouch) {
+                    val curX = event.getX(idx)
+                    val curY = event.getY(idx)
+                    val dx = curX - lastX
+                    val dy = curY - lastY
+                    if (abs(curX - downX) > dragSlopPx || abs(curY - downY) > dragSlopPx) {
                         moved = true
                     }
-                    renderer.orbitBy(dx * 0.42f, dy * 0.32f)
-                    lastX = event.x
-                    lastY = event.y
+                    if (!locked) {
+                        val s = sensitivityScale()
+                        val dYaw = dx * s
+                        val dPitch = dy * s * 0.85f
+                        glThread?.enqueue { renderer.orbitBy(dYaw, dPitch) }
+                    }
+                    lastX = curX
+                    lastY = curY
                 }
             }
+            MotionEvent.ACTION_POINTER_UP -> {
+                val pointerIdx = event.actionIndex
+                val pointerId = event.getPointerId(pointerIdx)
+                if (pointerId == activePointerId) {
+                    val newIdx = if (pointerIdx == 0) 1 else 0
+                    if (newIdx < event.pointerCount) {
+                        activePointerId = event.getPointerId(newIdx)
+                        lastX = event.getX(newIdx)
+                        lastY = event.getY(newIdx)
+                    }
+                }
+                velocityTracker?.clear()
+            }
             MotionEvent.ACTION_UP -> {
-                if (!moved && !scaleDetector.isInProgress && holder.onSquareTap != null) {
+                velocityTracker?.addMovement(event)
+                if (moved && !locked && !wasMultiTouch && !scaleDetector.isInProgress) {
+                    velocityTracker?.computeCurrentVelocity(1000)
+                    val s = sensitivityScale()
+                    val vx = ((velocityTracker?.getXVelocity(activePointerId) ?: 0f) * s).coerceIn(-280f, 280f)
+                    val vy = ((velocityTracker?.getYVelocity(activePointerId) ?: 0f) * s * 0.7f).coerceIn(-180f, 180f)
+                    if (abs(vx) > 12f || abs(vy) > 12f) {
+                        glThread?.enqueue { renderer.addFlingVelocity(vx, vy) }
+                    }
+                } else if (!moved && !wasMultiTouch && !scaleDetector.isInProgress && holder.onSquareTap != null) {
                     val x = event.x
                     val y = event.y
                     val w = width.toFloat()
@@ -419,6 +530,13 @@ private class ChessTextureView(
                         }
                     }
                 }
+                activePointerId = MotionEvent.INVALID_POINTER_ID
+                velocityTracker?.clear()
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                activePointerId = MotionEvent.INVALID_POINTER_ID
+                velocityTracker?.clear()
+                glThread?.enqueue { renderer.cancelFling() }
             }
         }
         return true
@@ -447,6 +565,8 @@ private class GLRenderThread(
     fun enqueue(task: Runnable) {
         queue.offer(task)
     }
+
+    fun isReadyForCapture(): Boolean = isAlive && running && !paused
 
     fun onResize(w: Int, h: Int) {
         width = w
@@ -597,6 +717,10 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
     private var uTextureMode = 0
     private var uLightDir = 0
     private var uEyePos = 0
+    private var uKeyColor = 0
+    private var uFillColor = 0
+    private var uAmbientScale = 0
+    private var uNormInvSq = 0
 
     // V7.5 Procedural coordinate glyph texture shader
     private var texProgram = 0
@@ -665,20 +789,31 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
     private val coordColor = floatArrayOf(0.94f, 0.87f, 0.72f)
     private val tickColor = floatArrayOf(0.76f, 0.67f, 0.49f)
 
-    @Volatile private var yawDeg = 0f
-    @Volatile private var pitchDeg = 46f
-    @Volatile private var distance = 12.2f
-    @Volatile private var targetYawDeg = 0f
-    @Volatile private var targetPitchDeg = 46f
-    @Volatile private var targetDistance = 12.2f
-    @Volatile private var animatingCamera = false
+    private var yawDeg = 0f
+    private var pitchDeg = 46f
+    private var distance = 12.2f
+    private var lookX = 0f
+    private var lookY = 0f
+    private var lookZ = 0f
+    private var targetYawDeg = 0f
+    private var targetPitchDeg = 46f
+    private var targetDistance = 12.2f
+    private var targetLookX = 0f
+    private var targetLookY = 0f
+    private var targetLookZ = 0f
+    private var velYaw = 0f
+    private var velPitch = 0f
+    private var animatingCamera = false
     private var viewportAspect = 1f
+    private var viewportW = 1
+    private var viewportH = 1
     private var lastFrameNs = System.nanoTime()
 
     private lateinit var boxMesh: Mesh
     private lateinit var discMesh: Mesh
     private lateinit var ringMesh: Mesh
-    private lateinit var pieceMeshes: Map<PieceType, Mesh>
+    private val pieceMeshCache = mutableMapOf<PieceFamily, Map<PieceType, Mesh>>()
+    private var pieceBaseSegs = 16
 
     fun onSurfaceCreated() {
         applyClearColor(holder.isLightMode)
@@ -704,6 +839,10 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         uTextureMode = GLES20.glGetUniformLocation(program, "uTextureMode")
         uLightDir = GLES20.glGetUniformLocation(program, "uLightDir")
         uEyePos = GLES20.glGetUniformLocation(program, "uEyePos")
+        uKeyColor = GLES20.glGetUniformLocation(program, "uKeyColor")
+        uFillColor = GLES20.glGetUniformLocation(program, "uFillColor")
+        uAmbientScale = GLES20.glGetUniformLocation(program, "uAmbientScale")
+        uNormInvSq = GLES20.glGetUniformLocation(program, "uNormInvSq")
 
         // V7.5 textured quad shader for crisp 3D frame coordinates (A-H incl. C/F, 1-8)
         val tvs = compileShader(GLES20.GL_VERTEX_SHADER, TEX_VERTEX_SHADER)
@@ -755,46 +894,48 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         discMesh = MeshBuilder.createDisc(discSegs)
         ringMesh = MeshBuilder.createRing(discSegs, innerRadius = 0.72f, outerRadius = 1.0f)
         hdPrims = HdPrimitiveLibrary.build(highDetail = holder.quality != GraphicsQuality.LOW)
-        hdCtx = HdDrawContext(vpMat, aPos, aNorm, uMvp, uModel, uColor, uAlpha, uShininess, uMetallic, uTextureMode)
-        pieceMeshes = mapOf(
-            PieceType.PAWN to MeshBuilder.createLathe(
-                listOf(0.0f to 0.30f, 0.09f to 0.30f, 0.14f to 0.22f, 0.42f to 0.11f, 0.50f to 0.17f, 0.62f to 0.17f, 0.72f to 0.11f, 0.78f to 0.02f),
-                segs
-            ),
-            PieceType.ROOK to MeshBuilder.createLathe(
-                listOf(0.0f to 0.34f, 0.11f to 0.34f, 0.18f to 0.24f, 0.64f to 0.21f, 0.72f to 0.30f, 0.90f to 0.30f, 0.94f to 0.22f, 0.85f to 0.20f),
-                segs
-            ),
-            PieceType.KNIGHT to MeshBuilder.createKnight(segs),
-            PieceType.BISHOP to MeshBuilder.createLathe(
-                listOf(0.0f to 0.33f, 0.11f to 0.33f, 0.18f to 0.21f, 0.52f to 0.15f, 0.68f to 0.23f, 0.88f to 0.16f, 0.98f to 0.06f, 1.05f to 0.02f),
-                segs
-            ),
-            PieceType.QUEEN to MeshBuilder.createQueen(segs),
-            PieceType.KING to MeshBuilder.createKing(segs),
-            PieceType.ARCHBISHOP to MeshBuilder.createLathe(
-                listOf(0.0f to 0.35f, 0.11f to 0.35f, 0.18f to 0.22f, 0.60f to 0.16f, 0.76f to 0.26f, 0.96f to 0.14f, 1.14f to 0.04f),
-                segs
-            ),
-            PieceType.CHANCELLOR to MeshBuilder.createLathe(
-                listOf(0.0f to 0.36f, 0.12f to 0.36f, 0.20f to 0.25f, 0.68f to 0.22f, 0.80f to 0.31f, 1.02f to 0.28f, 1.12f to 0.08f),
-                segs
-            )
-        )
-        if (holder.autoOrbit) {
+        hdCtx = HdDrawContext(vpMat, aPos, aNorm, uMvp, uModel, uColor, uAlpha, uShininess, uMetallic, uTextureMode, uNormInvSq)
+        pieceBaseSegs = segs
+        pieceMeshCache.clear()
+        // Pre-build active piece family immediately so first frame has zero hitch
+        resolvePieceMeshes(holder.pieceTheme)
+        if (holder.camInitialized && !holder.autoOrbit) {
+            yawDeg = holder.camYaw
+            pitchDeg = holder.camPitch.coerceIn(12f, 88f)
+            distance = holder.camDistance.coerceIn(6.2f, 26.0f)
+            lookX = holder.camLookX
+            lookY = holder.camLookY
+            lookZ = holder.camLookZ
+        } else if (holder.autoOrbit) {
             yawDeg = 28f
             pitchDeg = 32f
             distance = if (holder.showTableAndRobot) 15.2f else 12.6f
+            lookX = 0f; lookY = 0f; lookZ = 0f
         } else {
             yawDeg = if (holder.flipped) 180f else 0f
             pitchDeg = if (holder.showTableAndRobot) 36f else 46f
             distance = if (holder.showTableAndRobot) 14.8f else 12.2f
+            lookX = 0f; lookY = 0f; lookZ = 0f
+            persistCameraState()
         }
         targetYawDeg = yawDeg
         targetPitchDeg = pitchDeg
         targetDistance = distance
+        targetLookX = lookX
+        targetLookY = lookY
+        targetLookZ = lookZ
         lastObservedHistorySize = holder.state.history.size
         lastFrameNs = System.nanoTime()
+    }
+
+    private fun persistCameraState() {
+        holder.camInitialized = true
+        holder.camYaw = yawDeg
+        holder.camPitch = pitchDeg
+        holder.camDistance = distance
+        holder.camLookX = lookX
+        holder.camLookY = lookY
+        holder.camLookZ = lookZ
     }
 
     private fun applyClearColor(isLightMode: Boolean) {
@@ -839,28 +980,72 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
     }
 
     fun onSurfaceChanged(width: Int, height: Int) {
-        GLES20.glViewport(0, 0, width, height)
-        viewportAspect = width.toFloat() / height.coerceAtLeast(1).toFloat()
+        viewportW = width.coerceAtLeast(1)
+        viewportH = height.coerceAtLeast(1)
+        GLES20.glViewport(0, 0, viewportW, viewportH)
+        viewportAspect = viewportW.toFloat() / viewportH.toFloat()
         // Slightly widen FOV on narrow portrait viewports so the full 8x8 frame stays unclipped
         val fov = if (viewportAspect < 1.0f) 46f else 42f
-        Matrix.perspectiveM(projMat, 0, fov, viewportAspect, 1.0f, 65f)
+        Matrix.perspectiveM(projMat, 0, fov, viewportAspect, 0.8f, 70f)
+    }
+
+    fun captureCurrentFrameBitmap(): Bitmap? {
+        val w = viewportW
+        val h = viewportH
+        if (w <= 1 || h <= 1) return null
+        val buf = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder())
+        GLES20.glFinish()
+        GLES20.glReadPixels(0, 0, w, h, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buf)
+        buf.rewind()
+        val raw = IntArray(w * h)
+        val flipped = IntArray(w * h)
+        buf.asIntBuffer().get(raw)
+        for (y in 0 until h) {
+            val srcRow = y * w
+            val dstRow = (h - 1 - y) * w
+            for (x in 0 until w) {
+                val p = raw[srcRow + x]
+                // GL RGBA (little-endian int: 0xAABBGGRR) -> Android ARGB (0xAARRGGBB)
+                val r = p and 0xFF
+                val g = (p shr 8) and 0xFF
+                val b = (p shr 16) and 0xFF
+                flipped[dstRow + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+            }
+        }
+        return Bitmap.createBitmap(flipped, w, h, Bitmap.Config.ARGB_8888)
     }
 
     fun orbitBy(dx: Float, dy: Float) {
         animatingCamera = false
+        velYaw = 0f
+        velPitch = 0f
         yawDeg += dx
-        pitchDeg = (pitchDeg + dy).coerceIn(14f, 84f)
+        pitchDeg = (pitchDeg + dy).coerceIn(12f, 88f)
         targetYawDeg = yawDeg
         targetPitchDeg = pitchDeg
+        persistCameraState()
+    }
+
+    fun addFlingVelocity(vx: Float, vy: Float) {
+        animatingCamera = false
+        velYaw = vx
+        velPitch = vy
+    }
+
+    fun cancelFling() {
+        velYaw = 0f
+        velPitch = 0f
     }
 
     fun zoomBy(scaleFactor: Float) {
         animatingCamera = false
-        distance = (distance / scaleFactor).coerceIn(6.8f, 24.0f)
+        distance = (distance / scaleFactor).coerceIn(6.2f, 26.0f)
         targetDistance = distance
+        persistCameraState()
     }
 
     fun resetCamera(flipped: Boolean) {
+        cancelFling()
         targetYawDeg = if (flipped) 180f else 0f
         targetPitchDeg = if (holder.showTableAndRobot) 36f else 46f
         targetDistance = if (holder.showTableAndRobot) {
@@ -868,11 +1053,15 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         } else {
             if (viewportAspect < 1.0f) 13.4f else 12.0f
         }
+        targetLookX = 0f
+        targetLookY = 0f
+        targetLookZ = 0f
         animatingCamera = true
     }
 
     fun setTopDown(topDown: Boolean) {
-        targetPitchDeg = if (topDown) 83f else if (holder.showTableAndRobot) 36f else 46f
+        cancelFling()
+        targetPitchDeg = if (topDown) 84f else if (holder.showTableAndRobot) 36f else 46f
         targetDistance = if (topDown) {
             if (viewportAspect < 1.0f) 13.6f else 12.4f
         } else {
@@ -882,38 +1071,59 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
                 if (viewportAspect < 1.0f) 13.4f else 12.0f
             }
         }
+        targetLookX = 0f
+        targetLookY = 0f
+        targetLookZ = 0f
         animatingCamera = true
     }
 
     fun setPitchPreset(degrees: Float) {
-        val clamped = degrees.coerceIn(18f, 88f)
+        cancelFling()
+        val clamped = degrees.coerceIn(12f, 88f)
         targetPitchDeg = clamped
         targetDistance = when {
             clamped >= 80f -> if (viewportAspect < 1.0f) 13.6f else 12.4f
             clamped <= 30f -> if (holder.showTableAndRobot) (if (viewportAspect < 1.0f) 16.5f else 15.2f) else 13.2f
             else -> if (holder.showTableAndRobot) (if (viewportAspect < 1.0f) 15.4f else 13.8f) else (if (viewportAspect < 1.0f) 13.4f else 12.0f)
         }
+        targetLookX = 0f
+        targetLookY = 0f
+        targetLookZ = 0f
         animatingCamera = true
     }
 
     fun focusRobot(flipped: Boolean) {
+        cancelFling()
+        val halfH = (holder.state.height - 1f) / 2f
         targetYawDeg = if (flipped) 188f else 8f
-        targetPitchDeg = 18f
-        targetDistance = if (viewportAspect < 1.0f) 16.2f else 14.8f
+        targetPitchDeg = 16f
+        targetDistance = if (viewportAspect < 1.0f) 10.6f else 9.2f
+        targetLookX = 0f
+        targetLookY = 1.45f
+        targetLookZ = if (flipped) (halfH + 3.6f) else -(halfH + 3.6f)
         animatingCamera = true
     }
 
     fun focusCommander(flipped: Boolean) {
-        targetYawDeg = if (flipped) 12f else 192f
-        targetPitchDeg = 18f
-        targetDistance = if (viewportAspect < 1.0f) 16.2f else 14.8f
+        cancelFling()
+        val halfH = (holder.state.height - 1f) / 2f
+        targetYawDeg = if (flipped) 10f else 190f
+        targetPitchDeg = 16f
+        targetDistance = if (viewportAspect < 1.0f) 10.6f else 9.2f
+        targetLookX = 0f
+        targetLookY = 1.45f
+        targetLookZ = if (flipped) -(halfH + 3.6f) else (halfH + 3.6f)
         animatingCamera = true
     }
 
     fun focusSide() {
+        cancelFling()
         targetYawDeg = 82f
         targetPitchDeg = 19f
-        targetDistance = if (viewportAspect < 1.0f) 21.0f else 17.5f
+        targetDistance = if (viewportAspect < 1.0f) 19.6f else 16.6f
+        targetLookX = 0f
+        targetLookY = 0.72f
+        targetLookZ = 0f
         animatingCamera = true
     }
 
@@ -950,6 +1160,13 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         return cachedPalette!!
     }
 
+    private fun resolvePieceMeshes(pieceTheme: PieceTheme): Map<PieceType, Mesh> {
+        val family = PieceFamily.of(pieceTheme)
+        return pieceMeshCache.getOrPut(family) {
+            MeshBuilder.buildPieceSet(family, pieceBaseSegs)
+        }
+    }
+
     private fun resolvePieceStyle(pieceTheme: PieceTheme, pal: BoardPalette): PieceStyle {
         if (cachedPieceTheme != pieceTheme || cachedPieceStyle == null) {
             cachedPieceTheme = pieceTheme
@@ -967,25 +1184,58 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         val pal = resolvePalette(holder.theme)
         val pStyle = resolvePieceStyle(holder.pieceTheme, pal)
 
-        if (holder.autoOrbit) {
+        val reduceAnim = holder.settings?.reduceAnimations == true
+        if (holder.autoOrbit && !reduceAnim) {
             yawDeg += dt * 7.5f
             targetYawDeg = yawDeg
-        } else if (gs.status is GameStatus.Checkmate) {
-            yawDeg += dt * 12f
+        } else if (abs(velYaw) > 0.5f || abs(velPitch) > 0.5f) {
+            yawDeg += velYaw * dt
+            pitchDeg = (pitchDeg + velPitch * dt).coerceIn(12f, 88f)
+            val decay = exp((-dt * 6.5f).toDouble()).toFloat()
+            velYaw *= decay
+            velPitch *= decay
+            if (abs(velYaw) <= 0.5f) velYaw = 0f
+            if (abs(velPitch) <= 0.5f) velPitch = 0f
             targetYawDeg = yawDeg
+            targetPitchDeg = pitchDeg
+            persistCameraState()
         } else if (animatingCamera) {
-            val k = (dt * 8.5f).coerceIn(0f, 1f)
-            var dYaw = (targetYawDeg - yawDeg) % 360f
-            if (dYaw > 180f) dYaw -= 360f
-            if (dYaw < -180f) dYaw += 360f
-            yawDeg += dYaw * k
-            pitchDeg += (targetPitchDeg - pitchDeg) * k
-            distance += (targetDistance - distance) * k
-            if (abs(dYaw) < 0.2f && abs(targetPitchDeg - pitchDeg) < 0.15f && abs(targetDistance - distance) < 0.03f) {
+            if (reduceAnim) {
                 yawDeg = targetYawDeg
                 pitchDeg = targetPitchDeg
                 distance = targetDistance
+                lookX = targetLookX
+                lookY = targetLookY
+                lookZ = targetLookZ
                 animatingCamera = false
+                persistCameraState()
+            } else {
+                val k = (1f - exp((-dt * 8.5f).toDouble()).toFloat()).coerceIn(0f, 1f)
+                var dYaw = (targetYawDeg - yawDeg) % 360f
+                if (dYaw > 180f) dYaw -= 360f
+                if (dYaw < -180f) dYaw += 360f
+                yawDeg += dYaw * k
+                pitchDeg += (targetPitchDeg - pitchDeg) * k
+                distance += (targetDistance - distance) * k
+                lookX += (targetLookX - lookX) * k
+                lookY += (targetLookY - lookY) * k
+                lookZ += (targetLookZ - lookZ) * k
+                if (abs(dYaw) < 0.2f &&
+                    abs(targetPitchDeg - pitchDeg) < 0.15f &&
+                    abs(targetDistance - distance) < 0.03f &&
+                    abs(targetLookX - lookX) < 0.02f &&
+                    abs(targetLookY - lookY) < 0.02f &&
+                    abs(targetLookZ - lookZ) < 0.02f
+                ) {
+                    yawDeg = targetYawDeg
+                    pitchDeg = targetPitchDeg
+                    distance = targetDistance
+                    lookX = targetLookX
+                    lookY = targetLookY
+                    lookZ = targetLookZ
+                    animatingCamera = false
+                }
+                persistCameraState()
             }
         }
 
@@ -1032,16 +1282,42 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
 
         val yawRad = yawDeg * PI / 180.0
         val pitchRad = pitchDeg * PI / 180.0
-        val eyeX = (distance * cos(pitchRad) * sin(yawRad)).toFloat()
-        val eyeY = (distance * sin(pitchRad)).toFloat()
-        val eyeZ = (distance * cos(pitchRad) * cos(yawRad)).toFloat()
+        val eyeX = lookX + (distance * cos(pitchRad) * sin(yawRad)).toFloat()
+        val eyeY = (lookY + (distance * sin(pitchRad)).toFloat()).coerceAtLeast(-2.8f)
+        val eyeZ = lookZ + (distance * cos(pitchRad) * cos(yawRad)).toFloat()
 
-        Matrix.setLookAtM(viewMat, 0, eyeX, eyeY, eyeZ, 0f, 0f, 0f, 0f, 1f, 0f)
+        Matrix.setLookAtM(viewMat, 0, eyeX, eyeY, eyeZ, lookX, lookY, lookZ, 0f, 1f, 0f)
         Matrix.multiplyMM(vpMat, 0, projMat, 0, viewMat, 0)
         Matrix.invertM(invVpMat, 0, vpMat, 0)
 
+        val tod = holder.settings?.timeOfDay ?: TimeOfDay.AUTO_VENUE
         GLES20.glUniform3f(uEyePos, eyeX, eyeY, eyeZ)
-        GLES20.glUniform3f(uLightDir, 0.45f, 0.85f, 0.55f)
+        when (tod) {
+            TimeOfDay.MORNING -> {
+                GLES20.glUniform3f(uLightDir, 0.58f, 0.72f, 0.42f)
+                GLES20.glUniform3f(uKeyColor, 1.0f, 0.96f, 0.88f)
+                GLES20.glUniform3f(uFillColor, 0.76f, 0.88f, 1.0f)
+                GLES20.glUniform1f(uAmbientScale, 1.08f)
+            }
+            TimeOfDay.SUNSET -> {
+                GLES20.glUniform3f(uLightDir, -0.72f, 0.44f, 0.52f)
+                GLES20.glUniform3f(uKeyColor, 1.0f, 0.74f, 0.48f)
+                GLES20.glUniform3f(uFillColor, 0.58f, 0.56f, 0.84f)
+                GLES20.glUniform1f(uAmbientScale, 0.92f)
+            }
+            TimeOfDay.NIGHT -> {
+                GLES20.glUniform3f(uLightDir, 0.28f, 0.90f, 0.34f)
+                GLES20.glUniform3f(uKeyColor, 0.78f, 0.88f, 1.0f)
+                GLES20.glUniform3f(uFillColor, 0.44f, 0.52f, 0.74f)
+                GLES20.glUniform1f(uAmbientScale, 0.78f)
+            }
+            TimeOfDay.AUTO_VENUE -> {
+                GLES20.glUniform3f(uLightDir, 0.45f, 0.85f, 0.55f)
+                GLES20.glUniform3f(uKeyColor, 1.0f, 0.96f, 0.89f)
+                GLES20.glUniform3f(uFillColor, 0.84f, 0.88f, 0.94f)
+                GLES20.glUniform1f(uAmbientScale, 1.0f)
+            }
+        }
         GLES20.glUniform1f(uShininess, pal.shininess)
         GLES20.glUniform1f(uMetallic, 0f)
         val texMode = when (pal.textureStyle) {
@@ -1057,7 +1333,7 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         val halfW = (bw - 1f) / 2f
         val halfH = (bh - 1f) / 2f
 
-        // 0. V10.0 HD 3D Venue / Weather / Time-of-Day + Table, Props, AI Robot, Commander & Spectators
+        // 0. V10.1 HD 3D Venue / Weather / Time-of-Day + Table, Props, AI Robot, Commander & Spectators
         if (holder.showTableAndRobot) {
             val st = holder.settings ?: defaultStageSettings
             val tStyle = resolveTableStyle(holder.tableTheme)
@@ -1071,6 +1347,11 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
             val moveWave = if (isMovingNow) sin(animT * PI).toFloat().coerceIn(0f, 1f) else 0f
             val robotReach = if (isMovingNow && lastMover == robotSide) moveWave else 0f
             val commanderReach = if (isMovingNow && lastMover == commanderSide) moveWave else 0f
+            val particleScale = when (holder.quality) {
+                GraphicsQuality.LOW -> 0.4f
+                GraphicsQuality.MEDIUM -> 0.75f
+                GraphicsQuality.HIGH -> 1.0f
+            }
             StageEnvironments3D.drawEnvironment(
                 ctx = hdCtx,
                 p = hdPrims,
@@ -1079,7 +1360,8 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
                 tStyle = tStyle,
                 nowNs = now,
                 weather = st.weatherMode,
-                timeOfDay = st.timeOfDay
+                timeOfDay = st.timeOfDay,
+                particleScale = particleScale
             )
             StageScene3D.drawTableAndProps(
                 ctx = hdCtx,
@@ -1267,6 +1549,7 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
 
         val shadows = holder.shadowsEnabled && holder.quality != GraphicsQuality.LOW
         val softDoubleShadow = shadows && holder.quality == GraphicsQuality.HIGH
+        val activeMeshes = resolvePieceMeshes(holder.pieceTheme)
         val viewerColor = holder.viewerColor
         for ((sq, piece) in gs.board) {
             if (visSquares != null && sq !in visSquares) continue
@@ -1286,7 +1569,7 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
             }
             val isDisguised = gs.mode == GameMode.MYSTERY_CHESS &&
                 piece.color != viewerColor && !piece.revealed
-            val mesh = pieceMeshes[if (isDisguised) PieceType.PAWN else piece.type] ?: continue
+            val mesh = activeMeshes[if (isDisguised) PieceType.PAWN else piece.type] ?: continue
             val color = when {
                 isDisguised -> mysteryColor
                 piece.color == PieceColor.WHITE -> pStyle.glWhiteRgb
@@ -1632,6 +1915,12 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
 
         GLES20.glUniformMatrix4fv(uMvp, 1, false, mvpMat, 0)
         GLES20.glUniformMatrix4fv(uModel, 1, false, modelMat, 0)
+        if (uNormInvSq >= 0) {
+            val ix = 1f / (sx * sx).coerceAtLeast(1e-4f)
+            val iy = 1f / (sy * sy).coerceAtLeast(1e-4f)
+            val iz = 1f / (sz * sz).coerceAtLeast(1e-4f)
+            GLES20.glUniform3f(uNormInvSq, ix, iy, iz)
+        }
         GLES20.glUniform3f(uColor, rgb[0], rgb[1], rgb[2])
         GLES20.glUniform1f(uAlpha, alpha)
 
@@ -1662,6 +1951,7 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
         private const val VERTEX_SHADER = """
             uniform mat4 uMvp;
             uniform mat4 uModel;
+            uniform vec3 uNormInvSq;
             attribute vec3 aPos;
             attribute vec3 aNorm;
             varying vec3 vNorm;
@@ -1669,7 +1959,7 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
             void main() {
                 vec4 world = uModel * vec4(aPos, 1.0);
                 vWorldPos = world.xyz;
-                vNorm = normalize(mat3(uModel) * aNorm);
+                vNorm = normalize(mat3(uModel) * (aNorm * uNormInvSq));
                 gl_Position = uMvp * vec4(aPos, 1.0);
             }
         """
@@ -1683,6 +1973,9 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
             uniform float uTextureMode;
             uniform vec3 uLightDir;
             uniform vec3 uEyePos;
+            uniform vec3 uKeyColor;
+            uniform vec3 uFillColor;
+            uniform float uAmbientScale;
             varying vec3 vNorm;
             varying vec3 vWorldPos;
             void main() {
@@ -1695,7 +1988,7 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
                 float diffFill = max(dot(N, Lfill), 0.0) * 0.28;
                 float spec = pow(max(dot(N, Hkey), 0.0), uShininess);
                 float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * (0.20 + uMetallic * 0.14);
-                float hemi = mix(0.24, 0.42, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+                float hemi = mix(0.24, 0.42, clamp(N.y * 0.5 + 0.5, 0.0, 1.0)) * uAmbientScale;
                 float grain = 0.0;
                 if (uTextureMode > 0.5 && uTextureMode < 1.5) {
                     grain = sin(vWorldPos.z * 24.0 + sin(vWorldPos.x * 5.0) * 1.6) * 0.036;
@@ -1710,10 +2003,8 @@ private class Chess3DRenderer(private val holder: SceneStateHolder) {
                 }
                 float topSheen = smoothstep(0.55, 1.0, N.y) * 0.04;
                 vec3 baseCol = clamp(uColor + vec3(grain + topSheen), 0.0, 1.0);
-                vec3 keyTint = vec3(1.0, 0.96, 0.89);
-                vec3 fillTint = vec3(0.84, 0.88, 0.94);
-                vec3 specTint = mix(vec3(0.98, 0.94, 0.86), baseCol * 1.12 + vec3(0.18), uMetallic * 0.65);
-                vec3 col = baseCol * (hemi + 0.66 * diffKey * keyTint + diffFill * fillTint) + specTint * (spec * (0.42 + uMetallic * 0.25) + rim);
+                vec3 specTint = mix(uKeyColor, baseCol * 1.12 + vec3(0.18), uMetallic * 0.65);
+                vec3 col = baseCol * (hemi + 0.66 * diffKey * uKeyColor + diffFill * uFillColor) + specTint * (spec * (0.42 + uMetallic * 0.25) + rim);
                 gl_FragColor = vec4(col, uAlpha);
             }
         """
@@ -1880,47 +2171,224 @@ private object MeshBuilder {
         }
     }
 
-    fun createKing(segments: Int = 14): Mesh {
+    private fun appendBoxRotated(
+        v: MutableList<Float>,
+        n: MutableList<Float>,
+        cx: Float, cy: Float, cz: Float,
+        sx: Float, sy: Float, sz: Float,
+        rotXDeg: Float = 0f,
+        rotYDeg: Float = 0f
+    ) {
+        val rx = rotXDeg * PI / 180.0
+        val ry = rotYDeg * PI / 180.0
+        val rxCos = cos(rx).toFloat(); val rxSin = sin(rx).toFloat()
+        val ryCos = cos(ry).toFloat(); val rySin = sin(ry).toFloat()
+        var i = 0
+        while (i < unitBoxVertices.size) {
+            val lx = unitBoxVertices[i] * sx
+            val ly = unitBoxVertices[i + 1] * sy
+            val lz = unitBoxVertices[i + 2] * sz
+            val x1 = lx
+            val y1 = ly * rxCos - lz * rxSin
+            val z1 = ly * rxSin + lz * rxCos
+            v.add(cx + x1 * ryCos + z1 * rySin)
+            v.add(cy + y1)
+            v.add(cz - x1 * rySin + z1 * ryCos)
+            val nx = unitBoxNormals[i]
+            val ny = unitBoxNormals[i + 1]
+            val nz = unitBoxNormals[i + 2]
+            val ny1 = ny * rxCos - nz * rxSin
+            val nz1 = ny * rxSin + nz * rxCos
+            n.add(nx * ryCos + nz1 * rySin)
+            n.add(ny1)
+            n.add(-nx * rySin + nz1 * ryCos)
+            i += 3
+        }
+    }
+
+    fun buildPieceSet(family: PieceFamily, baseSegs: Int): Map<PieceType, Mesh> {
+        val segs = when (family) {
+            PieceFamily.MODERN_CYBER -> 6 // crisp faceted architectural glass/holo look
+            PieceFamily.ROYAL_IMPERIAL -> baseSegs.coerceAtLeast(14)
+            PieceFamily.CLASSIC -> baseSegs
+        }
+        return mapOf(
+            PieceType.PAWN to createPawn(family, segs),
+            PieceType.ROOK to createRook(family, segs),
+            PieceType.KNIGHT to createKnight(family, segs),
+            PieceType.BISHOP to createBishop(family, segs),
+            PieceType.QUEEN to createQueen(family, segs),
+            PieceType.KING to createKing(family, segs),
+            PieceType.ARCHBISHOP to createArchbishop(family, segs),
+            PieceType.CHANCELLOR to createChancellor(family, segs)
+        )
+    }
+
+    fun createPawn(family: PieceFamily, segments: Int): Mesh {
+        val profile = when (family) {
+            PieceFamily.MODERN_CYBER -> listOf(
+                0.0f to 0.31f, 0.08f to 0.31f, 0.14f to 0.24f, 0.48f to 0.10f,
+                0.55f to 0.17f, 0.62f to 0.11f, 0.72f to 0.18f, 0.80f to 0.02f
+            )
+            PieceFamily.ROYAL_IMPERIAL -> listOf(
+                0.0f to 0.32f, 0.07f to 0.33f, 0.13f to 0.26f, 0.19f to 0.22f,
+                0.44f to 0.11f, 0.50f to 0.19f, 0.56f to 0.13f, 0.66f to 0.18f,
+                0.76f to 0.14f, 0.83f to 0.02f
+            )
+            PieceFamily.CLASSIC -> listOf(
+                0.0f to 0.30f, 0.08f to 0.30f, 0.13f to 0.25f, 0.18f to 0.20f,
+                0.43f to 0.11f, 0.49f to 0.18f, 0.54f to 0.12f, 0.63f to 0.17f,
+                0.72f to 0.13f, 0.78f to 0.02f
+            )
+        }
+        return createLathe(profile, segments)
+    }
+
+    fun createRook(family: PieceFamily, segments: Int): Mesh {
+        val heightScale = if (family == PieceFamily.ROYAL_IMPERIAL) 1.07f else 1.0f
         val (v, n) = buildLatheArrays(
-            listOf(0.0f to 0.38f, 0.12f to 0.38f, 0.22f to 0.24f, 0.72f to 0.18f, 0.86f to 0.28f, 1.04f to 0.24f, 1.15f to 0.16f, 1.24f to 0.08f),
+            listOf(
+                0.0f to 0.35f, 0.09f to 0.35f, 0.15f to 0.28f, 0.22f to 0.24f,
+                0.62f * heightScale to 0.19f, 0.69f * heightScale to 0.28f,
+                0.76f * heightScale to 0.31f, 0.88f * heightScale to 0.31f,
+                0.88f * heightScale to 0.21f, 0.80f * heightScale to 0.19f
+            ),
             segments
         )
-        appendBox(v, n, 0f, 1.38f, 0f, 0.08f, 0.30f, 0.08f)
-        appendBox(v, n, 0f, 1.42f, 0f, 0.22f, 0.075f, 0.08f)
+        // Distinct 6 crenelations (battlements) around the turret parapet
+        val merlonCount = if (family == PieceFamily.MODERN_CYBER) 4 else 6
+        val merlonW = if (family == PieceFamily.MODERN_CYBER) 0.14f else 0.11f
+        val merlonH = if (family == PieceFamily.ROYAL_IMPERIAL) 0.16f else 0.13f
+        val merlonY = 0.88f * heightScale + merlonH * 0.42f
+        for (i in 0 until merlonCount) {
+            val ang = 2.0 * PI * i / merlonCount.toDouble()
+            val deg = (i * 360.0 / merlonCount.toDouble()).toFloat()
+            val mx = (cos(ang) * 0.255).toFloat()
+            val mz = (sin(ang) * 0.255).toFloat()
+            appendBoxRotated(v, n, mx, merlonY, mz, merlonW, merlonH, 0.09f, rotYDeg = -deg + 90f)
+        }
         return toMesh(v.toFloatArray(), n.toFloatArray())
     }
 
-    fun createQueen(segments: Int = 14): Mesh {
+    fun createBishop(family: PieceFamily, segments: Int): Mesh {
+        val h = if (family == PieceFamily.ROYAL_IMPERIAL) 1.06f else 1.0f
         val (v, n) = buildLatheArrays(
             listOf(
-                0.0f to 0.36f, 0.12f to 0.36f, 0.21f to 0.23f,
-                0.66f to 0.16f, 0.78f to 0.27f, 0.88f to 0.24f,
-                1.00f to 0.31f, 1.06f to 0.22f, 1.15f to 0.12f, 1.21f to 0.04f
+                0.0f to 0.33f, 0.09f to 0.33f, 0.16f to 0.24f, 0.22f to 0.20f,
+                0.52f * h to 0.13f, 0.57f * h to 0.22f, 0.62f * h to 0.16f,
+                0.76f * h to 0.23f, 0.92f * h to 0.16f, 1.02f * h to 0.06f, 1.05f * h to 0.02f
+            ),
+            segments
+        )
+        // Mitre finial orb / diamond spire
+        val finialSize = if (family == PieceFamily.MODERN_CYBER) 0.075f else 0.09f
+        appendBoxRotated(v, n, 0f, 1.09f * h, 0f, finialSize, finialSize, finialSize, rotXDeg = 45f, rotYDeg = 45f)
+        // Subtle miter collar sash accent for classic/imperial recognition
+        if (family != PieceFamily.MODERN_CYBER) {
+            appendBoxRotated(v, n, 0.02f, 0.85f * h, 0.16f, 0.055f, 0.18f, 0.06f, rotXDeg = -28f)
+        }
+        return toMesh(v.toFloatArray(), n.toFloatArray())
+    }
+
+    fun createKing(family: PieceFamily = PieceFamily.CLASSIC, segments: Int = 14): Mesh {
+        val h = if (family == PieceFamily.ROYAL_IMPERIAL) 1.08f else 1.0f
+        val (v, n) = buildLatheArrays(
+            listOf(
+                0.0f to 0.38f, 0.10f to 0.38f, 0.17f to 0.30f, 0.24f to 0.24f,
+                0.72f * h to 0.16f, 0.78f * h to 0.27f, 0.85f * h to 0.20f,
+                0.98f * h to 0.28f, 1.10f * h to 0.24f, 1.19f * h to 0.14f, 1.24f * h to 0.06f
+            ),
+            segments
+        )
+        if (family == PieceFamily.MODERN_CYBER) {
+            // Sleek geometric spire finial for modern/holo/glass sets
+            appendBoxRotated(v, n, 0f, 1.38f * h, 0f, 0.09f, 0.32f, 0.09f, rotYDeg = 45f)
+            appendBoxRotated(v, n, 0f, 1.40f * h, 0f, 0.22f, 0.06f, 0.22f, rotYDeg = 45f)
+        } else {
+            // Classic imperial orb + crisp beveled cross
+            appendBox(v, n, 0f, 1.29f * h, 0f, 0.12f, 0.10f, 0.12f)
+            appendBox(v, n, 0f, 1.44f * h, 0f, 0.085f, 0.28f, 0.085f)
+            appendBox(v, n, 0f, 1.47f * h, 0f, 0.24f, 0.078f, 0.085f)
+        }
+        return toMesh(v.toFloatArray(), n.toFloatArray())
+    }
+
+    fun createQueen(family: PieceFamily = PieceFamily.CLASSIC, segments: Int = 14): Mesh {
+        val h = if (family == PieceFamily.ROYAL_IMPERIAL) 1.07f else 1.0f
+        val (v, n) = buildLatheArrays(
+            listOf(
+                0.0f to 0.36f, 0.10f to 0.36f, 0.17f to 0.28f, 0.24f to 0.22f,
+                0.66f * h to 0.15f, 0.72f * h to 0.25f, 0.78f * h to 0.19f,
+                0.96f * h to 0.31f, 1.04f * h to 0.22f, 1.14f * h to 0.12f, 1.20f * h to 0.04f
+            ),
+            segments
+        )
+        val spikes = if (family == PieceFamily.MODERN_CYBER) 6 else 8
+        for (i in 0 until spikes) {
+            val ang = 2.0 * PI * i / spikes.toDouble()
+            val fx = (cos(ang) * 0.275).toFloat()
+            val fz = (sin(ang) * 0.275).toFloat()
+            val deg = (i * 360.0 / spikes.toDouble()).toFloat()
+            appendBoxRotated(v, n, fx, 1.06f * h, fz, 0.058f, 0.13f, 0.058f, rotYDeg = -deg)
+            appendBox(v, n, fx * 1.04f, 1.15f * h, fz * 1.04f, 0.068f, 0.068f, 0.068f)
+        }
+        appendBoxRotated(v, n, 0f, 1.26f * h, 0f, 0.10f, 0.11f, 0.10f, rotXDeg = 45f, rotYDeg = 45f)
+        return toMesh(v.toFloatArray(), n.toFloatArray())
+    }
+
+    fun createKnight(family: PieceFamily = PieceFamily.CLASSIC, segments: Int = 12): Mesh {
+        val h = if (family == PieceFamily.ROYAL_IMPERIAL) 1.06f else 1.0f
+        val (v, n) = buildLatheArrays(
+            listOf(0f to 0.35f, 0.09f to 0.35f, 0.16f to 0.29f, 0.24f to 0.23f),
+            segments
+        )
+        // Sculpted layered horse-head silhouette: chest -> arched neck -> flared mane -> jaw -> tapered snout -> swept ears
+        appendBox(v, n, 0f, 0.38f * h, 0.05f, 0.30f, 0.34f, 0.34f, rotXDeg = -14f)
+        appendBox(v, n, 0f, 0.56f * h, 0.08f, 0.26f, 0.32f, 0.30f, rotXDeg = -22f)
+        appendBox(v, n, 0f, 0.72f * h, 0.02f, 0.24f, 0.28f, 0.28f, rotXDeg = 18f)
+        // Distinctive curved mane crest (swept fin for cyber, thick armor plates for imperial)
+        val maneW = if (family == PieceFamily.MODERN_CYBER) 0.08f else 0.13f
+        appendBox(v, n, 0f, 0.52f * h, 0.21f, maneW, 0.24f, 0.14f, rotXDeg = -10f)
+        appendBox(v, n, 0f, 0.72f * h, 0.18f, maneW, 0.26f, 0.14f, rotXDeg = 14f)
+        appendBox(v, n, 0f, 0.87f * h, 0.12f, maneW * 0.9f, 0.18f, 0.16f, rotXDeg = 32f)
+        // Head, cheekbones & tapered snout/muzzle
+        appendBox(v, n, 0f, 0.78f * h, -0.10f, 0.22f, 0.22f, 0.30f, rotXDeg = -14f)
+        appendBox(v, n, 0f, 0.71f * h, -0.25f, 0.16f, 0.16f, 0.22f, rotXDeg = -26f)
+        appendBox(v, n, 0f, 0.65f * h, -0.35f, 0.12f, 0.11f, 0.14f, rotXDeg = -32f)
+        // Sculpted alert twin ears
+        val earH = if (family == PieceFamily.ROYAL_IMPERIAL) 0.20f else 0.16f
+        appendBoxRotated(v, n, -0.08f, 0.94f * h, 0.03f, 0.055f, earH, 0.08f, rotXDeg = 14f, rotYDeg = -12f)
+        appendBoxRotated(v, n, 0.08f, 0.94f * h, 0.03f, 0.055f, earH, 0.08f, rotXDeg = 14f, rotYDeg = 12f)
+        return toMesh(v.toFloatArray(), n.toFloatArray())
+    }
+
+    fun createArchbishop(family: PieceFamily, segments: Int): Mesh {
+        val (v, n) = buildLatheArrays(
+            listOf(
+                0.0f to 0.35f, 0.10f to 0.35f, 0.18f to 0.23f, 0.56f to 0.16f,
+                0.68f to 0.26f, 0.88f to 0.18f, 1.04f to 0.10f, 1.12f to 0.03f
+            ),
+            segments
+        )
+        appendBoxRotated(v, n, 0f, 1.18f, 0f, 0.10f, 0.14f, 0.10f, rotYDeg = 45f)
+        appendBox(v, n, 0f, 0.82f, 0.16f, 0.07f, 0.24f, 0.12f, rotXDeg = -18f)
+        return toMesh(v.toFloatArray(), n.toFloatArray())
+    }
+
+    fun createChancellor(family: PieceFamily, segments: Int): Mesh {
+        val (v, n) = buildLatheArrays(
+            listOf(
+                0.0f to 0.36f, 0.11f to 0.36f, 0.19f to 0.25f, 0.64f to 0.21f,
+                0.76f to 0.31f, 0.94f to 0.30f, 0.94f to 0.20f, 0.86f to 0.18f
             ),
             segments
         )
         for (i in 0 until 6) {
             val ang = 2.0 * PI * i / 6.0
-            val fx = (cos(ang) * 0.27).toFloat()
-            val fz = (sin(ang) * 0.27).toFloat()
-            appendBox(v, n, fx, 1.09f, fz, 0.065f, 0.11f, 0.065f)
+            val deg = (i * 60.0).toFloat()
+            appendBoxRotated(v, n, (cos(ang) * 0.255).toFloat(), 1.02f, (sin(ang) * 0.255).toFloat(), 0.11f, 0.16f, 0.09f, rotYDeg = -deg + 90f)
         }
-        appendBox(v, n, 0f, 1.26f, 0f, 0.10f, 0.10f, 0.10f)
-        return toMesh(v.toFloatArray(), n.toFloatArray())
-    }
-
-    fun createKnight(segments: Int = 12): Mesh {
-        val (v, n) = buildLatheArrays(
-            listOf(0f to 0.35f, 0.10f to 0.35f, 0.18f to 0.28f, 0.26f to 0.22f),
-            segments
-        )
-        appendBox(v, n, 0f, 0.42f, 0.06f, 0.28f, 0.38f, 0.30f, rotXDeg = -18f)
-        appendBox(v, n, 0f, 0.66f, 0.04f, 0.24f, 0.32f, 0.26f, rotXDeg = 22f)
-        appendBox(v, n, 0f, 0.62f, 0.16f, 0.12f, 0.46f, 0.12f, rotXDeg = 14f)
-        appendBox(v, n, 0f, 0.78f, -0.11f, 0.22f, 0.20f, 0.34f, rotXDeg = -16f)
-        appendBox(v, n, 0f, 0.70f, -0.27f, 0.16f, 0.14f, 0.20f, rotXDeg = -28f)
-        appendBox(v, n, -0.075f, 0.94f, 0.05f, 0.055f, 0.16f, 0.075f, rotXDeg = 12f)
-        appendBox(v, n, 0.075f, 0.94f, 0.05f, 0.055f, 0.16f, 0.075f, rotXDeg = 12f)
+        appendBox(v, n, 0f, 1.08f, 0f, 0.12f, 0.20f, 0.12f)
         return toMesh(v.toFloatArray(), n.toFloatArray())
     }
 
@@ -1930,5 +2398,19 @@ private object MeshBuilder {
         val nb = ByteBuffer.allocateDirect(n.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
             .apply { put(n); position(0) }
         return Mesh(vb, nb, v.size / 3)
+    }
+}
+
+private enum class PieceFamily {
+    CLASSIC, MODERN_CYBER, ROYAL_IMPERIAL;
+    companion object {
+        fun of(theme: PieceTheme): PieceFamily = when (theme) {
+            PieceTheme.NEO_GLASS, PieceTheme.CYBER_HOLO, PieceTheme.EMERALD_GLASS,
+            PieceTheme.ARCTIC_ICE, PieceTheme.CRYSTAL -> MODERN_CYBER
+            PieceTheme.OBSIDIAN_METAL, PieceTheme.ROYAL_GOLD_SET,
+            PieceTheme.ROSE_GOLD, PieceTheme.OBSIDIAN_CRIMSON -> ROYAL_IMPERIAL
+            PieceTheme.CLASSIC_STAUNTON, PieceTheme.IVORY_EBONY,
+            PieceTheme.BRONZE_ANTIQUE -> CLASSIC
+        }
     }
 }

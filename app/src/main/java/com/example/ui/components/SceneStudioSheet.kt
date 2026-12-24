@@ -48,6 +48,7 @@ import com.example.core.model.CharacterEmote
 import com.example.core.model.CharacterGender
 import com.example.core.model.CommanderSkin
 import com.example.core.model.CommentatorStyle
+import com.example.core.model.CommentaryFrequency
 import com.example.core.model.CrowdMode
 import com.example.core.model.HairStyle
 import com.example.core.model.PlayerSettings
@@ -69,6 +70,8 @@ fun SceneStudioSheet(
     onTriggerHandshake: () -> Unit = {},
     onSpeak: (text: String, target: SpeakerTarget) -> Unit = { _, _ -> },
     onStopSpeech: () -> Unit = {},
+    ttsAvailable: Boolean = true,
+    ttsUnavailableReason: String? = null,
     onDismiss: () -> Unit
 ) {
     val s = LocalBzoneStrings.current
@@ -96,7 +99,7 @@ fun SceneStudioSheet(
             )
             Column {
                 Text(
-                    text = if (s.isIndonesian) "Studio 3D BZONE V10.0" else "BZONE V10.0 3D Studio",
+                    text = if (s.isIndonesian) "Studio 3D BZONE V10.1" else "BZONE V10.1 3D Studio",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -224,6 +227,33 @@ fun SceneStudioSheet(
                         )
                     }
                 }
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = if (s.isIndonesian) "Kontrol Kamera 3D" else "3D Camera Controls",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = GrandmasterAccent
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = if (s.isIndonesian) {
+                        "Sensitivitas Orbit: ${String.format("%.1fx", settings.cameraSensitivity)}"
+                    } else {
+                        "Orbit Sensitivity: ${String.format("%.1fx", settings.cameraSensitivity)}"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Slider(
+                    value = settings.cameraSensitivity.coerceIn(0.4f, 2.2f),
+                    onValueChange = { v -> onUpdateSettings { it.copy(cameraSensitivity = v.coerceIn(0.4f, 2.2f)) } },
+                    valueRange = 0.4f..2.2f,
+                    modifier = Modifier.testTag("camera_sensitivity_slider")
+                )
+                GlassToggle(
+                    label = if (s.isIndonesian) "Kunci Orbit Kamera" else "Lock Camera Orbit",
+                    checked = settings.cameraLockOrbit,
+                    onCheckedChange = { v -> onUpdateSettings { it.copy(cameraLockOrbit = v) } }
+                )
             }
 
             1 -> {
@@ -548,6 +578,61 @@ fun SceneStudioSheet(
                     onSelect = { i -> onUpdateSettings { it.copy(commentatorStyle = CommentatorStyle.entries[i]) } }
                 )
                 Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    if (s.isIndonesian) "Frekuensi Komentar" else "Commentary Frequency",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = GrandmasterAccent
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                GlassSegmentedControl(
+                    options = CommentaryFrequency.entries.map { if (s.isIndonesian) it.labelId else it.labelEn },
+                    selectedIndex = CommentaryFrequency.entries.indexOf(settings.commentaryFrequency).coerceAtLeast(0),
+                    onSelect = { i -> onUpdateSettings { it.copy(commentaryFrequency = CommentaryFrequency.entries[i]) } }
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = if (s.isIndonesian) {
+                        "Volume Suara TTS: ${(settings.ttsVolume * 100).toInt()}%"
+                    } else {
+                        "TTS Volume: ${(settings.ttsVolume * 100).toInt()}%"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Slider(
+                    value = settings.ttsVolume.coerceIn(0f, 1f),
+                    onValueChange = { v -> onUpdateSettings { it.copy(ttsVolume = v.coerceIn(0f, 1f)) } },
+                    valueRange = 0f..1f,
+                    modifier = Modifier.testTag("tts_volume_slider")
+                )
+                Text(
+                    text = if (s.isIndonesian) {
+                        "Kecepatan Bicara: ${String.format("%.2fx", settings.ttsSpeechRate)}"
+                    } else {
+                        "Speech Rate: ${String.format("%.2fx", settings.ttsSpeechRate)}"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Slider(
+                    value = settings.ttsSpeechRate.coerceIn(0.6f, 1.4f),
+                    onValueChange = { v -> onUpdateSettings { it.copy(ttsSpeechRate = v.coerceIn(0.6f, 1.4f)) } },
+                    valueRange = 0.6f..1.4f,
+                    modifier = Modifier.testTag("tts_rate_slider")
+                )
+                if (!ttsAvailable) {
+                    Text(
+                        text = if (s.isIndonesian) {
+                            "Catatan: TTS belum siap di perangkat ini (${ttsUnavailableReason ?: "data suara tidak tersedia"}). Balon teks tetap tampil."
+                        } else {
+                            "Note: TTS is unavailable on this device (${ttsUnavailableReason ?: "voice data missing"}). Speech bubbles stay active."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+                Spacer(modifier = Modifier.height(6.dp))
                 GlassSegmentedControl(
                     options = SpeakerTarget.entries.map { if (s.isIndonesian) it.labelId else it.labelEn },
                     selectedIndex = SpeakerTarget.entries.indexOf(speechTarget).coerceAtLeast(0),
@@ -593,6 +678,21 @@ fun SceneStudioSheet(
                         Icon(Icons.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(if (s.isIndonesian) "Ucapkan!" else "Speak!")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val testLine = if (s.isIndonesian) {
+                                "Tes suara komentator BZONE Chess. Skak, rokade, dan skakmat!"
+                            } else {
+                                "Testing BZONE Chess commentary voice. Check, castling, and checkmate!"
+                            }
+                            onSpeak(testLine, speechTarget)
+                        },
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("test_voice_button")
+                    ) {
+                        Text(if (s.isIndonesian) "Tes" else "Test")
                     }
                     OutlinedButton(
                         onClick = onStopSpeech,

@@ -132,7 +132,7 @@ fun SettingsScreen(
     ) {
         GlassNavigationBar(
             title = s.settingsTitle,
-            subtitle = "BZONE CHESS  •  V10.0",
+            subtitle = "BZONE CHESS  •  V10.1",
             onBack = onBack,
             backIcon = if (onBack != null) Icons.AutoMirrored.Rounded.ArrowBack else null
         )
@@ -145,9 +145,9 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 0. V10.0 SYSTEM & AI CORE
+            // 0. V10.1 SYSTEM & AI CORE
             LiquidGlassCard {
-                SectionHeader(if (s.isIndonesian) "BZONE V10.0 — Sistem & AI Core" else "BZONE V10.0 — System & AI Core", GrandmasterAccent)
+                SectionHeader(if (s.isIndonesian) "BZONE V10.1 — Sistem & AI Core" else "BZONE V10.1 — System & AI Core", GrandmasterAccent)
                 Spacer(modifier = Modifier.height(8.dp))
                 GlassToggle(
                     label = if (s.isIndonesian) "Mode Layar Penuh (Tutup Pinggir/Cutout)" else "True Fullscreen (Cover Cutout)",
@@ -618,7 +618,13 @@ fun SettingsScreen(
                 Text(s.quality, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(6.dp))
                 GlassSegmentedControl(
-                    options = GraphicsQuality.entries.map { it.title },
+                    options = GraphicsQuality.entries.map {
+                        when (it) {
+                            GraphicsQuality.LOW -> "Performance"
+                            GraphicsQuality.MEDIUM -> "Balanced"
+                            GraphicsQuality.HIGH -> "Ultra"
+                        }
+                    },
                     selectedIndex = settings.quality.ordinal,
                     onSelect = { idx -> onUpdate { it.copy(quality = GraphicsQuality.entries[idx]) } }
                 )
@@ -921,9 +927,9 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = if (s.isIndonesian) {
-                    "Preferensi grafis, skin papan, audio, dan bahasa akan dikembalikan ke bawaan V10.0. Progres & riwayat pertandingan tetap aman."
+                    "Preferensi grafis, skin papan, audio, dan bahasa akan dikembalikan ke bawaan V10.1. Progres & riwayat pertandingan tetap aman."
                 } else {
-                    "Graphics, board skins, audio, and language preferences will return to V10.0 defaults. Match history and profile progress stay safe."
+                    "Graphics, board skins, audio, and language preferences will return to V10.1 defaults. Match history and profile progress stay safe."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

@@ -357,9 +357,9 @@ fun PlayHubScreen(
                 showLocalTournament = false
                 onLaunchMode(
                     GameMode.STANDARD,
-                    PieceColor.WHITE,
+                    rival.playerColor,
                     rival.difficulty,
-                    AiPersonality.BALANCED,
+                    rival.personality,
                     300,
                     3,
                     0,
