@@ -458,8 +458,11 @@ internal object StageScene3D {
         // Curved sleek visor glass
         world(p.sphere, 0f, headY + 0.04f, headZ + 0.40f, if (isFemale) 0.98f else 1.06f, 0.54f, 0.56f, visorDarkColor, rotX = headPitch, rotY = headScanYaw)
         val eyeShift = (sin(tSec * if (isThinking) 4.4 else 1.2) * 0.08).toFloat()
-        world(p.sphere, -0.22f + eyeShift, headY + 0.05f, headZ + 0.64f, if (isFemale) 0.30f else 0.28f, if (isFemale) 0.16f else 0.14f, 0.14f, coreRgb, rotX = headPitch, rotY = headScanYaw)
-        world(p.sphere, 0.22f + eyeShift, headY + 0.05f, headZ + 0.64f, if (isFemale) 0.30f else 0.28f, if (isFemale) 0.16f else 0.14f, 0.14f, coreRgb, rotX = headPitch, rotY = headScanYaw)
+        val blinkPhase = ((tSec + 0.7) % 4.1)
+        val blinkScale = if (blinkPhase > 3.96) 0.16f else if (blinkPhase > 3.90) 0.45f else 1.0f
+        val eyeH = (if (isFemale) 0.16f else 0.14f) * blinkScale
+        world(p.sphere, -0.22f + eyeShift, headY + 0.05f, headZ + 0.64f, if (isFemale) 0.30f else 0.28f, eyeH, 0.14f, coreRgb, rotX = headPitch, rotY = headScanYaw)
+        world(p.sphere, 0.22f + eyeShift, headY + 0.05f, headZ + 0.64f, if (isFemale) 0.30f else 0.28f, eyeH, 0.14f, coreRgb, rotX = headPitch, rotY = headScanYaw)
         // Mouth LED bar reacting when speaking or shocked
         val mouthH = if (isShocked) 0.19f else if (isSpeaking) 0.08f + pulse * 0.08f else 0.05f
         world(p.capsule, 0f, headY - 0.22f, headZ + 0.54f, if (isFemale) 0.36f else 0.44f, mouthH, 0.12f, if (isShocked) emberColor else coreRgb, rotX = headPitch, rotY = headScanYaw, rotZ = 90f)
@@ -643,9 +646,11 @@ internal object StageScene3D {
             world(p.disc, 0f, headY + 0.44f, headZ + 0.46f, 0.56f, 0.06f, 0.36f, cStyle.glSecondaryRgb, rotX = 10f + headPitch, rotY = headYaw)
             world(p.sphere, 0f, headY + 0.62f, headZ + 0.58f, 0.18f, 0.18f, 0.10f, cStyle.glTrimRgb, rotX = headPitch, rotY = headYaw)
         }
-        // Sleek glowing tactical shades/visor
+        // Sleek glowing tactical shades/visor with subtle natural blink glint
+        val cmdBlinkPhase = ((tSec + 2.3) % 4.6)
+        val cmdGlintScale = if (cmdBlinkPhase > 4.46) 0.22f else 1.0f
         world(p.capsule, 0f, headY + 0.06f, headZ + 0.46f, if (isFemale) 0.84f else 0.92f, if (isFemale) 0.21f else 0.24f, 0.24f, visorDarkColor, rotX = headPitch, rotY = headYaw, rotZ = 90f)
-        world(p.capsule, 0f, headY + 0.06f, headZ + 0.56f, if (isFemale) 0.72f else 0.80f, 0.07f, 0.08f, cStyle.glVisorRgb, rotX = headPitch, rotY = headYaw, rotZ = 90f)
+        world(p.capsule, 0f, headY + 0.06f, headZ + 0.56f, if (isFemale) 0.72f else 0.80f, 0.07f * cmdGlintScale, 0.08f, cStyle.glVisorRgb, rotX = headPitch, rotY = headYaw, rotZ = 90f)
         // Animated talking or shocked mouth
         if (isSpeaking || isShocked) {
             val openH = if (isShocked) 0.22f else 0.08f + abs(sin(tSec * 14.0)).toFloat() * 0.09f
@@ -738,11 +743,12 @@ internal object StageScene3D {
                 }
             }
             RobotDesignFamily.SCHOLAR -> {
-                // Twin data-scroll cylinders & optical mono-lens rack
+                // Twin floating data-scroll cylinders & hovering analytical halo ring
+                val orbBob = (sin(tSec * 2.4) * 0.12).toFloat()
                 for (s in floatArrayOf(-1f, 1f)) {
-                    world(p.cylinder, s * 0.74f, torsoY + 0.56f, torsoZ - 0.64f, 0.28f, 1.05f, 0.28f, primaryRgb, 1f, 0f, 0f, -s * 16f)
+                    world(p.cylinder, s * 0.74f, torsoY + 0.56f + orbBob * s, torsoZ - 0.64f, 0.28f, 1.05f, 0.28f, primaryRgb, 1f, 0f, 0f, -s * 16f)
                 }
-                world(p.torus, 0f, torsoY + 0.96f, torsoZ - 0.62f, 1.10f, 0.10f, 1.10f, coreRgb, 0.7f, 0f, 0f, 0f)
+                world(p.torus, 0f, torsoY + 0.96f + orbBob, torsoZ - 0.62f, 1.18f, 0.10f, 1.18f, coreRgb, 0.78f, 0f, (tSec * 28.0).toFloat(), 0f)
             }
         }
     }
@@ -975,29 +981,13 @@ internal object StageScene3D {
                 world(p.disc, 0.06f, torsoY + liftY + 0.49f, torsoZ + cupZ + 0.12f, 0.20f, 0.02f, 0.20f, if (isTea) teaColor else coffeeColor, 1f, 0f, 0f, 0f)
                 drawRisingVaporLocal(p, 0.06f, torsoY + liftY + 0.56f, torsoZ + cupZ + 0.12f, tSec, steamColor, 0.58f, 4, world)
             }
-            CharacterEmote.SMOKE_CIGAR -> {
-                val puffCycle = (sin(tSec * 1.65) * 0.5 + 0.5).toFloat()
-                val liftY = 0.85f + puffCycle * 0.44f
-                world(p.capsule, 1.18f, torsoY + 0.22f, torsoZ + 0.42f, 0.44f, 1.10f, 0.44f, primaryRgb, 1f, -52f, 0f, -14f)
-                world(p.sphere, 0.94f, torsoY + 0.50f, torsoZ + 0.84f, 0.38f, 0.38f, 0.38f, jointRgb, 1f, 0f, 0f, 0f)
-                world(p.capsule, 0.50f, torsoY + liftY - 0.18f, torsoZ + 0.92f, 0.36f, 1.05f, 0.36f, primaryRgb, 1f, 18f, 0f, 46f)
-                world(p.sphere, 0.24f, torsoY + liftY + 0.12f, torsoZ + 0.96f, 0.32f, 0.28f, 0.32f, handRgb, 1f, 0f, 0f, 0f)
-                world(p.cylinder, 0.06f, torsoY + liftY + 0.18f, torsoZ + 1.24f, 0.11f, 0.62f, 0.11f, cigarBodyColor, 1f, 90f, 16f, 0f)
-                val emberGlow = 0.82f + 0.18f * puffCycle
-                world(p.sphere, 0.02f, torsoY + liftY + 0.18f, torsoZ + 1.56f, 0.13f, 0.13f, 0.13f, emberColor, emberGlow, 0f, 0f, 0f)
-                drawRisingVaporLocal(p, 0.02f, torsoY + liftY + 0.32f, torsoZ + 1.56f, tSec, smokeColor, 0.60f, 5, world, rings = true)
-            }
-            CharacterEmote.VAPE_PUFF -> {
-                val puffCycle = (sin(tSec * 1.45) * 0.5 + 0.5).toFloat()
-                val liftY = 0.82f + puffCycle * 0.48f
-                world(p.capsule, 1.18f, torsoY + 0.22f, torsoZ + 0.42f, 0.44f, 1.10f, 0.44f, primaryRgb, 1f, -52f, 0f, -14f)
-                world(p.capsule, 0.48f, torsoY + liftY - 0.18f, torsoZ + 0.92f, 0.36f, 1.05f, 0.36f, primaryRgb, 1f, 18f, 0f, 46f)
-                world(p.sphere, 0.22f, torsoY + liftY + 0.12f, torsoZ + 0.96f, 0.32f, 0.28f, 0.32f, handRgb, 1f, 0f, 0f, 0f)
-                // Sleek neon vape pod
-                world(p.box, 0.08f, torsoY + liftY + 0.20f, torsoZ + 1.06f, 0.16f, 0.42f, 0.14f, bannerDarkColor, 1f, 0f, 0f, 0f)
-                world(p.sphere, 0.08f, torsoY + liftY + 0.42f, torsoZ + 1.06f, 0.10f, 0.10f, 0.10f, cyanBladeColor, 0.95f, 0f, 0f, 0f)
-                // Thick billowing cyan-tinted cloud
-                drawRisingVaporLocal(p, 0.06f, torsoY + liftY + 0.44f, torsoZ + 1.16f, tSec, floatArrayOf(0.84f, 0.96f, 1.0f), 0.72f, 6, world, rings = true)
+            CharacterEmote.SMOKE_CIGAR, CharacterEmote.VAPE_PUFF -> {
+                // V13.0: Non-smoking neutral relaxed break pose (preserves enum compatibility safely)
+                val breathLean = (sin(tSec * 1.4) * 0.08).toFloat()
+                world(p.capsule, 1.18f, torsoY + 0.16f, torsoZ + 0.42f, 0.44f, 1.08f, 0.44f, primaryRgb, 1f, -42f, 0f, -14f)
+                world(p.sphere, 0.96f, torsoY + 0.44f + breathLean, torsoZ + 0.80f, 0.36f, 0.36f, 0.36f, jointRgb, 1f, 0f, 0f, 0f)
+                world(p.capsule, 0.62f, torsoY + 0.32f + breathLean, torsoZ + 0.92f, 0.36f, 0.96f, 0.36f, primaryRgb, 1f, 76f, -18f, 0f)
+                world(p.sphere, 0.38f, torsoY + 0.36f + breathLean, torsoZ + 1.24f, 0.32f, 0.28f, 0.34f, handRgb, 1f, 0f, 0f, 0f)
             }
             CharacterEmote.EAT_GORENGAN -> {
                 val chew = (sin(tSec * 2.6) * 0.5 + 0.5).toFloat()
@@ -1041,14 +1031,21 @@ internal object StageScene3D {
                 world(p.sphere, 1.72f + sin(tSec * 6.8).toFloat() * 0.28f, torsoY + 2.48f, torsoZ + 0.48f, 0.38f, 0.34f, 0.24f, handRgb, 1f, 0f, 0f, waveAng)
             }
             CharacterEmote.HANDSHAKE -> {
-                val shake = (sin(tSec * 8.2) * 0.24).toFloat()
-                val reachY = torsoY + 0.36f + shake * 0.5f
-                world(p.capsule, 0.96f, torsoY + 0.40f, torsoZ + 0.85f, 0.44f, 1.55f, 0.44f, primaryRgb, 1f, 76f, -14f, 0f)
-                world(p.sphere, 0.62f, reachY + 0.05f, torsoZ + 1.62f, 0.38f, 0.38f, 0.38f, jointRgb, 1f, 0f, 0f, 0f)
-                world(p.capsule, 0.24f, reachY + shake * 0.6f, torsoZ + 2.65f, 0.36f, 2.25f, 0.36f, primaryRgb, 1f, 88f, -10f, 0f)
-                world(p.sphere, 0.02f, reachY + shake, torsoZ + 3.85f, 0.44f, 0.34f, 0.54f, handRgb, 1f, 0f, 0f, 0f)
-                val ringScale = 0.55f + abs(sin(tSec * 6.0)).toFloat() * 0.42f
-                world(p.ring, 0.0f, reachY + shake, torsoZ + 4.05f, ringScale, 0.08f, ringScale, goldTrophyColor, 0.78f, 0f, 0f, 0f)
+                // V13.0: Grounded two-segment greeting arc with consistent palm target height & elbow hinge
+                val shake = (sin(tSec * 7.2) * 0.14).toFloat()
+                val shoulderY = torsoY + 0.62f
+                val elbowY = shoulderY - 0.18f + shake * 0.3f
+                val handY = shoulderY - 0.08f + shake
+                // Upper arm angled forward cleanly from right shoulder
+                world(p.capsule, 0.96f, (shoulderY + elbowY) * 0.5f, torsoZ + 0.72f, 0.40f, 1.32f, 0.40f, primaryRgb, 1f, 78f, -18f, 0f)
+                // Hinged elbow sphere (prevents joint seam gap)
+                world(p.sphere, 0.62f, elbowY, torsoZ + 1.34f, 0.36f, 0.36f, 0.36f, jointRgb, 1f, 0f, 0f, 0f)
+                // Forearm aligned toward center table edge
+                world(p.capsule, 0.32f, (elbowY + handY) * 0.5f, torsoZ + 2.02f, 0.34f, 1.48f, 0.34f, primaryRgb, 1f, 88f, -20f, 0f)
+                // Matched palm contact target
+                world(p.sphere, 0.06f, handY, torsoZ + 2.74f, 0.36f, 0.28f, 0.46f, handRgb, 1f, 0f, 0f, 0f)
+                val ringScale = 0.48f + abs(sin(tSec * 5.2)).toFloat() * 0.26f
+                world(p.ring, 0.06f, handY, torsoZ + 2.86f, ringScale, 0.06f, ringScale, goldTrophyColor, 0.70f, 90f, 0f, 0f)
             }
             CharacterEmote.THINKING -> {
                 world(p.capsule, 1.18f, torsoY + 0.26f, torsoZ + 0.42f, 0.44f, 1.10f, 0.44f, primaryRgb, 1f, -56f, 0f, -12f)

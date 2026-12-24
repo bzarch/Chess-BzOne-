@@ -137,6 +137,8 @@ class SettingsStore(private val context: Context) {
         val SAVED_BRACKET_PENDING = booleanPreferencesKey("saved_bracket_pending")
         val VOICE_PERSONA = stringPreferencesKey("voice_persona")
         val UI_VOL = floatPreferencesKey("ui_volume")
+        val STORY_COMPLETED = stringPreferencesKey("story_completed_csv")
+        val CHAR_BOND = stringPreferencesKey("character_bond_csv")
     }
 
     val settingsFlow: Flow<PlayerSettings> = context.dataStore.data.map { p ->
@@ -195,8 +197,8 @@ class SettingsStore(private val context: Context) {
             commanderGender = CharacterGender.fromId(p[Keys.COMMANDER_GENDER] ?: "male"),
             robotGender = CharacterGender.fromId(p[Keys.ROBOT_GENDER] ?: "male"),
             commanderSkin = CommanderSkin.entries.firstOrNull { it.id == p[Keys.COMMANDER_SKIN] } ?: CommanderSkin.ADMIRAL_CYAN,
-            commanderEmote = CharacterEmote.fromId(p[Keys.COMMANDER_EMOTE] ?: "coffee"),
-            robotEmote = CharacterEmote.fromId(p[Keys.ROBOT_EMOTE] ?: "idle"),
+            commanderEmote = CharacterEmote.fromId(p[Keys.COMMANDER_EMOTE] ?: "coffee").let { if (it == CharacterEmote.HANDSHAKE) CharacterEmote.IDLE else it },
+            robotEmote = CharacterEmote.fromId(p[Keys.ROBOT_EMOTE] ?: "idle").let { if (it == CharacterEmote.HANDSHAKE) CharacterEmote.IDLE else it },
             crowdMode = CrowdMode.fromId(p[Keys.CROWD_MODE] ?: "anomaly"),
             crowdCount = (p[Keys.CROWD_COUNT] ?: 14).coerceIn(0, 24),
             stageEnvironment = StageEnvironment.fromId(p[Keys.STAGE_ENV] ?: "tournament"),
@@ -238,7 +240,9 @@ class SettingsStore(private val context: Context) {
             savedBracketDefeatedCsv = p[Keys.SAVED_BRACKET_DEFEATED] ?: "",
             savedBracketMatchPending = p[Keys.SAVED_BRACKET_PENDING] ?: false,
             voicePersona = VoicePersona.fromId(p[Keys.VOICE_PERSONA] ?: "pro_calm"),
-            uiVolume = (p[Keys.UI_VOL] ?: 0.75f).coerceIn(0f, 1f)
+            uiVolume = (p[Keys.UI_VOL] ?: 0.75f).coerceIn(0f, 1f),
+            completedStoryChaptersCsv = p[Keys.STORY_COMPLETED] ?: "",
+            characterBondCsv = p[Keys.CHAR_BOND] ?: ""
         )
     }
 
@@ -298,8 +302,8 @@ class SettingsStore(private val context: Context) {
             p[Keys.COMMANDER_GENDER] = s.commanderGender.id
             p[Keys.ROBOT_GENDER] = s.robotGender.id
             p[Keys.COMMANDER_SKIN] = s.commanderSkin.id
-            p[Keys.COMMANDER_EMOTE] = s.commanderEmote.id
-            p[Keys.ROBOT_EMOTE] = s.robotEmote.id
+            p[Keys.COMMANDER_EMOTE] = if (s.commanderEmote == CharacterEmote.HANDSHAKE) CharacterEmote.IDLE.id else s.commanderEmote.id
+            p[Keys.ROBOT_EMOTE] = if (s.robotEmote == CharacterEmote.HANDSHAKE) CharacterEmote.IDLE.id else s.robotEmote.id
             p[Keys.CROWD_MODE] = s.crowdMode.id
             p[Keys.CROWD_COUNT] = s.crowdCount.coerceIn(0, 24)
             p[Keys.STAGE_ENV] = s.stageEnvironment.id
@@ -342,6 +346,8 @@ class SettingsStore(private val context: Context) {
             p[Keys.SAVED_BRACKET_PENDING] = s.savedBracketMatchPending
             p[Keys.VOICE_PERSONA] = s.voicePersona.id
             p[Keys.UI_VOL] = s.uiVolume.coerceIn(0f, 1f)
+            p[Keys.STORY_COMPLETED] = s.completedStoryChaptersCsv
+            p[Keys.CHAR_BOND] = s.characterBondCsv
         }
     }
 

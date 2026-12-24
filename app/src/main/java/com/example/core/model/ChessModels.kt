@@ -656,13 +656,114 @@ enum class StageEnvironment(
     AKIHABARA_STREET("akihabara", "Kota Anime", "Anime Street", "Jalan malam Jepang penuh papan neon & lentera", "Glowing Tokyo anime street & lantern arcade"),
     KUIL_SHIBUYA("kuil_shibuya", "Kuil Sakura", "Sakura Shrine", "Tangga kuil Jepang, lentera batu & guguran sakura", "Japanese hillside shrine framed by lanterns & sakura"),
     DUNGEON_ANIME("dungeon_anime", "Istana Isekai", "Crystal Hall", "Pilar kristal magis & lingkaran sihir bercahaya", "Arcane crystal pillars & glowing rune circle"),
-    ISTANA_EMAS("istana_emas", "Istana Emas", "Royal Palace", "Pilar marmer megah, karpet merah & kilau emas", "Marble columns, crimson carpet & royal gold");
+    ISTANA_EMAS("istana_emas", "Istana Emas", "Royal Palace", "Pilar marmer megah, karpet merah & kilau emas", "Marble columns, crimson carpet & royal gold"),
+    // V13.0 World Theme Collection (16 -> 30 Environments)
+    KERATON_JAWA("keraton_jawa", "Keraton Jawa", "Javanese Palace", "Pendopo joglo ukir, lampu minyak & nuansa kerajaan Jawa", "Carved joglo pavilion, warm lamps & royal Javanese hall"),
+    CANDI_PRAMBANAN("candi_prambanan", "Candi Prambanan", "Prambanan", "Menara candi Hindu menjulang tinggi di bawah langit senja", "Towering volcanic temple spires framed by sunset mist"),
+    BALI_TEMPLE("bali_temple", "Pura Bali", "Bali Temple", "Gapura candi bentar, payung upacara & kolam teratai", "Split Balinese stone gate, ceremonial umbrellas & lotus pool"),
+    HUTAN_TROPIS("hutan_tropis", "Hutan Tropis", "Tropical Jungle", "Pohon hujan rindang, pakis hijau & kabut cahaya matahari", "Lush rainforest canopy, giant ferns & golden sunbeams"),
+    MOUNT_FUJI("mount_fuji", "Gunung Fuji", "Mount Fuji", "Siluet puncak bersalju Gunung Fuji, danau tenang & sakura", "Snow-capped Mount Fuji, mirror lake & cherry blossoms"),
+    BAMBOO_FOREST("bamboo_forest", "Hutan Bambu", "Bamboo Forest", "Rimbunan bambu Arashiyama tinggi & jalur lentera batu", "Tall Arashiyama bamboo grove with stone lantern path"),
+    MEDIEVAL_CASTLE("medieval_castle", "Kastil Abad Pertengahan", "Medieval Castle", "Menara benteng batu, obor menyala & panji kerajaan", "Stone fortress battlements, blazing torches & royal banners"),
+    GOTHIC_CATHEDRAL("gothic_cathedral", "Katedral Gotik", "Gothic Cathedral", "Pilar katedral tinggi, jendela kaca patri & cahaya dramatis", "Soaring gothic arches, stained glass rose window & candlelight"),
+    SNOWY_VILLAGE("snowy_village", "Desa Salju", "Snowy Village", "Kabin kayu hangat, pohon cemara bersalju & lentera musim dingin", "Cozy alpine cabins, snowy pines & glowing winter lanterns"),
+    NEW_YORK_SKYLINE("new_york_skyline", "Skyline New York", "NY Skyline", "Menara pencakar langit Manhattan & lampu kota di atas jembatan", "Illuminated Manhattan skyscrapers & twilight skyline deck"),
+    DUBAI_LUXURY("dubai_luxury", "Dubai Mewah", "Dubai Luxury", "Lounge menara emas, gedung futuristik & pemandangan gurun malam", "Golden sky-lounge overlooking futuristic illuminated towers"),
+    ATLANTIS("atlantis", "Atlantis Bawah Laut", "Atlantis", "Kubah karang biru, pilar kuno tenggelam & cahaya samudra", "Sunken marble temple ruins with shimmering ocean light"),
+    SPACE_STATION("space_station", "Stasiun Luar Angkasa", "Space Station", "Dek observasi orbit, bumi biru & cincin bintang neon", "Orbital observation deck overlooking a glowing blue planet"),
+    DRAGON_KINGDOM("dragon_kingdom", "Kerajaan Naga", "Dragon Kingdom", "Kastil obsidian vulkanik, sungai lava & pilar api emas", "Volcanic obsidian citadel with glowing magma rings"),
+    // V13.1 Indonesia Lifestyle & Hangout Collection (30 -> 48 Environments)
+    ANGKRINGAN_MALAM("angkringan_malam", "Angkringan Malam", "Night Angkringan", "Gerobak kayu berterpal, tikar lesehan, termos panas & motor terparkir", "Classic Javanese street cart, tarp roof, floor mat & parked scooter"),
+    CAFE_INDUSTRIAL("cafe_industrial", "Cafe Industrial", "Industrial Café", "Dinding beton ekspos, baja hitam, kipas gantung berputar & lampu edison", "Exposed concrete, black steel beams, spinning ceiling fan & warm bulbs"),
+    TERAS_RUMAH("teras_rumah", "Teras Rumah", "Home Terrace", "Teras rumah warga dengan kursi plastik warna-warni, pot tanaman & motor", "Cozy Indonesian home porch with colorful plastic chairs & potted plants"),
+    GAZEBO_SAWAH("gazebo_sawah", "Gazebo Sawah", "Ricefield Gazebo", "Saung bambu terbuka di tengah sawah hijau dengan angin sepoi-sepoi", "Open bamboo pavilion overlooking lush swaying green rice paddies"),
+    FOOD_COURT_MALAM("food_court_malam", "Food Court Malam", "Night Food Court", "Deretan stan kuliner terang, awning warna-warni & meja makan ramai", "Vibrant night street-food stalls with striped awnings & glowing menus"),
+    BASECAMP_KOMUNITAS("basecamp_komunitas", "Basecamp Anak Muda", "Youth Basecamp", "Ruang kumpul komunitas dengan kipas dinding, lampu hangat & rak helm", "Casual youth hangout basecamp with spinning fan, sofa & warm lights"),
+    JALAN_KAMPUNG("jalan_kampung", "Jalan Kampung Sore", "Village Lane", "Jalan aspal kecil sore hari, rumah warga beratap genteng & tiang listrik", "Warm afternoon village road lined with tiled homes & utility poles"),
+    GANG_KAMPUNG("gang_kampung", "Gang Kecil Kampung", "Neighborhood Alley", "Gang sempit autentik dengan cat dinding pastel, pot bunga & sepeda", "Authentic narrow alley with pastel walls, flower pots & parked bicycle"),
+    SAWAH_PAGI("sawah_pagi", "Pagi di Sawah", "Morning Ricefield", "Persawahan hijau bertingkat berkabut tipis & gubuk petani hangat", "Terraced morning rice fields, distant misty hills & farmer hut"),
+    JEMBATAN_DESA("jembatan_desa", "Jembatan Desa", "Village Bridge", "Jembatan kayu/bambu di atas sungai desa jernih & rumpun bambu", "Wooden bamboo bridge crossing a gentle shimmering village river"),
+    BALAI_DESA("balai_desa", "Balai Desa", "Village Hall", "Pendopo balai desa sederhana, papan pengumuman & bendera Merah Putih", "Community village pavilion with notice board & Merah Putih flag"),
+    MALANG_MALAM("malang_malam", "Malang Malam Hari", "Malang Night", "Trotoar kota sejuk, pohon trembesi berlampu hangat & lalu lintas malam", "Cool highland city street with lit trees, shophouses & passing lights"),
+    ALUN_ALUN_KOTA("alun_alun_kota", "Alun-Alun Kota", "Town Square", "Lampu bulat taman, jalur paving rapi, rumput hijau & menara kota", "Classic Indonesian town square with globe lamps & paved plaza"),
+    PASAR_MALAM("pasar_malam", "Pasar Malam", "Night Market", "Tenda warna-warni, deretan bohlam & bianglala bercahaya berputar", "Festive night market stalls with bulb garlands & glowing Ferris wheel"),
+    PASAR_TRADISIONAL("pasar_tradisional", "Pasar Tradisional", "Traditional Market", "Lorong kios berkanopi terpal, peti sayur segar & lampu neon hangat", "Bustling covered market alley with colorful crates & hanging lamps"),
+    STASIUN_KERETA("stasiun_kereta", "Stasiun Kereta", "Train Station", "Peron modern beratap baja, papan jadwal LED & kereta melintas pelan", "Modern commuter platform with LED board & passing train lights"),
+    PASAR_TAKJIL("pasar_takjil", "Pasar Takjil Ramadan", "Ramadan Takjil", "Suasana ngabuburit sore, tenda takjil cerah & lentera sabit hangat", "Golden-hour Ramadan snack bazaar with crescent lanterns & bright tents"),
+    MALAM_TAKBIRAN("malam_takbiran", "Malam Takbiran", "Eid Eve Village", "Kampung tenang menjelang Lebaran dengan obor bambu & gapura ketupat", "Calm Eid eve neighborhood lit by bamboo torches & glowing ketupat arch");
 
     companion object {
         fun fromId(id: String): StageEnvironment =
             entries.firstOrNull { it.id == id || it.name == id } ?: TOURNAMENT
     }
 }
+
+enum class VenueCategory(val id: String, val labelId: String, val labelEn: String) {
+    ALL("all", "Semua", "All"),
+    HANGOUT("hangout", "Nongkrong", "Hangout"),
+    KAMPUNG("kampung", "Kampung", "Village"),
+    CITY_ID("city_id", "Kota Indo", "Indo City"),
+    FESTIVAL_ID("festival_id", "Ramadan & Spesial", "Festive"),
+    WORLD("world", "Dunia & Budaya", "World"),
+    FANTASY("fantasy", "Fantasi & Sci-Fi", "Fantasy")
+}
+
+val StageEnvironment.category: VenueCategory
+    get() = when (this) {
+        StageEnvironment.TONGKRONGAN,
+        StageEnvironment.WARKOP_INDO,
+        StageEnvironment.CAFE_KOPI,
+        StageEnvironment.ANGKRINGAN_MALAM,
+        StageEnvironment.CAFE_INDUSTRIAL,
+        StageEnvironment.TERAS_RUMAH,
+        StageEnvironment.GAZEBO_SAWAH,
+        StageEnvironment.FOOD_COURT_MALAM,
+        StageEnvironment.BASECAMP_KOMUNITAS,
+        StageEnvironment.ROOFTOP_MALAM -> VenueCategory.HANGOUT
+
+        StageEnvironment.POS_RONDA,
+        StageEnvironment.RUMAH,
+        StageEnvironment.JALAN_KAMPUNG,
+        StageEnvironment.GANG_KAMPUNG,
+        StageEnvironment.SAWAH_PAGI,
+        StageEnvironment.JEMBATAN_DESA,
+        StageEnvironment.BALAI_DESA,
+        StageEnvironment.HUTAN_TROPIS -> VenueCategory.KAMPUNG
+
+        StageEnvironment.MALANG_MALAM,
+        StageEnvironment.ALUN_ALUN_KOTA,
+        StageEnvironment.PASAR_MALAM,
+        StageEnvironment.PASAR_TRADISIONAL,
+        StageEnvironment.STASIUN_KERETA,
+        StageEnvironment.TAMAN_KOTA,
+        StageEnvironment.TOURNAMENT -> VenueCategory.CITY_ID
+
+        StageEnvironment.PASAR_TAKJIL,
+        StageEnvironment.MALAM_TAKBIRAN,
+        StageEnvironment.PANTAI_SUNSET -> VenueCategory.FESTIVAL_ID
+
+        StageEnvironment.CANDI_BOROBUDUR,
+        StageEnvironment.CANDI_PRAMBANAN,
+        StageEnvironment.KERATON_JAWA,
+        StageEnvironment.BALI_TEMPLE,
+        StageEnvironment.DOJO_JEPANG,
+        StageEnvironment.AKIHABARA_STREET,
+        StageEnvironment.KUIL_SHIBUYA,
+        StageEnvironment.MOUNT_FUJI,
+        StageEnvironment.BAMBOO_FOREST,
+        StageEnvironment.MEDIEVAL_CASTLE,
+        StageEnvironment.GOTHIC_CATHEDRAL,
+        StageEnvironment.SNOWY_VILLAGE,
+        StageEnvironment.NEW_YORK_SKYLINE,
+        StageEnvironment.DUBAI_LUXURY,
+        StageEnvironment.ISTANA_EMAS -> VenueCategory.WORLD
+
+        StageEnvironment.CYBER_ARENA,
+        StageEnvironment.DUNGEON_ANIME,
+        StageEnvironment.ATLANTIS,
+        StageEnvironment.SPACE_STATION,
+        StageEnvironment.DRAGON_KINGDOM -> VenueCategory.FANTASY
+    }
 
 enum class ScreenOrientationMode(val id: String, val labelId: String, val labelEn: String) {
     PORTRAIT("portrait", "Kunci Potret", "Portrait"),
@@ -899,7 +1000,10 @@ data class PlayerSettings(
     val savedBracketMatchPending: Boolean = false,
     // V12.0 Visual & Audio Overhaul: Voice Persona & Dedicated UI Volume
     val voicePersona: VoicePersona = VoicePersona.PRO_CALM,
-    val uiVolume: Float = 0.75f
+    val uiVolume: Float = 0.75f,
+    // V14.0 Story Mode & Character Bond System
+    val completedStoryChaptersCsv: String = "",
+    val characterBondCsv: String = ""
 )
 
 data class AcademyLesson(

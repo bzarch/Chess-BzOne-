@@ -6,6 +6,21 @@ import com.example.core.model.ChessMove
 import com.example.core.model.GameState
 
 /**
+ * V13.0 Difficulty Calibration Profile — cleanly separates tactical strength
+ * from behavioral personality so BEGINNER/NOVICE genuinely play like beginners
+ * while MASTER/CHAMPION remain sharp and accurate.
+ */
+data class DifficultyCalibrationProfile(
+    val useQuiescence: Boolean,
+    val useOpeningBook: Boolean,
+    val quiescenceDepth: Int,
+    val rootPoolSize: Int,
+    val sampleChancePercent: Int,
+    val temperatureCp: Int,
+    val blunderChancePercent: Int
+)
+
+/**
  * 10 calibrated BZONE internal difficulty levels.
  * Ratings are internal BZONE scale estimates (NOT claimed FIDE ratings).
  */
@@ -18,18 +33,79 @@ enum class BzoneAiLevel(
     val noiseCentipawns: Int,
     val errorChancePercent: Int,
     val endgameDepthBonus: Int,
-    val internalRating: Int
+    val internalRating: Int,
+    val calibration: DifficultyCalibrationProfile
 ) {
-    BEGINNER(1, "Beginner", "Pemula", 1, 140L, 260, 38, 0, 550),
-    NOVICE(2, "Novice", "Pemula Lanjut", 1, 220L, 190, 28, 0, 720),
-    APPRENTICE(3, "Apprentice", "Pelajar", 2, 320L, 140, 20, 0, 880),
-    CASUAL(4, "Casual", "Santai", 2, 460L, 95, 14, 0, 1020),
-    INTERMEDIATE(5, "Intermediate", "Menengah", 2, 650L, 55, 8, 1, 1180),
-    ADVANCED(6, "Advanced", "Lanjutan", 3, 950L, 30, 4, 1, 1340),
-    EXPERT(7, "Expert", "Pakar", 3, 1350L, 12, 2, 1, 1500),
-    MASTER(8, "Master", "Master", 4, 1850L, 4, 1, 1, 1680),
-    ELITE(9, "Elite", "Elit", 4, 2400L, 0, 0, 1, 1820),
-    BZONE_CHAMPION(10, "BZONE Champion", "Juara BZONE", 5, 3200L, 0, 0, 1, 1980);
+    BEGINNER(
+        1, "Beginner", "Pemula", 1, 140L, 420, 78, 0, 550,
+        DifficultyCalibrationProfile(
+            useQuiescence = false, useOpeningBook = false, quiescenceDepth = 0,
+            rootPoolSize = 12, sampleChancePercent = 82, temperatureCp = 300, blunderChancePercent = 36
+        )
+    ),
+    NOVICE(
+        2, "Novice", "Pemula Lanjut", 1, 220L, 300, 62, 0, 720,
+        DifficultyCalibrationProfile(
+            useQuiescence = false, useOpeningBook = false, quiescenceDepth = 0,
+            rootPoolSize = 10, sampleChancePercent = 66, temperatureCp = 220, blunderChancePercent = 24
+        )
+    ),
+    APPRENTICE(
+        3, "Apprentice", "Pelajar", 2, 320L, 210, 46, 0, 880,
+        DifficultyCalibrationProfile(
+            useQuiescence = false, useOpeningBook = false, quiescenceDepth = 0,
+            rootPoolSize = 8, sampleChancePercent = 48, temperatureCp = 160, blunderChancePercent = 14
+        )
+    ),
+    CASUAL(
+        4, "Casual", "Santai", 2, 460L, 140, 32, 0, 1020,
+        DifficultyCalibrationProfile(
+            useQuiescence = true, useOpeningBook = false, quiescenceDepth = 1,
+            rootPoolSize = 6, sampleChancePercent = 32, temperatureCp = 115, blunderChancePercent = 8
+        )
+    ),
+    INTERMEDIATE(
+        5, "Intermediate", "Menengah", 2, 650L, 75, 18, 1, 1180,
+        DifficultyCalibrationProfile(
+            useQuiescence = true, useOpeningBook = true, quiescenceDepth = 2,
+            rootPoolSize = 4, sampleChancePercent = 18, temperatureCp = 70, blunderChancePercent = 4
+        )
+    ),
+    ADVANCED(
+        6, "Advanced", "Lanjutan", 3, 950L, 36, 9, 1, 1340,
+        DifficultyCalibrationProfile(
+            useQuiescence = true, useOpeningBook = true, quiescenceDepth = 3,
+            rootPoolSize = 3, sampleChancePercent = 8, temperatureCp = 40, blunderChancePercent = 1
+        )
+    ),
+    EXPERT(
+        7, "Expert", "Pakar", 3, 1350L, 14, 4, 1, 1500,
+        DifficultyCalibrationProfile(
+            useQuiescence = true, useOpeningBook = true, quiescenceDepth = 3,
+            rootPoolSize = 2, sampleChancePercent = 3, temperatureCp = 22, blunderChancePercent = 0
+        )
+    ),
+    MASTER(
+        8, "Master", "Master", 4, 1850L, 4, 1, 1, 1680,
+        DifficultyCalibrationProfile(
+            useQuiescence = true, useOpeningBook = true, quiescenceDepth = 3,
+            rootPoolSize = 2, sampleChancePercent = 1, temperatureCp = 12, blunderChancePercent = 0
+        )
+    ),
+    ELITE(
+        9, "Elite", "Elit", 4, 2400L, 0, 0, 1, 1820,
+        DifficultyCalibrationProfile(
+            useQuiescence = true, useOpeningBook = true, quiescenceDepth = 3,
+            rootPoolSize = 1, sampleChancePercent = 0, temperatureCp = 0, blunderChancePercent = 0
+        )
+    ),
+    BZONE_CHAMPION(
+        10, "BZONE Champion", "Juara BZONE", 5, 3200L, 0, 0, 1, 1980,
+        DifficultyCalibrationProfile(
+            useQuiescence = true, useOpeningBook = true, quiescenceDepth = 3,
+            rootPoolSize = 1, sampleChancePercent = 0, temperatureCp = 0, blunderChancePercent = 0
+        )
+    );
 
     companion object {
         fun fromLegacy(difficulty: AiDifficulty, adaptiveLevel: Int = 5): BzoneAiLevel = when (difficulty) {

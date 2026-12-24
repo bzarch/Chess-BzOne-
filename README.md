@@ -2,28 +2,99 @@
 
 <img src="app/src/main/res/drawable/ic_bzone_chess_fg.jpg" alt="BZONE CHESS Icon" width="128" height="128" />
 
-# BZONE CHESS V12.0
+# BZONE CHESS V15.0
 
-### *9 Keluarga Siluet Robot AI, 6 Arketipe Commander, Shader PBR-Lite 6 Material GLES2, Persona Suara TTS, Kamus Pengucapan Catur ID/EN, Cooldown Audio/Komentar & `ASSET_CREDITS.md`*
+### *Fix Bug Salaman Tanpa Henti, Live Online Match & Spectator, Auto Swiss Pairing & Buchholz, Elo/Podium Settlement, Chat & Laporan Fair Play, Admin Dashboard V2 (8 Tab), Analysis Eval Curve & Latih Ulang Blunder, Cloud Save Story/Bond & Inbox*
 
-Aplikasi catur Android **offline-first** yang dibangun dengan **Kotlin**, **Jetpack Compose M3**, **OpenGL ES 2.0**, dan **Room v4** — kini dengan **9 keluarga desain Robot AI**, **6 arketipe siluet Commander**, **shader material GLES2 6 mode** (*ceramic, wood, tile/panel, brushed metal, woven fabric, stone/marble*), **kompresi sorotan agar bidak putih tidak silau**, **AO lantai**, **4 persona suara TTS**, **kamus pengucapan istilah catur Indonesia/Inggris**, **gerbang anti-spam komentar (`CommentaryGate`)**, **volume UI terpisah + cleanup `AudioTrack`**, serta **dokumentasi lisensi aset jujur di [`ASSET_CREDITS.md`](ASSET_CREDITS.md)**.
+Aplikasi catur Android **offline-first** yang dibangun dengan **Kotlin**, **Jetpack Compose M3**, **OpenGL ES 2.0**, **Room v4**, dan integrasi **Firebase Authentication (Google Sign-In via Credential Manager)** + **Cloud Firestore** untuk **Online Cup & Arena**, **Live Match & Spectator**, serta **Dashboard Admin V2 (8 Tab)** yang dikunci sisi-server khusus untuk akun terverifikasi `jawirjago0@gmail.com`.
 
 <p>
-  <img src="https://img.shields.io/badge/Version-12.0-71C7E8?style=for-the-badge" alt="Version 12.0" />
+  <img src="https://img.shields.io/badge/Version-15.0-71C7E8?style=for-the-badge" alt="Version 15.0" />
   <img src="https://img.shields.io/badge/Platform-Android%20(API%2024%2B)-0EA5E9?style=for-the-badge&logo=android&logoColor=white" alt="Android API 24+" />
   <img src="https://img.shields.io/badge/Language-Kotlin-7C3AED?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20M3-22D3EE?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
   <img src="https://img.shields.io/badge/3D-OpenGL%20ES%202.0-D8B97D?style=for-the-badge" alt="OpenGL ES 2.0" />
-  <img src="https://img.shields.io/badge/Hybrid%20AI-Firebase%20%2B%20BYOK-10B981?style=for-the-badge" alt="Firebase + BYOK" />
+  <img src="https://img.shields.io/badge/Cloud-Firebase%20Auth%20%2B%20Firestore-F59E0B?style=for-the-badge" alt="Firebase Auth + Firestore" />
 </p>
 
 <p>
-  <a href="releases/BZONE-CHESS-v12.0-debug.apk">
-    <img src="https://img.shields.io/badge/Download%20APK-v12.0%20Debug%20(25%20MB)-71C7E8?style=for-the-badge&logo=android&logoColor=10151D" alt="Download APK V12.0" />
+  <a href="releases/BZONE-CHESS-v15.0-debug.apk">
+    <img src="https://img.shields.io/badge/Download%20APK-v15.0%20Debug-71C7E8?style=for-the-badge&logo=android&logoColor=10151D" alt="Download APK V15.0" />
   </a>
 </p>
 
 </div>
+
+---
+
+## Ringkasan Perubahan V14.0 → V15.0
+
+- **Perbaikan Bug Salaman Tanpa Henti (`SettingsStore.kt`, `SceneStudioSheet.kt`, `MatchScreen.kt`):**
+  - `CharacterEmote.HANDSHAKE` tidak lagi disimpan permanen ke DataStore (otomatis di-sanitasi ke `IDLE` saat load maupun save).
+  - Animasi salaman bersifat satu kali (transien): otomatis saat awal pertandingan (maksimal 1x per match) dan manual lewat tombol studio selama `2.5s`, lalu langsung kembali normal dan dibatalkan seketika saat langkah pertama dimainkan.
+- **Live Online Match & Spectator (`OnlineMatchScreen.kt`, `OnlineRepository.kt`, `firestore.rules`):**
+  - Papan catur 2D interaktif sinkron *real-time* ke `/online_rooms/{roomId}` (Host=Putih, Guest=Hitam, lainnya=**Penonton Live** read-only).
+  - Dilengkapi validasi langkah legal engine lokal, promosi pion, jam catur, tawar/terima/tolak remis, menyerah, chat cepat & emote (`/messages`), serta laporan Fair Play (`/reports`).
+- **Auto Swiss Pairing, Buchholz, Settlement Elo & Podium:**
+  - Admin dapat memulai ronde Swiss berikutnya secara otomatis (membuat pairing anti-rematch, *bye*, dan room pertandingan live sekaligus), menginput hasil meja, dan membagi hadiah podium 1–3 (`+ELO`, `+Trofi`, badge `CHAMP`, dan notifikasi inbox).
+  - Perhitungan Elo nol-jumlah (*zero-sum*) satu-klik untuk room selesai (`adminSettleRoomElo`).
+- **Admin Dashboard V2 (8 Tab — `AdminDashboardScreen.kt`):**
+  - Menambahkan tab **Laporan** (moderasi tiket Fair Play `open`/`resolved`/`dismissed` + shortcut edit/ban) dan **Ekspor** (salin CSV Pemain, CSV Cup, JSON Audit Log ke clipboard).
+  - Fitur **Duplikat Cup**, **Pairing & Podium Modal**, **Kirim Pesan Inbox** langsung ke pemain, serta tombol **Tonton** & **Hitung ELO** pada tab Room.
+- **Online Hub Upgrade (`OnlineArenaScreen.kt`):**
+  - Tab **Kotak Masuk** (Inbox dengan badge *unread* + tandai dibaca), **Cloud Save Opsional** untuk Story Mode & Character Bond (`/users/{uid}/cloud_save/progress`), seksi **Tonton Live Sekarang**, dan modal **Klasemen (Buchholz) & Pairing** di tiap Cup.
+- **Analysis Lab Upgrade (`AnalysisScreen.kt`):**
+  - Penanda **Mistake (oranye)** & **Blunder (merah)** dengan garis referensi pada grafik evaluasi interaktif, serta deretan chip **"Latih Ulang:"** untuk melompat langsung ke posisi sebelum blunder/kesalahan.
+- **Verifikasi Rules & Build:**
+  - **`8/8` test keamanan Firestore Rules lulus** (`firestore.test.js` emulator lokal) & **`DeployRules` V15 sukses** ke proyek `newagent-hjsd`.
+  - Unit test V15 (`v15_elo_swiss_and_clock_invariants`) ditambahkan untuk `parseTimeControlSeconds`, `computeEloPair`, dan `computeSwissStandings` (Buchholz).
+
+---
+
+## Ringkasan Perubahan V13.0 → V14.0
+
+- **Online Cup & Arena (Firebase Google Sign-In + Cloud Firestore — `com.example.online.*`, `OnlineArenaScreen.kt`):**
+  - Login aman menggunakan **Google Sign-In via Jetpack Credential Manager** (`GetSignInWithGoogleOption` / auto-login `GetGoogleIdOption`, tanpa *anonymous auth*). Mode offline tetap dapat dimainkan bebas tanpa login.
+  - **4 Tab Online**: *Turnamen Cup* (daftar/batal daftar dengan transaksi atomik kuota + lihat peserta), *Ruang Online* (buat room `3+0`/`3+2`/`5+3`/`10+0`/`15+10`, gabung room lawan, batal/menyerah), *Papan Peringkat Global* (tanpa membocorkan email PII), dan *Pengumuman Global*.
+  - Banner **Mode Maintenance** dan **Banner Unggulan** otomatis dari `/system_config/global`.
+- **Dashboard Admin 6 Tab (`AdminDashboardScreen.kt`, `firestore.rules`):**
+  - Dilindungi ganda di **UI** dan **sisi-server `firestore.rules`** (`request.auth.token.email == 'jawirjago0@gmail.com' && request.auth.token.email_verified == true`).
+  - **6 Tab Lengkap**: *(1) Ringkasan & Konfigurasi Global* (stats live, toggle Maintenance + pesan, toggle Buat Room, toggle Daftar Cup, banner unggulan, default Elo, min versi app), *(2) Manajemen Cup* (buat cup, ubah status `open`/`live`/`finished`/`cancelled`, pin unggulan, lihat & kick peserta, hapus cup), *(3) Manajemen Pemain* (cari nama/email/UID, filter, edit Elo, trofi, badge `none`/`vip`/`mod`/`champion`/`verified`, **ban/unban dengan alasan yang ditegakkan server-side**), *(4) Moderasi Room* (filter status, tutup seri/menangkan host/guest, reset awal, hapus), *(5) Pengumuman/Siaran Global* (buat, aktif/nonaktif, pin/unpin, hapus), *(6) Audit Log* (immutable append-only `/admin_logs`).
+- **Fitur Baru Section 24 (`StoryModeCatalog.kt`, `StoryModeScreen.kt`, `CharacterGalleryScreen.kt`, `OpeningBook.kt`, `BzoneCoach.kt`, `TournamentEngine.kt`, `CustomArenaScreen.kt`, `AnalysisScreen.kt`):**
+  - **Story Mode** (8 bab cerita Indo/Jepang/Cyber + dialog reaksi menang/kalah/seri) & **Galeri Karakter** (12 profil lengkap dengan sistem **Bond Lv 1–5** tersimpan offline).
+  - **Opening Identification (ECO)** di Analysis Lab, **Phase Breakdown** (Opening/Middle/End avg CP loss), penjelasan langkah bilingual ID/EN berbasis evaluasi nyata, **Export PGN**.
+  - **Custom Arena** dengan toggle giliran, preset cepat, muat/salin FEN & impor PGN; **Swiss System** multi-ronde (hindari rematch + *bye* pemain ganjil); kontrol timer **2+1, 30+0, & Custom Slider** (1–60m, +0–30d).
+- **Perbaikan Bug Section 23:**
+  - `BUG-01 (High)`: `PgnCodec` kini menyimpan & membaca header `[SetUp "1"]` / `[FEN "..."]` untuk posisi non-standar.
+  - `BUG-02 (High)`: `ChessEngine.isClassicOr960()` kini mencakup `BOSS_RUSH`, `SURVIVAL`, dan `CUSTOM_ARENA` agar aturan remis aktif.
+  - `BUG-03 (High)`: Disambiguasi SAN (`buildSanBase`) kini mendukung pemisahan baris (*rank*) saat dua bidak sama berada di file yang sama (mis. `R1a3`).
+  - `BUG-04 (Medium)`: Menambahkan `FenCodec.tryFromFen()` dengan validasi jumlah baris, karakter bidak, giliran, dan raja.
+  - `BUG-05 (Medium)`: `ChessEngine.validateCustomBoard()` kini menerima parameter `sideToMove`.
+  - `BUG-06 (Low)`: `BzoneViewModel.navigateBackToTab()` tidak lagi menyimpan snapshot match saat keluar dari `CUSTOM_ARENA`, dan mendukung navigasi balik `ADMIN_DASHBOARD → ONLINE_HUB`.
+- **Verifikasi Rules & Build:**
+  - **`7/7` test keamanan Firestore Rules lulus** (`firestore.test.js` pada emulator lokal port `8085`) & **`DeployRules` sukses** ke proyek Firebase `newagent-hjsd`.
+
+---
+
+## Ringkasan Perubahan V12.0 → V13.0
+
+- **Kalibrasi Ulang Kesulitan AI & Lab Uji Headless (`AiCoreModels.kt`, `BzoneAiEngine.kt`, `AiCalibrationLab.kt`):**
+  - Menambahkan `DifficultyCalibrationProfile` pada seluruh 10 tingkat `BzoneAiLevel` (`useQuiescence`, `useOpeningBook`, `quiescenceDepth`, `rootPoolSize`, `sampleChancePercent`, `temperatureCp`, `blunderChancePercent`). Level pemula menonaktifkan *quiescence search* dan *opening book* agar kekuatan bertingkat lebih alami.
+  - Menonaktifkan *aspiration window* serta menjaga `alpha = -INF` di root saat sampling aktif agar skor kandidat langkah tetap akurat, dilengkapi *softmax + blunder sampling*.
+  - Menambahkan `AiCalibrationLab.kt` untuk menjalankan simulasi pertandingan headless deterministik dengan validasi langkah legal 100%, statistik menang/kalah/seri, rata-rata *plies*, dan waktu berpikir.
+- **48 Latar Venue 3D & 18 Koleksi Indonesia Lifestyle (`ChessModels.kt`, `StageEnvironments3D.kt`, `StageIndonesiaEnvironments3D.kt`, `BzoneAudio.kt`, `SceneStudioSheet.kt`):**
+  - Menambahkan **14 venue internasional, fantasi & fiksi ilmiah**: *Keraton Jawa, Candi Prambanan, Bali Temple, Hutan Tropis, Mount Fuji, Bamboo Forest, Medieval Castle, Gothic Cathedral, Snowy Village, New York Skyline, Dubai Luxury, Atlantis, Space Station, Dragon Kingdom*.
+  - Menambahkan **18 venue kehidupan sehari-hari & tongkrongan Indonesia** di renderer modular `StageIndonesiaEnvironments3D.kt`: *Angkringan Malam, Cafe Industrial, Teras Rumah, Gazebo Sawah, Food Court Malam, Basecamp Komunitas, Jalan Kampung, Gang Kampung, Sawah Pagi, Jembatan Desa, Balai Desa, Malang Malam, Alun-alun Kota, Pasar Malam, Pasar Tradisional, Stasiun Kereta, Pasar Takjil, Malam Takbiran* — lengkap dengan properti hidup (*kursi plastik, motor parkir, kipas angin berputar, uap hangat, lampu kendaraan melintas, untaian bohlam, bendera Merah Putih*).
+  - Menambahkan profil ambient audio khusus untuk seluruh 32 venue baru serta chip filter `VenueCategory` di **Scene Studio**.
+- **Dialog Kepribadian ID/EN & Animasi Karakter Lebih Hidup (`CharacterSpeaker.kt`, `MatchScreen.kt`, `StageScene3D.kt`):**
+  - Menambahkan `personalityDialogueLine(...)` dengan variasi kalimat natural Bahasa Indonesia & Inggris sesuai gaya bermain (`aggressive`, `defensive`, `tactical`, `positional`).
+  - Menambahkan animasi kedip mata berkala untuk Robot, kilau visor Commander, dan gerak melayang lembut bagi Robot tipe *Scholar*.
+  - Menyempurnakan pose `HANDSHAKE` menjadi lengan 2-segmen yang berpijak proporsional dengan engsel siku, serta mengganti animasi konsumsi rokok/vape (`SMOKE_CIGAR`, `VAPE_PUFF`) menjadi pose istirahat santai netral (ID enum tetap dipertahankan agar kompatibel dengan DataStore lama).
+- **Registri Aset Modular (`BzoneAssetRegistry.kt`):**
+  - Mengindeks **180+ entri aset prosedural** yang aktif di aplikasi dalam 12 kategori lengkap dengan metadata sumber/lisensi/versi serta laporan pengecekan duplikasi ID.
+- **Verifikasi Build & Pengujian:**
+  - `compile_applet` sukses, `./gradlew :app:testDebugUnitTest assembleDebug` lulus (**`57/57` test passed**: `ChessEngineTest` 55, `ExampleRobolectricTest` 1, `ExampleUnitTest` 1), dan paket rilis tersedia di [`releases/BZONE-CHESS-v13.0-debug.apk`](releases/BZONE-CHESS-v13.0-debug.apk) (25 MB).
+  - **Catatan Jujur:** Rendering visual 3D, *framing* animasi salaman, kenyamanan sentuhan, kualitas pelafalan TTS, dan FPS belum dapat diuji di perangkat Android fisik/emulator di lingkungan build ini. Impor model eksternal (`.glb`/Blender), paket SFX rekaman studio, serta migrasi Vulkan tetap menjadi roadmap pengembangan lanjutan.
 
 ---
 

@@ -20,11 +20,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
@@ -74,6 +76,9 @@ fun HomeScreen(
     onOpenArena: () -> Unit = {},
     onOpenTrainingLab: () -> Unit = {},
     onOpenAiCharacters: () -> Unit = {},
+    onOpenOnline: () -> Unit = {},
+    onOpenAdmin: () -> Unit = {},
+    showAdminButton: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val s = LocalBzoneStrings.current
@@ -108,7 +113,7 @@ fun HomeScreen(
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = "V12.0",
+                        text = "V15.0",
                         style = MaterialTheme.typography.labelSmall,
                         color = V4Gold
                     )
@@ -248,7 +253,7 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "BZONE AI CORE • V12.0",
+                text = "BZONE AI CORE • V14.0",
                 style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.1.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -257,6 +262,13 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                V5HubTile(
+                    label = if (s.isIndonesian) "Online Cup" else "Online Cup",
+                    icon = Icons.Rounded.Public,
+                    onClick = onOpenOnline,
+                    testTag = "home_online_hub_button",
+                    modifier = Modifier.weight(1f)
+                )
                 V5HubTile(
                     label = if (s.isIndonesian) "AI Arena" else "AI Arena",
                     icon = Icons.Rounded.EmojiEvents,
@@ -277,6 +289,19 @@ fun HomeScreen(
                     onClick = onOpenAiCharacters,
                     testTag = "home_v5_characters_button",
                     modifier = Modifier.weight(1f)
+                )
+            }
+            if (showAdminButton) {
+                Spacer(modifier = Modifier.height(8.dp))
+                LiquidGlassButton(
+                    text = if (s.isIndonesian) "Dashboard Admin" else "Admin Dashboard",
+                    icon = Icons.Rounded.AdminPanelSettings,
+                    onClick = onOpenAdmin,
+                    primary = false,
+                    accentColor = V4Gold,
+                    height = 48.dp,
+                    testTag = "home_admin_dashboard_button",
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }

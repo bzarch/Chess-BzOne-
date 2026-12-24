@@ -1,0 +1,283 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private online player profile and admin-managed account moderation state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "email": { "type": "string", "maxLength": 120 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "eloRating": { "type": "integer", "minimum": 100, "maximum": 4000 },
+        "trophiesWon": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "wins": { "type": "integer", "minimum": 0, "maximum": 100000 },
+        "losses": { "type": "integer", "minimum": 0, "maximum": 100000 },
+        "draws": { "type": "integer", "minimum": 0, "maximum": 100000 },
+        "badge": { "type": "string", "enum": ["none", "vip", "mod", "champion", "verified"] },
+        "accountStatus": { "type": "string", "enum": ["active", "banned"] },
+        "banReason": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "eloRating", "trophiesWon", "wins", "losses", "draws", "badge", "accountStatus", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public-to-signed-in leaderboard summary without email or PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "eloRating": { "type": "integer", "minimum": 100, "maximum": 4000 },
+        "trophiesWon": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "wins": { "type": "integer", "minimum": 0, "maximum": 100000 },
+        "losses": { "type": "integer", "minimum": 0, "maximum": 100000 },
+        "draws": { "type": "integer", "minimum": 0, "maximum": 100000 },
+        "badge": { "type": "string", "enum": ["none", "vip", "mod", "champion", "verified"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "eloRating", "trophiesWon", "wins", "losses", "draws", "badge", "updatedAt"]
+    },
+    "TournamentCup": {
+      "title": "TournamentCup",
+      "description": "Official online chess cup or tournament managed by admin.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "format": { "type": "string", "enum": ["swiss", "knockout", "round_robin", "arena"] },
+        "timeControl": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "status": { "type": "string", "enum": ["open", "live", "finished", "cancelled"] },
+        "maxPlayers": { "type": "integer", "minimum": 4, "maximum": 256 },
+        "registeredCount": { "type": "integer", "minimum": 0, "maximum": 256 },
+        "startInfo": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "prizeLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 400 },
+        "featured": { "type": "boolean" },
+        "currentRound": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "format", "timeControl", "status", "maxPlayers", "registeredCount", "startInfo", "prizeLabel", "featured", "createdBy", "createdAt", "updatedAt"]
+    },
+    "TournamentEntry": {
+      "title": "TournamentEntry",
+      "description": "Player registration entry inside a tournament cup.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "eloRating": { "type": "integer", "minimum": 100, "maximum": 4000 },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "eloRating", "joinedAt"]
+    },
+    "OnlineRoom": {
+      "title": "OnlineRoom",
+      "description": "Live online chess match room with server-validated turn/join/status transitions.",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "guestUid": { "type": "string", "maxLength": 128 },
+        "guestName": { "type": "string", "maxLength": 50 },
+        "fen": { "type": "string", "minLength": 10, "maxLength": 120 },
+        "lastMoveUci": { "type": "string", "maxLength": 10 },
+        "moveCount": { "type": "integer", "minimum": 0, "maximum": 600 },
+        "turn": { "type": "string", "enum": ["w", "b"] },
+        "status": { "type": "string", "enum": ["waiting", "playing", "finished", "cancelled"] },
+        "winnerUid": { "type": "string", "maxLength": 128 },
+        "endReason": { "type": "string", "maxLength": 80 },
+        "drawOfferBy": { "type": "string", "maxLength": 128 },
+        "whiteTimeSec": { "type": "integer", "minimum": 0, "maximum": 7200 },
+        "blackTimeSec": { "type": "integer", "minimum": 0, "maximum": 7200 },
+        "tournamentId": { "type": "string", "maxLength": 128 },
+        "roundNumber": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "eloSettled": { "type": "boolean" },
+        "timeControl": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostUid", "hostName", "fen", "moveCount", "turn", "status", "timeControl", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Global broadcast or notice managed by admin.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "category": { "type": "string", "enum": ["info", "tournament", "update", "maintenance", "event"] },
+        "pinned": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "category", "pinned", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "SystemConfig": {
+      "title": "SystemConfig",
+      "description": "Global online mode maintenance and feature flag configuration.",
+      "type": "object",
+      "properties": {
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string", "maxLength": 300 },
+        "allowRoomCreation": { "type": "boolean" },
+        "allowCupRegistration": { "type": "boolean" },
+        "featuredBannerText": { "type": "string", "maxLength": 140 },
+        "defaultStartingElo": { "type": "integer", "minimum": 400, "maximum": 2400 },
+        "minAppVersion": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["maintenanceMode", "maintenanceMessage", "allowRoomCreation", "allowCupRegistration", "featuredBannerText", "defaultStartingElo", "minAppVersion", "updatedBy", "updatedAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Immutable append-only audit trail of admin actions.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "targetCollection": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "detail": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "targetCollection", "targetId", "detail", "createdAt"]
+    },
+    "TournamentPairing": {
+      "title": "TournamentPairing",
+      "description": "Swiss/Cup round pairing linked to an online room.",
+      "type": "object",
+      "properties": {
+        "roundNumber": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "whiteUid": { "type": "string", "maxLength": 128 },
+        "whiteName": { "type": "string", "maxLength": 50 },
+        "blackUid": { "type": "string", "maxLength": 128 },
+        "blackName": { "type": "string", "maxLength": 50 },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "result": { "type": "string", "enum": ["pending", "white_win", "black_win", "draw", "bye"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roundNumber", "whiteUid", "whiteName", "blackUid", "blackName", "result", "createdAt", "updatedAt"]
+    },
+    "RoomChatMessage": {
+      "title": "RoomChatMessage",
+      "description": "Quick chat or emote sent inside an online match room.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 50 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "kind": { "type": "string", "enum": ["chat", "emote"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderName", "text", "kind", "createdAt"]
+    },
+    "FairPlayReport": {
+      "title": "FairPlayReport",
+      "description": "Player-submitted fair-play moderation ticket.",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string", "maxLength": 128 },
+        "reporterName": { "type": "string", "maxLength": 50 },
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "targetName": { "type": "string", "maxLength": 50 },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "enum": ["stalling", "cheating", "abuse", "other"] },
+        "note": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "reporterName", "targetUid", "targetName", "reason", "note", "status", "createdAt", "updatedAt"]
+    },
+    "UserInboxMessage": {
+      "title": "UserInboxMessage",
+      "description": "Direct admin or cup award message in a player's inbox.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 100 },
+        "body": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "enum": ["info", "award", "warning"] },
+        "read": { "type": "boolean" },
+        "sentBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "category", "read", "sentBy", "createdAt"]
+    },
+    "CloudSaveProgress": {
+      "title": "CloudSaveProgress",
+      "description": "Optional cloud backup of offline story chapters and character bond.",
+      "type": "object",
+      "properties": {
+        "completedStoryChaptersCsv": { "type": "string", "maxLength": 1000 },
+        "characterBondCsv": { "type": "string", "maxLength": 2000 },
+        "offlineElo": { "type": "integer", "minimum": 100, "maximum": 4000 },
+        "offlineTrophies": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["completedStoryChaptersCsv", "characterBondCsv", "offlineElo", "offlineTrophies", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles and moderation status; owner or admin read, admin list."
+    },
+    "/users/{userId}/inbox/{msgId}": {
+      "schema": { "$ref": "#/entities/UserInboxMessage" },
+      "description": "Direct inbox messages and tournament awards for owner."
+    },
+    "/users/{userId}/cloud_save/{docId}": {
+      "schema": { "$ref": "#/entities/CloudSaveProgress" },
+      "description": "Optional cloud save progress document (progress)."
+    },
+    "/leaderboards/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Signed-in readable leaderboard summaries without email PII."
+    },
+    "/tournaments/{tournamentId}": {
+      "schema": { "$ref": "#/entities/TournamentCup" },
+      "description": "Official online cups managed by admin."
+    },
+    "/tournaments/{tournamentId}/entries/{userId}": {
+      "schema": { "$ref": "#/entities/TournamentEntry" },
+      "description": "Tournament registrations keyed by userId."
+    },
+    "/tournaments/{tournamentId}/pairings/{pairingId}": {
+      "schema": { "$ref": "#/entities/TournamentPairing" },
+      "description": "Round pairings managed by admin and readable by signed-in players."
+    },
+    "/online_rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/OnlineRoom" },
+      "description": "Live online match rooms readable by signed-in spectators with server-enforced join/turn/draw/finish rules."
+    },
+    "/online_rooms/{roomId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/RoomChatMessage" },
+      "description": "Quick chat and emotes inside a live room."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/FairPlayReport" },
+      "description": "Fair-play reports submitted by players and moderated by admin."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Global notices managed by admin; active notices readable by signed-in users."
+    },
+    "/system_config/{configId}": {
+      "schema": { "$ref": "#/entities/SystemConfig" },
+      "description": "Global maintenance and feature flags document (global)."
+    },
+    "/admin_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Append-only admin audit log."
+    }
+  }
+}

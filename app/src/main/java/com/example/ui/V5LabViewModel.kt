@@ -348,6 +348,89 @@ class V5LabViewModel(application: Application) : AndroidViewModel(application) {
                         koRound++
                     }
                     winnerName = activeBracket.firstOrNull()?.name ?: table.firstOrNull()?.name ?: "-"
+                } else if (cfg.mode == ArenaMode.SWISS_SYSTEM) {
+                    val swissRounds = when {
+                        participants.size <= 4 -> 2
+                        participants.size <= 8 -> 3
+                        else -> 4
+                    }
+                    val estTotalGames = swissRounds * (participants.size / 2).coerceAtLeast(1)
+                    val pastOpponents = mutableSetOf<Pair<String, String>>()
+                    for (round in 1..swissRounds) {
+                        if (!isActive) break
+                        val (roundPairs, byeId) = TournamentEngine.buildSwissRoundPairings(round, table, pastOpponents)
+                        if (byeId != null) {
+                            table = table.map { p -> if (p.id == byeId) p.copy(wins = p.wins + 1) else p }
+                        }
+                        for ((idx, pair) in roundPairs.withIndex()) {
+                            pastOpponents.add(pair.whiteId to pair.blackId)
+                            val white = table.first { it.id == pair.whiteId }
+                            val black = table.first { it.id == pair.blackId }
+                            var state = TournamentEngine.newArenaGame()
+                            var wThink = 0L; var bThink = 0L
+                            var wMoves = 0; var bMoves = 0
+                            val maxPlies = 72
+                            _arena.update {
+                                it.copy(
+                                    whiteName = white.name,
+                                    blackName = black.name,
+                                    roundLabel = "Swiss R$round/$swissRounds • Match ${idx + 1}/${roundPairs.size}",
+                                    currentBoard = state
+                                )
+                            }
+                            while (isActive && !state.status.isTerminal && state.history.size < maxPlies) {
+                                while (_arena.value.isPaused && isActive) delay(150L)
+                                val activeP = if (state.sideToMove == PieceColor.WHITE) white else black
+                                val speed = _arena.value.speedMultiplier
+                                val searchRes = aiEngine.searchWithStats(
+                                    state = state,
+                                    profile = activeP.profile,
+                                    weights = activeP.weights,
+                                    level = activeP.level,
+                                    maxTimeMs = if (speed == 0) 60L else 140L,
+                                    maxDepthOverride = if (speed == 0) 1 else 2,
+                                    rngSeed = cfg.seed + totalGamesPlayed * 131L + state.history.size
+                                )
+                                val mv = searchRes.bestMove ?: break
+                                if (state.sideToMove == PieceColor.WHITE) {
+                                    wThink += searchRes.elapsedMs; wMoves++
+                                } else {
+                                    bThink += searchRes.elapsedMs; bMoves++
+                                }
+                                state = ChessEngine.makeMove(state, mv)
+                                val evalW = PositionEvaluator.evaluateSideToMove(state, PersonalityProfile.BZ_MASTER, EvalWeights.DEFAULT) *
+                                    if (state.sideToMove == PieceColor.WHITE) 1 else -1
+                                _arena.update {
+                                    it.copy(
+                                        currentBoard = state,
+                                        whiteThinkMs = wThink / wMoves.coerceAtLeast(1),
+                                        blackThinkMs = bThink / bMoves.coerceAtLeast(1),
+                                        evalWhiteCp = evalW.coerceIn(-1500, 1500)
+                                    )
+                                }
+                                val delayMs = when (_arena.value.speedMultiplier) {
+                                    1 -> 550L; 2 -> 280L; 5 -> 110L; 10 -> 45L; else -> 0L
+                                }
+                                if (delayMs > 0L) delay(delayMs)
+                            }
+                            totalGamesPlayed++
+                            val (whiteScore, resultLabel) = TournamentEngine.resolveOutcomeScore(state)
+                            table = TournamentEngine.applyGameResult(
+                                table, white.id, black.id, whiteScore, wThink, wMoves, bThink, bMoves
+                            ).sortedWith(compareByDescending<ArenaParticipant> { it.scorePoints }.thenByDescending { it.elo })
+                            persistArenaElo(white, black, whiteScore, wThink / wMoves.coerceAtLeast(1), bThink / bMoves.coerceAtLeast(1))
+                            val pgn = PgnCodec.exportPgn(state, white.name, black.name)
+                            history.add(0, ArenaGameSummary(round, white.name, black.name, resultLabel, state.history.size, FenCodec.toFen(state), pgn))
+                            _arena.update {
+                                it.copy(
+                                    standings = table,
+                                    recentGames = history.take(20),
+                                    progress = (totalGamesPlayed.toFloat() / estTotalGames.toFloat()).coerceIn(0f, 1f)
+                                )
+                            }
+                        }
+                    }
+                    winnerName = table.firstOrNull()?.name ?: "-"
                 } else {
                     for ((idx, pair) in pairings.withIndex()) {
                         val white = table.first { it.id == pair.whiteId }

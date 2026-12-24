@@ -131,6 +131,56 @@ object FenCodec {
         return initial.copy(positionCounts = mapOf(key to 1))
     }
 
+    /** Safely validates and parses a FEN string, returning (state, null) on success or (null, errorMessageId). */
+    fun tryFromFen(fen: String, mode: GameMode = GameMode.STANDARD): Pair<GameState?, String?> {
+        val trimmed = fen.trim()
+        if (trimmed.isEmpty()) return null to "FEN tidak boleh kosong."
+        val parts = trimmed.split(Regex("\\s+"))
+        val rows = parts[0].split('/')
+        val expectedRows = 8
+        if (mode != GameMode.CAPABLANCA && rows.size != expectedRows) {
+            return null to "FEN harus memiliki $expectedRows baris (ditemukan ${rows.size})."
+        }
+        val expectedWidth = if (mode == GameMode.CAPABLANCA) 10 else 8
+        for ((idx, row) in rows.withIndex()) {
+            var width = 0
+            var i = 0
+            while (i < row.length) {
+                val c = row[i]
+                if (c.isDigit()) {
+                    var num = c - '0'
+                    if (i + 1 < row.length && row[i + 1].isDigit()) {
+                        num = num * 10 + (row[i + 1] - '0')
+                        i++
+                    }
+                    if (num <= 0) return null to "Angka petak kosong tidak valid pada baris ${8 - idx}."
+                    width += num
+                } else if (PieceType.fromChar(c) != null) {
+                    width++
+                } else {
+                    return null to "Simbol bidak '$c' tidak dikenal di baris ${8 - idx}."
+                }
+                i++
+            }
+            if (width != expectedWidth) {
+                return null to "Jumlah petak di baris ${8 - idx} harus $expectedWidth (ditemukan $width)."
+            }
+        }
+        if (parts.size >= 2 && parts[1] != "w" && parts[1] != "b") {
+            return null to "Giliran harus 'w' (Putih) atau 'b' (Hitam)."
+        }
+        return try {
+            val parsed = fromFen(trimmed, mode)
+            if (mode == GameMode.STANDARD || mode == GameMode.CUSTOM_ARENA) {
+                val (valid, msg) = ChessEngine.validateCustomBoard(parsed.board, parsed.sideToMove)
+                if (!valid) return null to msg
+            }
+            parsed to null
+        } catch (_: Exception) {
+            null to "Format FEN tidak valid."
+        }
+    }
+
     private fun computeRowWidth(row: String): Int {
         var total = 0
         var i = 0

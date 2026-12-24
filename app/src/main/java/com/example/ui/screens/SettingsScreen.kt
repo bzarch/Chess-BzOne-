@@ -132,7 +132,7 @@ fun SettingsScreen(
     ) {
         GlassNavigationBar(
             title = s.settingsTitle,
-            subtitle = "BZONE CHESS  •  V12.0",
+            subtitle = "BZONE CHESS  •  V13.0",
             onBack = onBack,
             backIcon = if (onBack != null) Icons.AutoMirrored.Rounded.ArrowBack else null
         )
@@ -145,9 +145,9 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 0. V12.0 SYSTEM & AI CORE
+            // 0. V13.0 SYSTEM & AI CORE
             LiquidGlassCard {
-                SectionHeader(if (s.isIndonesian) "BZONE V12.0 — Sistem & AI Core" else "BZONE V12.0 — System & AI Core", GrandmasterAccent)
+                SectionHeader(if (s.isIndonesian) "BZONE V13.0 — Sistem & AI Core" else "BZONE V13.0 — System & AI Core", GrandmasterAccent)
                 Spacer(modifier = Modifier.height(8.dp))
                 GlassToggle(
                     label = if (s.isIndonesian) "Mode Layar Penuh (Tutup Pinggir/Cutout)" else "True Fullscreen (Cover Cutout)",
@@ -933,9 +933,9 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = if (s.isIndonesian) {
-                    "Preferensi grafis, skin papan, audio, dan bahasa akan dikembalikan ke bawaan V12.0. Progres & riwayat pertandingan tetap aman."
+                    "Preferensi grafis, skin papan, audio, dan bahasa akan dikembalikan ke bawaan V13.0. Progres & riwayat pertandingan tetap aman."
                 } else {
-                    "Graphics, board skins, audio, and language preferences will return to V12.0 defaults. Match history and profile progress stay safe."
+                    "Graphics, board skins, audio, and language preferences will return to V13.0 defaults. Match history and profile progress stay safe."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

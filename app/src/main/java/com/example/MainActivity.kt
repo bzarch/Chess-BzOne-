@@ -107,6 +107,11 @@ fun BzoneChessApp(
     vm: BzoneViewModel = viewModel(),
     v5Vm: V5LabViewModel = viewModel()
 ) {
+    val appCtx = LocalContext.current.applicationContext
+    val onlineVm: com.example.online.OnlineViewModel = viewModel(
+        factory = com.example.online.OnlineViewModel.factory(appCtx)
+    )
+    val isOnlineAdmin by onlineVm.isAdmin.collectAsStateWithLifecycle()
     val route by vm.route.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
@@ -280,7 +285,10 @@ fun BzoneChessApp(
                                 onOpenSettings = { vm.navigate(AppRoute.SETTINGS) },
                                 onOpenArena = { vm.navigate(AppRoute.AI_ARENA) },
                                 onOpenTrainingLab = { vm.navigate(AppRoute.TRAINING_LAB) },
-                                onOpenAiCharacters = { vm.navigate(AppRoute.AI_CHARACTERS) }
+                                onOpenAiCharacters = { vm.navigate(AppRoute.AI_CHARACTERS) },
+                                onOpenOnline = { vm.navigate(AppRoute.ONLINE_HUB) },
+                                onOpenAdmin = { vm.navigate(AppRoute.ADMIN_DASHBOARD) },
+                                showAdminButton = isOnlineAdmin
                             )
                             AppRoute.PLAY -> PlayHubScreen(
                                 settings = settings,
@@ -302,6 +310,8 @@ fun BzoneChessApp(
                                 onOpenPuzzles = { vm.navigate(AppRoute.PUZZLE) },
                                 onOpenOpeningTrainer = { vm.openOpeningTrainer() },
                                 onOpenCoordTrainer = { vm.navigate(AppRoute.COORD_TRAINER) },
+                                onOpenStoryMode = { vm.navigate(AppRoute.STORY_MODE) },
+                                onOpenCharacterGallery = { vm.navigate(AppRoute.CHARACTER_GALLERY) },
                                 onSetRenderMode = { rm -> vm.updateSettings { it.copy(renderMode = rm) } },
                                 onUpdateSettings = vm::updateSettings
                             )
@@ -395,6 +405,10 @@ fun BzoneChessApp(
                                 uiState = customArenaState,
                                 settings = settings,
                                 onSelectBrush = vm::selectCustomBrush,
+                                onSetSideToMove = vm::setCustomSideToMove,
+                                onLoadFen = vm::loadCustomFen,
+                                onLoadPreset = vm::loadCustomPreset,
+                                onImportPgn = vm::importPgnOrFen,
                                 onSquareTap = vm::onCustomSquareTap,
                                 onClear = vm::clearCustomBoard,
                                 onLaunch = vm::launchCustomArena,
@@ -409,6 +423,7 @@ fun BzoneChessApp(
                                 onAskOnlineCoach = vm::askOnlineCoachForAnalysis,
                                 onResetOnlineCoach = vm::resetOnlineCoach,
                                 onRetryPosition = { step -> vm.retryAnalysisAtStep(step) },
+                                onExportPgn = vm::exportCurrentAnalysisPgn,
                                 onBack = {
                                     vm.resetOnlineCoach()
                                     vm.navigateBackToTab()
@@ -466,6 +481,53 @@ fun BzoneChessApp(
                                 settings = settings,
                                 onRecordBestScore = vm::recordCoordTrainerScore,
                                 onBack = vm::navigateBackToTab
+                            )
+                            AppRoute.STORY_MODE -> com.example.ui.screens.StoryModeScreen(
+                                settings = settings,
+                                onStartChapter = vm::startStoryChapter,
+                                onOpenGallery = { vm.navigate(AppRoute.CHARACTER_GALLERY) },
+                                onBack = vm::navigateBackToTab
+                            )
+                            AppRoute.CHARACTER_GALLERY -> com.example.ui.screens.CharacterGalleryScreen(
+                                settings = settings,
+                                onApplySkin = vm::applyGalleryCharacterSkin,
+                                onDuelCharacter = vm::duelGalleryCharacter,
+                                onBack = vm::navigateBackToTab
+                            )
+                            AppRoute.ONLINE_HUB -> com.example.ui.screens.OnlineArenaScreen(
+                                onlineVm = onlineVm,
+                                fallbackPlayerName = profile?.displayName ?: "Commander",
+                                completedStoryCsv = settings.completedStoryChaptersCsv,
+                                characterBondCsv = settings.characterBondCsv,
+                                offlineElo = profile?.eloRating ?: 1200,
+                                offlineTrophies = profile?.unlockedAchievementsCsv?.split(',')?.count { it.isNotBlank() } ?: 0,
+                                onRestoreCloudSave = { save ->
+                                    vm.updateSettings {
+                                        it.copy(
+                                            completedStoryChaptersCsv = save.completedStoryChaptersCsv,
+                                            characterBondCsv = save.characterBondCsv
+                                        )
+                                    }
+                                },
+                                onOpenRoom = { roomId ->
+                                    onlineVm.watchActiveRoom(roomId)
+                                    vm.navigate(AppRoute.ONLINE_MATCH)
+                                },
+                                onOpenAdmin = { vm.navigate(AppRoute.ADMIN_DASHBOARD) },
+                                onBack = vm::navigateBackToTab
+                            )
+                            AppRoute.ONLINE_MATCH -> com.example.ui.screens.OnlineMatchScreen(
+                                onlineVm = onlineVm,
+                                settings = settings,
+                                onBack = { vm.navigate(AppRoute.ONLINE_HUB) }
+                            )
+                            AppRoute.ADMIN_DASHBOARD -> com.example.ui.screens.AdminDashboardScreen(
+                                onlineVm = onlineVm,
+                                onOpenRoom = { roomId ->
+                                    onlineVm.watchActiveRoom(roomId)
+                                    vm.navigate(AppRoute.ONLINE_MATCH)
+                                },
+                                onBack = { vm.navigate(AppRoute.ONLINE_HUB) }
                             )
                         }
                     }

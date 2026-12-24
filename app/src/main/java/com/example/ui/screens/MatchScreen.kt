@@ -65,6 +65,7 @@ import androidx.compose.material.icons.rounded.TableRestaurant
 import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalContext
 import android.content.ContentValues
 import android.graphics.Bitmap
@@ -77,6 +78,7 @@ import com.example.audio.CommentaryEvent
 import com.example.audio.CommentaryGate
 import com.example.audio.SpeakerTarget
 import com.example.audio.commentaryLineFor
+import com.example.audio.personalityDialogueLine
 import com.example.ai.BzoneCoach
 import com.example.ai.OnlineCoachUiState
 import com.example.core.model.CharacterEmote
@@ -235,7 +237,22 @@ fun MatchScreen(
     }
 
     fun sayEvent(event: CommentaryEvent, target: SpeakerTarget, seed: Int, fallback: String? = null) {
-        val line = commentaryLineFor(event, settings.commentatorStyle, s.isIndonesian, settings.commentaryFrequency, seed) ?: fallback ?: return
+        val personalLine = if (settings.commentatorStyle != CommentatorStyle.OFF &&
+            (target == SpeakerTarget.ROBOT || seed % 2 == 1)
+        ) {
+            personalityDialogueLine(
+                event = event,
+                personalityKey = if (target == SpeakerTarget.ROBOT) uiState.aiPersonality.name else settings.commanderSkin.archetype.name,
+                isIndonesian = s.isIndonesian,
+                seedIndex = seed
+            )
+        } else {
+            null
+        }
+        val line = personalLine
+            ?: commentaryLineFor(event, settings.commentatorStyle, s.isIndonesian, settings.commentaryFrequency, seed)
+            ?: fallback
+            ?: return
         if (commentaryGate.allow(event, line, System.currentTimeMillis())) {
             sayLine(line, target)
         }
@@ -260,18 +277,41 @@ fun MatchScreen(
 
     val cameraControllerRef = remember { arrayOf<Camera3DController?>(null) }
 
-    LaunchedEffect(gs.history.size, settings.autoIntroHandshake) {
-        if (gs.history.isEmpty() && settings.autoIntroHandshake && !glFallback2D && uiState.renderMode == RenderMode.MODE_3D && !photoMode) {
-            val prevCmdEmote = settings.commanderEmote
-            val prevBotEmote = settings.robotEmote
-            delay(350L)
-            onUpdateSettings {
-                it.copy(
-                    commanderEmote = CharacterEmote.HANDSHAKE,
-                    robotEmote = CharacterEmote.HANDSHAKE
-                )
-            }
+    var handshakeActive by remember { mutableStateOf(false) }
+    var handshakeSeq by remember { mutableIntStateOf(0) }
+    var introHandshakePlayedForMatch by remember(gs.mode, gs.bossStage, gs.survivalWave) { mutableStateOf(false) }
+
+    // Whenever handshakeSeq increments, play handshake for 2.5s ONCE and then cleanly stop + reset camera
+    LaunchedEffect(handshakeSeq) {
+        if (handshakeSeq > 0) {
+            handshakeActive = true
             cameraControllerRef[0]?.focusSide()
+            delay(2500L)
+            handshakeActive = false
+            if (!photoMode) {
+                cameraControllerRef[0]?.resetCamera()
+            }
+        }
+    }
+
+    // Cancel handshake immediately once a move is played so it never lingers during play
+    LaunchedEffect(gs.history.size) {
+        if (gs.history.isNotEmpty() && handshakeActive) {
+            handshakeActive = false
+        }
+    }
+
+    // Auto-intro handshake plays at most ONCE per match
+    LaunchedEffect(settings.autoIntroHandshake, uiState.renderMode, glFallback2D, photoMode) {
+        if (!introHandshakePlayedForMatch &&
+            gs.history.isEmpty() &&
+            settings.autoIntroHandshake &&
+            !glFallback2D &&
+            uiState.renderMode == RenderMode.MODE_3D &&
+            !photoMode
+        ) {
+            introHandshakePlayedForMatch = true
+            delay(350L)
             val intro = commentaryLineFor(
                 event = CommentaryEvent.INTRO,
                 style = settings.commentatorStyle,
@@ -280,16 +320,7 @@ fun MatchScreen(
                 seedIndex = 0
             ) ?: if (s.isIndonesian) "Salam sportivitas! Selamat bertanding!" else "Good game! Let's shake hands!"
             sayLine(intro, SpeakerTarget.COMMANDER)
-            delay(2800L)
-            onUpdateSettings {
-                it.copy(
-                    commanderEmote = if (it.commanderEmote == CharacterEmote.HANDSHAKE) prevCmdEmote else it.commanderEmote,
-                    robotEmote = if (it.robotEmote == CharacterEmote.HANDSHAKE) prevBotEmote else it.robotEmote
-                )
-            }
-            if (!photoMode) {
-                cameraControllerRef[0]?.resetCamera()
-            }
+            handshakeSeq++
         }
     }
 
@@ -492,17 +523,25 @@ fun MatchScreen(
     }
 
     val triggerHandshake: () -> Unit = {
-        onUpdateSettings {
-            it.copy(
-                commanderEmote = CharacterEmote.HANDSHAKE,
-                robotEmote = CharacterEmote.HANDSHAKE
-            )
-        }
-        cameraController.focusSide()
+        handshakeSeq++
         sayLine(
             if (s.isIndonesian) "Salam sportivitas! Selamat bertanding!" else "Good game! Let's shake hands!",
             SpeakerTarget.COMMANDER
         )
+    }
+
+    val effectiveBoardSettings = remember(settings, handshakeActive) {
+        if (handshakeActive) {
+            settings.copy(
+                commanderEmote = CharacterEmote.HANDSHAKE,
+                robotEmote = CharacterEmote.HANDSHAKE
+            )
+        } else {
+            settings.copy(
+                commanderEmote = if (settings.commanderEmote == CharacterEmote.HANDSHAKE) CharacterEmote.IDLE else settings.commanderEmote,
+                robotEmote = if (settings.robotEmote == CharacterEmote.HANDSHAKE) CharacterEmote.IDLE else settings.robotEmote
+            )
+        }
     }
 
     val boardContent: @Composable (Modifier) -> Unit = { boardMod ->
@@ -558,7 +597,7 @@ fun MatchScreen(
                         robotSkin = settings.robotSkin,
                         showTableAndRobot = settings.show3DRobotAndTable,
                         showRobotOpponent = settings.show3DRobotAndTable && !uiState.isLocalPvp,
-                        settings = settings,
+                        settings = effectiveBoardSettings,
                         robotSpeaking = robotSpeaking,
                         commanderSpeaking = commanderSpeaking,
                         isAiThinking = uiState.isAiThinking,

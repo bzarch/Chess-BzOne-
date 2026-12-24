@@ -54,6 +54,8 @@ import com.example.core.model.HairStyle
 import com.example.core.model.PlayerSettings
 import com.example.core.model.RobotSkin
 import com.example.core.model.StageEnvironment
+import com.example.core.model.VenueCategory
+import com.example.core.model.category
 import com.example.core.model.TimeOfDay
 import com.example.core.model.VoicePersona
 import com.example.core.model.WeatherMode
@@ -100,15 +102,15 @@ fun SceneStudioSheet(
             )
             Column {
                 Text(
-                    text = if (s.isIndonesian) "Studio 3D BZONE V12.0" else "BZONE V12.0 3D Studio",
+                    text = if (s.isIndonesian) "Studio 3D BZONE V13.0" else "BZONE V13.0 3D Studio",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = if (s.isIndonesian) {
-                        "16 Latar, cuaca, waktu, karakter Indo/Anime, aksesori, pose & komentator"
+                        "${StageEnvironment.entries.size} Latar (Nongkrong, Kampung, Kota Indo & Dunia), cuaca, pose & suara"
                     } else {
-                        "16 venues, weather, time of day, Indo/Anime skins, accessories, poses & voice"
+                        "${StageEnvironment.entries.size} venues (Hangout, Village, Indo City & World), weather, poses & voice"
                     },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -171,13 +173,36 @@ fun SceneStudioSheet(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
+                var selectedVenueCategory by remember { mutableStateOf(VenueCategory.ALL) }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    VenueCategory.entries.forEach { cat ->
+                        FilterChip(
+                            selected = selectedVenueCategory == cat,
+                            onClick = { selectedVenueCategory = cat },
+                            modifier = Modifier.testTag("studio_env_cat_${cat.id}"),
+                            label = { Text(if (s.isIndonesian) cat.labelId else cat.labelEn) }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                val filteredEnvs = remember(selectedVenueCategory) {
+                    if (selectedVenueCategory == VenueCategory.ALL) {
+                        StageEnvironment.entries
+                    } else {
+                        StageEnvironment.entries.filter { it.category == selectedVenueCategory }
+                    }
+                }
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    StageEnvironment.entries.forEach { env ->
+                    filteredEnvs.forEach { env ->
                         FilterChip(
                             selected = settings.stageEnvironment == env,
                             onClick = { onUpdateSettings { it.copy(stageEnvironment = env) } },
@@ -424,15 +449,7 @@ fun SceneStudioSheet(
             2 -> {
                 // Emotes + Prominent Handshake Button
                 Button(
-                    onClick = {
-                        onUpdateSettings {
-                            it.copy(
-                                commanderEmote = CharacterEmote.HANDSHAKE,
-                                robotEmote = CharacterEmote.HANDSHAKE
-                            )
-                        }
-                        onTriggerHandshake()
-                    },
+                    onClick = { onTriggerHandshake() },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)
@@ -461,7 +478,10 @@ fun SceneStudioSheet(
                     CharacterEmote.entries.forEach { emote ->
                         FilterChip(
                             selected = settings.commanderEmote == emote,
-                            onClick = { onUpdateSettings { it.copy(commanderEmote = emote) } },
+                            onClick = {
+                                if (emote == CharacterEmote.HANDSHAKE) onTriggerHandshake()
+                                else onUpdateSettings { it.copy(commanderEmote = emote) }
+                            },
                             modifier = Modifier.testTag("cmd_emote_${emote.id}"),
                             label = { Text(if (s.isIndonesian) emote.labelId else emote.labelEn) }
                         )
@@ -483,7 +503,10 @@ fun SceneStudioSheet(
                     CharacterEmote.entries.forEach { emote ->
                         FilterChip(
                             selected = settings.robotEmote == emote,
-                            onClick = { onUpdateSettings { it.copy(robotEmote = emote) } },
+                            onClick = {
+                                if (emote == CharacterEmote.HANDSHAKE) onTriggerHandshake()
+                                else onUpdateSettings { it.copy(robotEmote = emote) }
+                            },
                             modifier = Modifier.testTag("bot_emote_${emote.id}"),
                             label = { Text(if (s.isIndonesian) emote.labelId else emote.labelEn) }
                         )

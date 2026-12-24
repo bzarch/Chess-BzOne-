@@ -41,6 +41,8 @@ import com.example.core.model.RobotSkin
 import com.example.core.model.ScreenOrientationMode
 import com.example.core.model.Square
 import com.example.core.model.StageEnvironment
+import com.example.core.model.VenueCategory
+import com.example.core.model.category
 import com.example.core.model.TableTheme
 import com.example.core.model.TimeOfDay
 import com.example.core.model.WeatherMode
@@ -276,7 +278,7 @@ class ChessEngineTest {
         assertEquals(12, TableTheme.entries.size)
         assertEquals(30, RobotSkin.entries.size)
         assertEquals(36, CommanderSkin.entries.size)
-        assertEquals(16, StageEnvironment.entries.size)
+        assertEquals(48, StageEnvironment.entries.size)
         assertEquals(2, CharacterGender.entries.size)
         assertEquals(16, CharacterEmote.entries.size)
         assertTrue(CharacterEmote.entries.contains(CharacterEmote.HANDSHAKE))
@@ -931,5 +933,212 @@ class ChessEngineTest {
         assertTrue(shouldSpeakEvent(CommentaryEvent.GAME_LOST, CommentaryFrequency.MINIMAL))
         assertFalse(shouldSpeakEvent(CommentaryEvent.OPENING_PHASE, CommentaryFrequency.NORMAL))
         assertTrue(shouldSpeakEvent(CommentaryEvent.ENDGAME_STARTED, CommentaryFrequency.DETAIL))
+    }
+
+    @Test
+    fun v13_aiDifficultyCalibrationAndLab() = kotlinx.coroutines.runBlocking {
+        // Strength & calibration separation
+        assertFalse(BzoneAiLevel.BEGINNER.calibration.useQuiescence)
+        assertFalse(BzoneAiLevel.BEGINNER.calibration.useOpeningBook)
+        assertFalse(BzoneAiLevel.NOVICE.calibration.useOpeningBook)
+        assertTrue(BzoneAiLevel.INTERMEDIATE.calibration.useQuiescence)
+        assertTrue(BzoneAiLevel.INTERMEDIATE.calibration.useOpeningBook)
+        assertTrue(BzoneAiLevel.BZONE_CHAMPION.calibration.sampleChancePercent == 0)
+        assertTrue(BzoneAiLevel.BEGINNER.calibration.sampleChancePercent > BzoneAiLevel.INTERMEDIATE.calibration.sampleChancePercent)
+
+        // Real headless calibration matchup: ADVANCED vs BEGINNER must play 100% legal moves & outperform
+        val report = com.example.ai.AiCalibrationLab.runMatchup(
+            levelA = BzoneAiLevel.ADVANCED,
+            levelB = BzoneAiLevel.BEGINNER,
+            games = 2,
+            maxPlies = 50,
+            thinkTimeOverrideMs = 120L,
+            seedBase = 13001L
+        )
+        assertTrue("All calibration moves must be legal", report.legalMovesOnly)
+        assertTrue("Calibration games must advance plies", report.avgPlies > 4.0)
+        assertEquals(2, report.winsA + report.winsB + report.draws)
+    }
+
+    @Test
+    fun v13_indonesiaAndWorldEnvironments48() {
+        assertEquals(48, StageEnvironment.entries.size)
+        val categories = StageEnvironment.entries.map { it.category }.toSet()
+        assertTrue(categories.contains(VenueCategory.HANGOUT))
+        assertTrue(categories.contains(VenueCategory.KAMPUNG))
+        assertTrue(categories.contains(VenueCategory.CITY_ID))
+        assertTrue(categories.contains(VenueCategory.FESTIVAL_ID))
+        assertTrue(categories.contains(VenueCategory.WORLD))
+        assertTrue(categories.contains(VenueCategory.FANTASY))
+
+        // Every venue resolves preview palette, sky RGB, and floor RGB without crashing
+        for (env in StageEnvironment.entries) {
+            val preview = com.example.renderer3d.envPreviewFor(env)
+            assertNotNull(preview)
+            val sky = StageEnvironments3D.skyColorFor(env, false)
+            assertEquals(3, sky.size)
+            val floor = StageEnvironments3D.floorColorFor(env, tableStyleFor(com.example.core.model.TableTheme.WALNUT_CLUB))
+            assertEquals(3, floor.size)
+            assertEquals(env, StageEnvironment.fromId(env.id))
+        }
+    }
+
+    @Test
+    fun v13_personalityDialogueNaturalAndVaried() {
+        val aggr = com.example.audio.personalityDialogueLine(CommentaryEvent.INTRO, "AGGRESSIVE", true, 0)
+        val defn = com.example.audio.personalityDialogueLine(CommentaryEvent.INTRO, "DEFENSIVE", true, 0)
+        val tact = com.example.audio.personalityDialogueLine(CommentaryEvent.GAME_LOST, "TACTICAL", true, 0)
+        val posi = com.example.audio.personalityDialogueLine(CommentaryEvent.ENDGAME_STARTED, "POSITIONAL", true, 0)
+        assertNotNull(aggr)
+        assertNotNull(defn)
+        assertNotNull(tact)
+        assertNotNull(posi)
+        assertTrue(aggr != defn)
+        assertNotNull(com.example.audio.personalityDialogueLine(CommentaryEvent.CHECK, "AGGRESSIVE", false, 0))
+    }
+
+    @Test
+    fun v13_assetRegistryZeroDuplicatesAndValid() {
+        val report = com.example.assets.BzoneAssetRegistry.buildReport()
+        assertTrue("Duplicate asset IDs: ${report.duplicateIds}", report.duplicateIds.isEmpty())
+        assertTrue("Missing asset metadata: ${report.missingMetadataIds}", report.missingMetadataIds.isEmpty())
+        assertTrue(report.isHealthy)
+        assertEquals(48, report.countsByCategory[com.example.assets.BzoneAssetCategory.ENVIRONMENT])
+        assertEquals(36, report.countsByCategory[com.example.assets.BzoneAssetCategory.COMMANDER_SKIN])
+        assertEquals(30, report.countsByCategory[com.example.assets.BzoneAssetCategory.ROBOT_SKIN])
+        assertTrue("Total registered assets should exceed 180, got ${report.totalAssets}", report.totalAssets >= 180)
+    }
+
+    @Test
+    fun v14_bugFixes_fenValidationPgnRoundTripSanDisambigAndDraws() {
+        // BUG-04: FenCodec.tryFromFen rejects malformed FEN cleanly
+        val (badRows, errRows) = FenCodec.tryFromFen("8/8/8/8/8/8/8 w - - 0 1")
+        org.junit.Assert.assertNull(badRows)
+        assertNotNull(errRows)
+        val (missingKing, errKing) = FenCodec.tryFromFen("8/8/8/8/8/8/8/4K3 w - - 0 1")
+        org.junit.Assert.assertNull(missingKing)
+        assertNotNull(errKing)
+        val (validFen, errOk) = FenCodec.tryFromFen("8/8/8/8/4k3/8/4P3/4K3 w - - 0 1")
+        assertNotNull(validFen)
+        org.junit.Assert.assertNull(errOk)
+
+        // BUG-01: PgnCodec preserves [FEN] and [SetUp "1"] for custom starting positions
+        val customStart = FenCodec.fromFen("4k3/8/8/8/8/8/4R3/4K3 w - - 0 1", GameMode.CUSTOM_ARENA)
+        val mv = ChessEngine.generateLegalMoves(customStart).first { it.toUci() == "e2e7" }
+        val after = ChessEngine.makeMove(customStart, mv)
+        val pgn = PgnCodec.exportPgn(after, "P", "AI")
+        assertTrue(pgn.contains("[SetUp \"1\"]"))
+        assertTrue(pgn.contains("[FEN \"4k3/8/8/8/8/8/4R3/4K3 w - - 0 1\"]"))
+        val imported = PgnCodec.importSanMoves(pgn, GameMode.CUSTOM_ARENA)
+        assertNotNull(imported)
+        assertEquals("e2e7", imported!!.history.first().move.toUci())
+
+        // BUG-03: SAN rank disambiguation for two rooks on the same file
+        val twoRooks = FenCodec.fromFen("4k3/8/8/R7/8/8/8/R3K3 w - - 0 1", GameMode.STANDARD)
+        val rookMove = ChessEngine.generateLegalMoves(twoRooks).first { it.toUci() == "a1a3" }
+        val afterRook = ChessEngine.makeMove(twoRooks, rookMove)
+        assertEquals("R1a3", afterRook.history.last().san)
+
+        // BUG-02: Draw rules (insufficient material) active in BOSS_RUSH, SURVIVAL, CUSTOM_ARENA
+        for (m in listOf(GameMode.BOSS_RUSH, GameMode.SURVIVAL, GameMode.CUSTOM_ARENA)) {
+            val bareKings = FenCodec.fromFen("4k3/8/8/8/8/8/8/4K3 w - - 0 1", m)
+            val evaluated = ChessEngine.computeStatus(bareKings)
+            assertTrue("Expected Draw for bare kings in $m, got $evaluated", evaluated is GameStatus.Draw)
+        }
+
+        // BUG-05: validateCustomBoard honors sideToMove
+        val blackToMoveInCheck = FenCodec.fromFen("4k3/4Q3/8/8/8/8/8/4K3 b - - 0 1", GameMode.CUSTOM_ARENA)
+        val resWhiteTurn = ChessEngine.validateCustomBoard(blackToMoveInCheck.board, PieceColor.WHITE)
+        assertFalse("White to move while Black king is already in check must fail", resWhiteTurn.first)
+        val resBlackTurn = ChessEngine.validateCustomBoard(blackToMoveInCheck.board, PieceColor.BLACK)
+        assertTrue("Black to move while Black king is in check should be allowed", resBlackTurn.first)
+    }
+
+    @Test
+    fun v14_storyGalleryOpeningCoachAndSwissSystem() {
+        // Story Mode & Character Gallery
+        assertEquals(8, com.example.story.StoryModeCatalog.CHAPTERS.size)
+        assertTrue(com.example.story.StoryModeCatalog.GALLERY_ENTRIES.size >= 12)
+        val bondCsv = com.example.story.StoryModeCatalog.encodeBondMap(mapOf("bima" to 120, "kira" to 45))
+        val decoded = com.example.story.StoryModeCatalog.parseBondMap(bondCsv)
+        assertEquals(120, decoded["bima"])
+        assertEquals(45, decoded["kira"])
+        assertTrue(com.example.story.StoryModeCatalog.bondProgress(120).level >= 2)
+
+        // Opening Identification
+        val opening = OpeningBook.identifyOpening(listOf("e2e4", "e7e5", "g1f3", "b8c6", "f1b5"))
+        assertNotNull(opening)
+        assertEquals("C60", opening!!.eco)
+
+        // Grounded Coach explanation & phase breakdown
+        val start = ChessEngine.newGame(GameMode.STANDARD)
+        val items = listOf(
+            MoveAnalysisItem(1, "e4", PieceColor.WHITE, 20, 20, 0, "Best", null),
+            MoveAnalysisItem(20, "Qh5", PieceColor.WHITE, 100, -150, 250, "Blunder", "Nf3"),
+            MoveAnalysisItem(45, "Kd2", PieceColor.WHITE, 50, 30, 20, "Good", "Ke2")
+        )
+        val phase = com.example.ai.BzoneCoach.computePhaseBreakdown(items)
+        assertEquals(0, phase.openingAvgCp)
+        assertEquals(250, phase.middleAvgCp)
+        assertEquals(20, phase.endgameAvgCp)
+        assertTrue(com.example.ai.BzoneCoach.explainAnalysisMove(items[1], start, start, true).contains("Nf3"))
+        assertTrue(com.example.ai.BzoneCoach.explainAnalysisMove(items[1], start, start, false).contains("Nf3"))
+
+        // Swiss System pairings with odd count bye & rematch avoidance
+        val participants = listOf(
+            com.example.ai.ArenaParticipant("A", "Alpha", PersonalityProfile.BZ_MASTER, wins = 2),
+            com.example.ai.ArenaParticipant("B", "Beta", PersonalityProfile.BZ_TITAN, wins = 2),
+            com.example.ai.ArenaParticipant("C", "Gamma", PersonalityProfile.BZ_HUMAN, wins = 1),
+            com.example.ai.ArenaParticipant("D", "Delta", PersonalityProfile.BZ_SHADOW, wins = 1),
+            com.example.ai.ArenaParticipant("E", "Epsilon", PersonalityProfile.BZ_STRATEGIST, wins = 0)
+        )
+        val prev = setOf("A" to "B", "B" to "A")
+        val (pairs, bye) = com.example.ai.TournamentEngine.buildSwissRoundPairings(2, participants, prev)
+        assertNotNull(bye)
+        assertEquals(2, pairs.size)
+        assertTrue(pairs.none { p -> (p.whiteId == "A" && p.blackId == "B") || (p.whiteId == "B" && p.blackId == "A") })
+
+        // Admin auth helper safe default
+        assertFalse(com.example.online.OnlineAuthHelper.isVerifiedAdmin(null))
+    }
+
+    @Test
+    fun v15_elo_swiss_and_clock_invariants() {
+        // Time control parsing
+        assertEquals(300, com.example.online.OnlineRepository.parseTimeControlSeconds("5+3"))
+        assertEquals(600, com.example.online.OnlineRepository.parseTimeControlSeconds("10+0"))
+        assertEquals(180, com.example.online.OnlineRepository.parseTimeControlSeconds("3+2"))
+        assertEquals(300, com.example.online.OnlineRepository.parseTimeControlSeconds("bad"))
+
+        // Elo zero-sum settlement math
+        val (wWin, bLoss) = com.example.online.OnlineRepository.computeEloPair(1200, 1200, 1.0, 24)
+        assertEquals(1212, wWin)
+        assertEquals(1188, bLoss)
+        val (wDraw, bDraw) = com.example.online.OnlineRepository.computeEloPair(1200, 1200, 0.5, 24)
+        assertEquals(1200, wDraw)
+        assertEquals(1200, bDraw)
+
+        // Online Swiss standings with Buchholz tie-break
+        val entries = listOf(
+            com.example.online.OnlineTournamentEntry(userId = "u1", displayName = "Alya", eloRating = 1300),
+            com.example.online.OnlineTournamentEntry(userId = "u2", displayName = "Budi", eloRating = 1250),
+            com.example.online.OnlineTournamentEntry(userId = "u3", displayName = "Citra", eloRating = 1200),
+            com.example.online.OnlineTournamentEntry(userId = "u4", displayName = "Dika", eloRating = 1150)
+        )
+        val pairings = listOf(
+            com.example.online.OnlineTournamentPairing(roundNumber = 1, whiteUid = "u1", whiteName = "Alya", blackUid = "u2", blackName = "Budi", result = "white_win"),
+            com.example.online.OnlineTournamentPairing(roundNumber = 1, whiteUid = "u3", whiteName = "Citra", blackUid = "u4", blackName = "Dika", result = "white_win"),
+            com.example.online.OnlineTournamentPairing(roundNumber = 2, whiteUid = "u1", whiteName = "Alya", blackUid = "u3", blackName = "Citra", result = "draw"),
+            com.example.online.OnlineTournamentPairing(roundNumber = 2, whiteUid = "u2", whiteName = "Budi", blackUid = "u4", blackName = "Dika", result = "white_win")
+        )
+        val standings = com.example.online.OnlineRepository.computeSwissStandings(entries, pairings)
+        assertEquals(4, standings.size)
+        // Alya (1.5 pt, BH = Budi 1.0 + Citra 1.5 = 2.5) > Citra (1.5 pt, BH = Dika 0.0 + Alya 1.5 = 1.5)
+        assertEquals("u1", standings[0].userId)
+        assertEquals(2.5, standings[0].buchholz, 0.001)
+        assertEquals("u3", standings[1].userId)
+        assertEquals(1.5, standings[1].buchholz, 0.001)
+        assertEquals("u2", standings[2].userId)
+        assertEquals("u4", standings[3].userId)
     }
 }

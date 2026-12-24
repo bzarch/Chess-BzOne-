@@ -49,6 +49,10 @@ import com.example.storage.SavedGameEntity
 import com.example.storage.SettingsStore
 import com.example.ai.MatchSummary
 import com.example.core.model.AcademyLesson
+import com.example.story.CharacterGalleryEntry
+import com.example.story.GalleryRole
+import com.example.story.StoryChapter
+import com.example.story.StoryModeCatalog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -63,7 +67,8 @@ import kotlinx.coroutines.launch
 
 enum class AppRoute {
     HOME, PLAY, PUZZLE, STATS, SETTINGS, MATCH, CUSTOM_ARENA, ANALYSIS, OPENING_TRAINER,
-    AI_ARENA, TRAINING_LAB, AI_CHARACTERS, COORD_TRAINER
+    AI_ARENA, TRAINING_LAB, AI_CHARACTERS, COORD_TRAINER, STORY_MODE, CHARACTER_GALLERY,
+    ONLINE_HUB, ONLINE_MATCH, ADMIN_DASHBOARD
 }
 
 data class MatchUiState(
@@ -98,7 +103,10 @@ data class MatchUiState(
     val evalCentipawns: Int = 0,
     val premoveFrom: Square? = null,
     val premoveTo: Square? = null,
-    val drawOfferMessage: String? = null
+    val drawOfferMessage: String? = null,
+    val activeStoryChapter: StoryChapter? = null,
+    val activeGalleryId: String? = null,
+    val lastStoryReaction: String? = null
 )
 
 data class PuzzleUiState(
@@ -134,11 +142,14 @@ data class AnalysisUiState(
     val isLoading: Boolean = false,
     val title: String = "Match Analysis",
     val multiPvLines: List<PvLine> = emptyList(),
-    val isMultiPvLoading: Boolean = false
+    val isMultiPvLoading: Boolean = false,
+    val detectedOpening: OpeningLine? = null,
+    val phaseSummary: BzoneCoach.PhaseAccuracySummary? = null
 )
 
 data class CustomArenaUiState(
     val board: Map<Square, ChessPiece> = ChessEngine.newGame(GameMode.STANDARD).board,
+    val sideToMove: PieceColor = PieceColor.WHITE,
     val selectedBrushColor: PieceColor = PieceColor.WHITE,
     val selectedBrushType: PieceType? = PieceType.QUEEN, // null = eraser
     val validationMessage: String = "Posisi valid! Siap dimainkan",
@@ -258,10 +269,13 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
     fun navigateBackToTab() {
         clockJob?.cancel()
         aiJob?.cancel()
-        if (_route.value == AppRoute.MATCH || _route.value == AppRoute.CUSTOM_ARENA) {
+        if (_route.value == AppRoute.MATCH) {
             saveCurrentMatchSnapshot()
         }
-        _route.value = AppRoute.HOME
+        _route.value = when (_route.value) {
+            AppRoute.ADMIN_DASHBOARD, AppRoute.ONLINE_MATCH -> AppRoute.ONLINE_HUB
+            else -> AppRoute.HOME
+        }
     }
 
     fun updateSettings(transform: (PlayerSettings) -> PlayerSettings) {
@@ -323,6 +337,81 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
         _route.value = AppRoute.MATCH
         startClockLoop()
         maybeTriggerAiMove()
+    }
+
+    // ---- Story Mode & Character Gallery ----
+    fun startStoryChapter(chapter: StoryChapter) {
+        updateSettings { cur ->
+            cur.copy(
+                stageEnvironment = chapter.venue,
+                timeOfDay = chapter.timeOfDay,
+                weatherMode = chapter.weather,
+                commanderSkin = chapter.commanderSkin ?: cur.commanderSkin,
+                robotSkin = chapter.robotSkin ?: cur.robotSkin,
+                commanderEmote = if (chapter.role == GalleryRole.COMMANDER) chapter.rivalEmote else cur.commanderEmote,
+                robotEmote = if (chapter.role == GalleryRole.ROBOT) chapter.rivalEmote else cur.robotEmote
+            )
+        }
+        startNewMatch(
+            mode = GameMode.STANDARD,
+            playerSide = chapter.playerSide,
+            difficulty = chapter.difficulty,
+            personality = chapter.personality,
+            timeControlSec = chapter.timeSec,
+            incrementSec = chapter.incSec
+        )
+        val isId = settings.value.language == AppLanguage.ID
+        _match.update {
+            it.copy(
+                activeStoryChapter = chapter,
+                activeGalleryId = StoryModeCatalog.galleryKeyForChapter(chapter),
+                lastStoryReaction = if (isId) chapter.introId else chapter.introEn
+            )
+        }
+    }
+
+    fun duelGalleryCharacter(entry: CharacterGalleryEntry) {
+        updateSettings { cur ->
+            cur.copy(
+                stageEnvironment = entry.favoriteVenue,
+                commanderSkin = entry.commanderSkin ?: cur.commanderSkin,
+                robotSkin = entry.robotSkin ?: cur.robotSkin,
+                commanderEmote = if (entry.role == GalleryRole.COMMANDER) entry.signatureEmote else cur.commanderEmote,
+                robotEmote = if (entry.role == GalleryRole.ROBOT) entry.signatureEmote else cur.robotEmote
+            )
+        }
+        startNewMatch(
+            mode = GameMode.STANDARD,
+            playerSide = PieceColor.WHITE,
+            difficulty = entry.defaultDifficulty,
+            personality = entry.personality,
+            timeControlSec = 300,
+            incrementSec = 3
+        )
+        val isId = settings.value.language == AppLanguage.ID
+        _match.update {
+            it.copy(
+                activeGalleryId = entry.id,
+                lastStoryReaction = if (isId) entry.quoteId else entry.quoteEn
+            )
+        }
+    }
+
+    fun applyGalleryCharacterSkin(entry: CharacterGalleryEntry) {
+        updateSettings { cur ->
+            cur.copy(
+                commanderSkin = entry.commanderSkin ?: cur.commanderSkin,
+                robotSkin = entry.robotSkin ?: cur.robotSkin,
+                stageEnvironment = entry.favoriteVenue,
+                commanderEmote = if (entry.role == GalleryRole.COMMANDER) entry.signatureEmote else cur.commanderEmote,
+                robotEmote = if (entry.role == GalleryRole.ROBOT) entry.signatureEmote else cur.robotEmote
+            )
+        }
+        audio.playSuccess()
+    }
+
+    fun dismissStoryReaction() {
+        _match.update { it.copy(lastStoryReaction = null) }
     }
 
     fun resumeSavedMatch() {
@@ -898,6 +987,43 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
                 nextSurvivalWave = if (result == "WIN" && finalState.mode == GameMode.SURVIVAL) finalState.survivalWave + 1 else null
             )
 
+            // V14.0 Story Mode completion & Character Friendship/Bond progression
+            val ch = m.activeStoryChapter
+            val galleryId = m.activeGalleryId ?: ch?.let { StoryModeCatalog.galleryKeyForChapter(it) }
+            if (ch != null || galleryId != null) {
+                val isId = settings.value.language == AppLanguage.ID
+                val reaction = if (ch != null) {
+                    when (result) {
+                        "WIN" -> if (isId) ch.winLineId else ch.winLineEn
+                        "LOSS" -> if (isId) ch.loseLineId else ch.loseLineEn
+                        else -> if (isId) ch.drawLineId else ch.drawLineEn
+                    }
+                } else null
+                if (reaction != null) {
+                    _match.update { it.copy(lastStoryReaction = reaction) }
+                }
+                val bondGain = when {
+                    ch != null && result == "WIN" -> ch.bondReward
+                    ch != null && result == "DRAW" -> ch.bondReward / 2
+                    ch != null -> 15
+                    result == "WIN" -> 30
+                    result == "DRAW" -> 18
+                    else -> 10
+                }
+                updateSettings { cur ->
+                    val completed = StoryModeCatalog.parseCompletedChapters(cur.completedStoryChaptersCsv).toMutableSet()
+                    if (ch != null && result == "WIN") completed.add(ch.id)
+                    val bonds = StoryModeCatalog.parseBondMap(cur.characterBondCsv).toMutableMap()
+                    if (galleryId != null) {
+                        bonds[galleryId] = (bonds[galleryId] ?: 0) + bondGain
+                    }
+                    cur.copy(
+                        completedStoryChaptersCsv = StoryModeCatalog.encodeCompletedChapters(completed),
+                        characterBondCsv = StoryModeCatalog.encodeBondMap(bonds)
+                    )
+                }
+            }
+
             // Real local player learning analytics when enabled (vs AI matches with at least 4 plies)
             if (settings.value.learningEnabled &&
                 !m.isLocalPvp &&
@@ -1055,22 +1181,37 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun openAnalysis(mode: GameMode, history: List<com.example.core.model.MoveRecord>, title: String) {
         val startState = history.firstOrNull()?.fenBefore?.let { FenCodec.fromFen(it, mode) } ?: ChessEngine.newGame(mode)
+        val detected = if (mode == GameMode.STANDARD || mode == GameMode.BLITZ || mode == GameMode.RAPID) {
+            OpeningBook.identifyOpening(history.map { it.move.toUci() })
+        } else null
         _analysis.value = AnalysisUiState(
             mode = mode,
             history = history,
             currentStep = 0,
             displayState = startState,
             isLoading = history.isNotEmpty(),
-            title = title
+            title = title,
+            detectedOpening = detected,
+            phaseSummary = null
         )
         _route.value = AppRoute.ANALYSIS
         if (history.isNotEmpty()) {
             viewModelScope.launch {
                 val items = aiEngine.analyzeMatch(history, mode)
                 val summary = aiEngine.summarizeAnalysis(items)
-                _analysis.update { it.copy(items = items, summary = summary, isLoading = false) }
+                val phases = BzoneCoach.computePhaseBreakdown(items)
+                _analysis.update { it.copy(items = items, summary = summary, phaseSummary = phases, isLoading = false) }
             }
         }
+    }
+
+    fun exportCurrentAnalysisPgn() {
+        val a = _analysis.value
+        val rebuilt = if (a.history.isNotEmpty()) {
+            val base = a.history.first().fenBefore.let { FenCodec.fromFen(it, a.mode) }
+            base.copy(history = a.history)
+        } else a.displayState
+        _pgnExportDialog.value = PgnCodec.exportPgn(rebuilt)
     }
 
     fun setAnalysisStep(step: Int) {
@@ -1544,8 +1685,38 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             nextBoard[square] = ChessPiece(ca.selectedBrushColor, ca.selectedBrushType)
         }
-        val (valid, msg) = ChessEngine.validateCustomBoard(nextBoard)
+        val (valid, msg) = ChessEngine.validateCustomBoard(nextBoard, ca.sideToMove)
         _customArena.update { it.copy(board = nextBoard, isValid = valid, validationMessage = msg) }
+    }
+
+    fun setCustomSideToMove(side: PieceColor) {
+        val ca = _customArena.value
+        val (valid, msg) = ChessEngine.validateCustomBoard(ca.board, side)
+        _customArena.update { it.copy(sideToMove = side, isValid = valid, validationMessage = msg) }
+    }
+
+    fun loadCustomFen(rawFen: String): Pair<Boolean, String> {
+        val (parsed, err) = FenCodec.tryFromFen(rawFen, GameMode.STANDARD)
+        return if (parsed != null) {
+            val (valid, msg) = ChessEngine.validateCustomBoard(parsed.board, parsed.sideToMove)
+            _customArena.update {
+                it.copy(
+                    board = parsed.board,
+                    sideToMove = parsed.sideToMove,
+                    isValid = valid,
+                    validationMessage = msg
+                )
+            }
+            true to "FEN dimuat."
+        } else {
+            val reason = err ?: "Format FEN tidak valid."
+            _customArena.update { it.copy(validationMessage = reason) }
+            false to reason
+        }
+    }
+
+    fun loadCustomPreset(fen: String) {
+        loadCustomFen(fen)
     }
 
     fun clearCustomBoard() {
@@ -1553,15 +1724,15 @@ class BzoneViewModel(application: Application) : AndroidViewModel(application) {
             Square(4, 0) to ChessPiece(PieceColor.WHITE, PieceType.KING),
             Square(4, 7) to ChessPiece(PieceColor.BLACK, PieceType.KING)
         )
-        val (valid, msg) = ChessEngine.validateCustomBoard(minimal)
+        val (valid, msg) = ChessEngine.validateCustomBoard(minimal, _customArena.value.sideToMove)
         _customArena.update { it.copy(board = minimal, isValid = valid, validationMessage = msg) }
     }
 
     fun launchCustomArena() {
         val ca = _customArena.value
         if (!ca.isValid) return
-        val fen = FenCodec.toFen(GameState(board = ca.board, sideToMove = PieceColor.WHITE))
-        startNewMatch(GameMode.CUSTOM_ARENA, customFen = fen)
+        val fen = FenCodec.toFen(GameState(board = ca.board, sideToMove = ca.sideToMove))
+        startNewMatch(GameMode.CUSTOM_ARENA, playerSide = ca.sideToMove, customFen = fen)
     }
 
     // ---- PGN Export ----

@@ -28,6 +28,12 @@ object PgnCodec {
             if (state.mode != GameMode.STANDARD) {
                 appendLine("[Variant \"${state.mode.titleEn}\"]")
             }
+            val startFen = state.history.firstOrNull()?.fenBefore
+                ?: if (state.history.isEmpty()) FenCodec.toFen(state) else null
+            if (startFen != null && startFen != FenCodec.STANDARD_START_FEN) {
+                appendLine("[SetUp \"1\"]")
+                appendLine("[FEN \"$startFen\"]")
+            }
             appendLine()
             val pairs = state.history.chunked(2)
             val movetext = pairs.mapIndexed { idx, pair ->
@@ -43,6 +49,14 @@ object PgnCodec {
 
     fun importSanMoves(pgn: String, mode: GameMode = GameMode.STANDARD): GameState? {
         return try {
+            val fenHeader = pgn.lines()
+                .map { it.trim() }
+                .firstOrNull { it.startsWith("[FEN ", ignoreCase = true) && it.endsWith("]") }
+                ?.let { line ->
+                    val firstQuote = line.indexOf('"')
+                    val lastQuote = line.lastIndexOf('"')
+                    if (firstQuote in 0 until lastQuote) line.substring(firstQuote + 1, lastQuote) else null
+                }
             val cleaned = pgn.lines()
                 .filterNot { it.trim().startsWith("[") }
                 .joinToString(" ")
@@ -50,17 +64,23 @@ object PgnCodec {
                 .replace(Regex("\\d+\\.+"), " ")
                 .replace(Regex("(^|\\s)(1-0|0-1|1/2-1/2|\\*)(?=\\s|$)"), " ")
                 .trim()
-            if (cleaned.isEmpty()) return null
-            var state = ChessEngine.newGame(mode)
-            val tokens = cleaned.split(Regex("\\s+"))
-            for (token in tokens) {
-                val stripped = token.trimEnd('+', '#', '!', '?')
-                val matched = ChessEngine.generateLegalMoves(state).firstOrNull { mv ->
-                    val after = ChessEngine.makeMove(state, mv)
-                    val lastSan = after.history.lastOrNull()?.san?.trimEnd('+', '#', '!', '?')
-                    lastSan == stripped || mv.toUci() == stripped.lowercase()
-                } ?: return null
-                state = ChessEngine.makeMove(state, matched)
+            if (cleaned.isEmpty() && fenHeader.isNullOrBlank()) return null
+            var state = if (!fenHeader.isNullOrBlank()) {
+                FenCodec.fromFen(fenHeader, mode)
+            } else {
+                ChessEngine.newGame(mode)
+            }
+            if (cleaned.isNotEmpty()) {
+                val tokens = cleaned.split(Regex("\\s+")).filter { it.isNotBlank() }
+                for (token in tokens) {
+                    val stripped = token.trimEnd('+', '#', '!', '?')
+                    val matched = ChessEngine.generateLegalMoves(state).firstOrNull { mv ->
+                        val after = ChessEngine.makeMove(state, mv)
+                        val lastSan = after.history.lastOrNull()?.san?.trimEnd('+', '#', '!', '?')
+                        lastSan == stripped || mv.toUci() == stripped.lowercase()
+                    } ?: return null
+                    state = ChessEngine.makeMove(state, matched)
+                }
             }
             state
         } catch (_: Exception) {

@@ -99,6 +99,8 @@ fun PlayHubScreen(
     onOpenPuzzles: () -> Unit,
     onOpenOpeningTrainer: () -> Unit,
     onOpenCoordTrainer: () -> Unit = {},
+    onOpenStoryMode: () -> Unit = {},
+    onOpenCharacterGallery: () -> Unit = {},
     onSetRenderMode: ((RenderMode) -> Unit)? = null,
     onUpdateSettings: ((PlayerSettings) -> PlayerSettings) -> Unit = {},
     modifier: Modifier = Modifier
@@ -254,6 +256,30 @@ fun PlayHubScreen(
                         modifier = Modifier.size(22.dp)
                     )
                 }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ModeGridTile(
+                    icon = Icons.AutoMirrored.Rounded.MenuBook,
+                    title = "Story Mode",
+                    desc = if (s.isIndonesian) "8 bab rival Indo, Jepang & Cyber." else "8 Indo, Japan & Cyber chapters.",
+                    badge = "8 Bab",
+                    onClick = onOpenStoryMode,
+                    testTag = "play_open_story_mode",
+                    modifier = Modifier.weight(1f)
+                )
+                ModeGridTile(
+                    icon = Icons.Rounded.Groups,
+                    title = if (s.isIndonesian) "Galeri Karakter" else "Character Gallery",
+                    desc = if (s.isIndonesian) "Profil, kutipan & Bond Lv 1–5." else "Bios, quotes & Bond Lv 1–5.",
+                    badge = "12 Hero",
+                    onClick = onOpenCharacterGallery,
+                    testTag = "play_open_character_gallery",
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 
@@ -565,12 +591,17 @@ internal fun MatchSetupSheet(
         listOf(
             Triple("Off", 0, 0),
             Triple("1+0", 60, 0),
+            Triple("2+1", 120, 1),
             Triple("3+2", 180, 2),
             Triple("5+3", 300, 3),
             Triple("10+0", 600, 0),
-            Triple("15+10", 900, 10)
+            Triple("15+10", 900, 10),
+            Triple("30+0", 1800, 0),
+            Triple("Custom", -1, 0)
         )
     }
+    var customMinutes by remember { mutableIntStateOf(7) }
+    var customIncrement by remember { mutableIntStateOf(5) }
     var timeIdx by remember {
         mutableIntStateOf(
             timePresets.indexOfFirst { it.second == mode.defaultTimeSec && it.third == mode.defaultIncrementSec }
@@ -731,6 +762,24 @@ internal fun MatchSetupSheet(
                     )
                 }
             }
+            if (timePresets[timeIdx].second == -1) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = if (s.isIndonesian) "Custom: $customMinutes menit + $customIncrement dtk" else "Custom: ${customMinutes}m + ${customIncrement}s",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GrandmasterAccent
+                )
+                androidx.compose.material3.Slider(
+                    value = customMinutes.toFloat(),
+                    onValueChange = { customMinutes = it.toInt().coerceIn(1, 60) },
+                    valueRange = 1f..60f
+                )
+                androidx.compose.material3.Slider(
+                    value = customIncrement.toFloat(),
+                    onValueChange = { customIncrement = it.toInt().coerceIn(0, 30) },
+                    valueRange = 0f..30f
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
         }
 
@@ -752,7 +801,9 @@ internal fun MatchSetupSheet(
                     2 -> if (kotlin.random.Random.nextBoolean()) PieceColor.WHITE else PieceColor.BLACK
                     else -> PieceColor.WHITE
                 }
-                val (_, timeSec, incSec) = if (supportsClock) timePresets[timeIdx] else Triple("Off", 0, 0)
+                val preset = if (supportsClock) timePresets[timeIdx] else Triple("Off", 0, 0)
+                val timeSec = if (preset.second == -1) customMinutes * 60 else preset.second
+                val incSec = if (preset.second == -1) customIncrement else preset.third
                 if (isLocalPvp) {
                     onUpdateSettings {
                         it.copy(

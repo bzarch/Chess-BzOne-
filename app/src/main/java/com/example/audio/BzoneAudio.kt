@@ -180,20 +180,49 @@ class BzoneAudio(private val context: Context) {
                     val weather = activeWeather
                     val useVenue = venueAmbientEnabled
                     val baseHz = when (env) {
-                        StageEnvironment.WARKOP_INDO, StageEnvironment.POS_RONDA, StageEnvironment.CAFE_KOPI, StageEnvironment.TONGKRONGAN -> 130.81
-                        StageEnvironment.CANDI_BOROBUDUR, StageEnvironment.DOJO_JEPANG, StageEnvironment.KUIL_SHIBUYA -> 110.0
-                        StageEnvironment.CYBER_ARENA, StageEnvironment.AKIHABARA_STREET, StageEnvironment.DUNGEON_ANIME -> 98.0
-                        StageEnvironment.PANTAI_SUNSET -> 87.31
+                        StageEnvironment.WARKOP_INDO, StageEnvironment.POS_RONDA, StageEnvironment.CAFE_KOPI, StageEnvironment.TONGKRONGAN,
+                        StageEnvironment.ANGKRINGAN_MALAM, StageEnvironment.TERAS_RUMAH, StageEnvironment.BASECAMP_KOMUNITAS, StageEnvironment.CAFE_INDUSTRIAL -> 130.81
+                        StageEnvironment.CANDI_BOROBUDUR, StageEnvironment.DOJO_JEPANG, StageEnvironment.KUIL_SHIBUYA,
+                        StageEnvironment.KERATON_JAWA, StageEnvironment.CANDI_PRAMBANAN, StageEnvironment.BALI_TEMPLE,
+                        StageEnvironment.BAMBOO_FOREST, StageEnvironment.MOUNT_FUJI, StageEnvironment.BALAI_DESA -> 110.0
+                        StageEnvironment.CYBER_ARENA, StageEnvironment.AKIHABARA_STREET, StageEnvironment.DUNGEON_ANIME,
+                        StageEnvironment.SPACE_STATION, StageEnvironment.NEW_YORK_SKYLINE, StageEnvironment.DUBAI_LUXURY,
+                        StageEnvironment.MALANG_MALAM, StageEnvironment.STASIUN_KERETA -> 98.0
+                        StageEnvironment.PANTAI_SUNSET, StageEnvironment.ATLANTIS, StageEnvironment.JEMBATAN_DESA -> 87.31
+                        StageEnvironment.DRAGON_KINGDOM, StageEnvironment.GOTHIC_CATHEDRAL, StageEnvironment.MEDIEVAL_CASTLE -> 82.41
+                        StageEnvironment.HUTAN_TROPIS, StageEnvironment.SNOWY_VILLAGE, StageEnvironment.GAZEBO_SAWAH,
+                        StageEnvironment.SAWAH_PAGI, StageEnvironment.JALAN_KAMPUNG, StageEnvironment.GANG_KAMPUNG -> 123.47
+                        StageEnvironment.FOOD_COURT_MALAM, StageEnvironment.PASAR_MALAM, StageEnvironment.PASAR_TRADISIONAL,
+                        StageEnvironment.ALUN_ALUN_KOTA, StageEnvironment.PASAR_TAKJIL, StageEnvironment.MALAM_TAKBIRAN -> 138.59
                         else -> 110.0
                     }
                     val wantRain = useVenue && weather == WeatherMode.RAIN
-                    val wantSurf = useVenue && env == StageEnvironment.PANTAI_SUNSET
+                    val wantSurf = useVenue && (
+                        env == StageEnvironment.PANTAI_SUNSET ||
+                            env == StageEnvironment.ATLANTIS ||
+                            env == StageEnvironment.JEMBATAN_DESA
+                        )
                     val wantCafeHum = useVenue && (
                         env == StageEnvironment.WARKOP_INDO ||
                             env == StageEnvironment.CAFE_KOPI ||
                             env == StageEnvironment.TONGKRONGAN ||
                             env == StageEnvironment.TOURNAMENT ||
-                            env == StageEnvironment.POS_RONDA
+                            env == StageEnvironment.POS_RONDA ||
+                            env == StageEnvironment.ANGKRINGAN_MALAM ||
+                            env == StageEnvironment.CAFE_INDUSTRIAL ||
+                            env == StageEnvironment.FOOD_COURT_MALAM ||
+                            env == StageEnvironment.BASECAMP_KOMUNITAS ||
+                            env == StageEnvironment.PASAR_MALAM ||
+                            env == StageEnvironment.PASAR_TRADISIONAL ||
+                            env == StageEnvironment.PASAR_TAKJIL ||
+                            env == StageEnvironment.STASIUN_KERETA ||
+                            env == StageEnvironment.MALANG_MALAM ||
+                            env == StageEnvironment.ALUN_ALUN_KOTA ||
+                            env == StageEnvironment.HUTAN_TROPIS ||
+                            env == StageEnvironment.SNOWY_VILLAGE ||
+                            env == StageEnvironment.BAMBOO_FOREST ||
+                            env == StageEnvironment.GAZEBO_SAWAH ||
+                            env == StageEnvironment.SAWAH_PAGI
                         )
                     for (i in buf.indices) {
                         fade += (1.0 - fade) * 0.0005

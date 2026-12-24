@@ -45,6 +45,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.ui.platform.LocalContext
+import com.example.ai.BzoneCoach
 import com.example.ai.OnlineCoachUiState
 import com.example.core.model.PlayerSettings
 import com.example.core.ui.ChessNotationFormatter
@@ -74,10 +82,12 @@ fun AnalysisScreen(
     onAskOnlineCoach: (String?) -> Unit = {},
     onResetOnlineCoach: () -> Unit = {},
     onRetryPosition: (Int) -> Unit = {},
+    onExportPgn: () -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val s = LocalBzoneStrings.current
+    val context = LocalContext.current
     var coachQuestion by remember { mutableStateOf("") }
     val currentItem = if (uiState.currentStep > 0) uiState.items.getOrNull(uiState.currentStep - 1) else null
     val bestMoveArrow = remember(currentItem, uiState.history, uiState.currentStep, uiState.mode) {
@@ -208,6 +218,37 @@ fun AnalysisScreen(
                     modifier = Modifier.weight(1f)
                 )
             }
+            if (blunderIndices.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (s.isIndonesian) "Latih Ulang:" else "Drill:",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CrimsonCheck
+                    )
+                    uiState.items.filter { it.label == "Blunder" || it.label == "Mistake" }.forEach { errItem ->
+                        val sanFmt = ChessNotationFormatter.formatSan(errItem.san, settings.useIndonesianNotation)
+                        FilterChip(
+                            selected = uiState.currentStep == errItem.moveIndex,
+                            onClick = {
+                                onStepChange(errItem.moveIndex)
+                                onRetryPosition((errItem.moveIndex - 1).coerceAtLeast(0))
+                            },
+                            label = {
+                                Text("${errItem.moveIndex}. $sanFmt (${if (errItem.label == "Blunder") "??" else "?"})")
+                            },
+                            modifier = Modifier.testTag("analysis_drill_${errItem.moveIndex}")
+                        )
+                    }
+                }
+            }
         }
 
         // Match Summary Breakdown Card
@@ -244,6 +285,76 @@ fun AnalysisScreen(
                     SummaryStatPill("Inacc.", sum.inaccuracy, AmberWarn)
                     SummaryStatPill("Mistake", sum.mistake, Color(0xFFFB923C))
                     SummaryStatPill("Blunder", sum.blunder, CrimsonCheck)
+                }
+                uiState.detectedOpening?.let { op ->
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${op.eco} • ${op.name}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = GrandmasterAccent
+                        )
+                        GlassBadge(text = if (s.isIndonesian) "Pembukaan" else "Opening", color = V4Gold)
+                    }
+                    Text(
+                        text = if (s.isIndonesian) op.descId else op.descEn,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                uiState.phaseSummary?.let { ph ->
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        SummaryStatPill(
+                            if (s.isIndonesian) "Buka (${ph.openingCount})" else "Open (${ph.openingCount})",
+                            ph.openingAvgCp,
+                            GrandmasterAccent
+                        )
+                        SummaryStatPill(
+                            if (s.isIndonesian) "Tengah (${ph.middleCount})" else "Mid (${ph.middleCount})",
+                            ph.middleAvgCp,
+                            V4Gold
+                        )
+                        SummaryStatPill(
+                            if (s.isIndonesian) "Akhir (${ph.endgameCount})" else "End (${ph.endgameCount})",
+                            ph.endgameAvgCp,
+                            EmeraldWin
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LiquidGlassButton(
+                        text = if (s.isIndonesian) "Salin FEN" else "Copy FEN",
+                        icon = Icons.Rounded.ContentCopy,
+                        primary = false,
+                        onClick = {
+                            val fen = FenCodec.toFen(uiState.displayState)
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("BZONE FEN", fen))
+                            Toast.makeText(context, if (s.isIndonesian) "FEN disalin" else "FEN copied", Toast.LENGTH_SHORT).show()
+                        },
+                        testTag = "analysis_copy_fen_button",
+                        modifier = Modifier.weight(1f)
+                    )
+                    LiquidGlassButton(
+                        text = if (s.isIndonesian) "Ekspor PGN" else "Export PGN",
+                        icon = Icons.Rounded.Share,
+                        primary = false,
+                        onClick = onExportPgn,
+                        testTag = "analysis_export_pgn_button",
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
@@ -308,6 +419,19 @@ fun AnalysisScreen(
                         }
                 ) {
                     val midY = size.height / 2f
+                    // +/- reference lines
+                    drawLine(
+                        color = dividerColor.copy(alpha = 0.35f),
+                        start = Offset(0f, size.height * 0.2f),
+                        end = Offset(size.width, size.height * 0.2f),
+                        strokeWidth = 1f
+                    )
+                    drawLine(
+                        color = dividerColor.copy(alpha = 0.35f),
+                        start = Offset(0f, size.height * 0.8f),
+                        end = Offset(size.width, size.height * 0.8f),
+                        strokeWidth = 1f
+                    )
                     drawLine(
                         color = dividerColor,
                         start = Offset(0f, midY),
@@ -323,11 +447,14 @@ fun AnalysisScreen(
                         if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
                     }
                     drawPath(path, color = GrandmasterAccent, style = Stroke(width = 4f, cap = StrokeCap.Round))
-                    // Mark blunders with red dots
+                    // Mark blunders (red) and mistakes (orange)
                     uiState.items.forEachIndexed { idx, item ->
+                        val norm = (item.evalAfter / 900f).coerceIn(-1f, 1f)
+                        val center = Offset(idx * stepX, midY - norm * (size.height * 0.42f))
                         if (item.label == "Blunder") {
-                            val norm = (item.evalAfter / 900f).coerceIn(-1f, 1f)
-                            drawCircle(CrimsonCheck, radius = 5.5f, center = Offset(idx * stepX, midY - norm * (size.height * 0.42f)))
+                            drawCircle(CrimsonCheck, radius = 6f, center = center)
+                        } else if (item.label == "Mistake") {
+                            drawCircle(Color(0xFFFB923C), radius = 4.5f, center = center)
                         }
                     }
                     if (uiState.currentStep in 1..uiState.items.size) {
@@ -387,6 +514,22 @@ fun AnalysisScreen(
                         text = if (s.isIndonesian) "Alternatif lebih baik (panah biru): $betterFmt" else "Better alternative (cyan arrow): $betterFmt",
                         style = MaterialTheme.typography.bodyMedium,
                         color = EmeraldWin
+                    )
+                }
+                val explanation = remember(item, uiState.history, uiState.currentStep, uiState.mode, s.isIndonesian) {
+                    val rec = uiState.history.getOrNull(uiState.currentStep - 1)
+                    if (rec != null) {
+                        val before = FenCodec.fromFen(rec.fenBefore, uiState.mode)
+                        val after = FenCodec.fromFen(rec.fenAfter, uiState.mode)
+                        BzoneCoach.explainAnalysisMove(item, before, after, s.isIndonesian)
+                    } else null
+                }
+                explanation?.let { note ->
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }

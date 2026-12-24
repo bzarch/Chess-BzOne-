@@ -929,16 +929,25 @@ object ChessEngine {
     fun isClassicOr960(mode: GameMode): Boolean =
         mode == GameMode.STANDARD || mode == GameMode.BLITZ ||
             mode == GameMode.RAPID || mode == GameMode.LOCAL_MULTIPLAYER ||
-            mode == GameMode.AI_VS_AI || mode == GameMode.CHESS_960
+            mode == GameMode.AI_VS_AI || mode == GameMode.CHESS_960 ||
+            mode == GameMode.BOSS_RUSH || mode == GameMode.SURVIVAL ||
+            mode == GameMode.CUSTOM_ARENA
 
-    fun validateCustomBoard(board: Map<Square, ChessPiece>): Pair<Boolean, String> {
+    fun validateCustomBoard(
+        board: Map<Square, ChessPiece>,
+        sideToMove: PieceColor = PieceColor.WHITE
+    ): Pair<Boolean, String> {
         val wk = board.values.count { it.color == PieceColor.WHITE && it.type == PieceType.KING }
         val bk = board.values.count { it.color == PieceColor.BLACK && it.type == PieceType.KING }
         if (wk != 1 || bk != 1) return false to "Harus ada tepat 1 Raja Putih dan 1 Raja Hitam"
         val badPawns = board.any { (sq, p) -> p.type == PieceType.PAWN && (sq.rank == 0 || sq.rank == 7) }
         if (badPawns) return false to "Pion tidak boleh berada di baris 1 atau 8"
-        val tmp = GameState(mode = GameMode.STANDARD, board = board, sideToMove = PieceColor.WHITE)
-        if (isKingInCheck(tmp, PieceColor.BLACK)) return false to "Raja Hitam tidak boleh langsung terkena skak"
+        val opp = sideToMove.opposite()
+        val tmp = GameState(mode = GameMode.STANDARD, board = board, sideToMove = sideToMove)
+        if (isKingInCheck(tmp, opp)) {
+            val oppLabel = if (opp == PieceColor.BLACK) "Hitam" else "Putih"
+            return false to "Raja $oppLabel tidak boleh sedang skak saat giliran lawannya"
+        }
         return true to "Posisi valid! Siap dimainkan"
     }
 
@@ -956,12 +965,22 @@ object ChessEngine {
             if (move.promotion != null) sb.append('=').append(move.promotion.symbol)
         } else {
             sb.append(piece.type.symbol)
-            // Minimal disambiguation
-            val ambiguous = state.board.entries.any { (sq, p) ->
+            // Proper SAN disambiguation: file, rank, or both when needed
+            val ambiguousSquares = state.board.entries.filter { (sq, p) ->
                 sq != move.from && p.color == piece.color && p.type == piece.type &&
                     generatePseudoMovesForPiece(state, sq, p).any { it.to == move.to }
+            }.map { it.key }
+            if (ambiguousSquares.isNotEmpty()) {
+                val sameFile = ambiguousSquares.any { it.file == move.from.file }
+                val sameRank = ambiguousSquares.any { it.rank == move.from.rank }
+                if (!sameFile) {
+                    sb.append(('a' + move.from.file))
+                } else if (!sameRank) {
+                    sb.append(move.from.rank + 1)
+                } else {
+                    sb.append(('a' + move.from.file)).append(move.from.rank + 1)
+                }
             }
-            if (ambiguous) sb.append(('a' + move.from.file))
             if (move.isCapture) sb.append('x')
             sb.append(move.to.toAlgebraic())
         }

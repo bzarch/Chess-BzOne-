@@ -166,4 +166,20 @@ object OpeningBook {
         val valid = matchingNext.filter { it in legalUcis }
         return if (valid.isNotEmpty()) valid.random() else null
     }
+
+    /** Identifies the deepest matching ECO opening line from a played UCI move sequence. */
+    fun identifyOpening(movesUci: List<String>): OpeningLine? {
+        if (movesUci.isEmpty()) return null
+        return OPENINGS
+            .mapNotNull { line ->
+                var matched = 0
+                val limit = minOf(movesUci.size, line.movesUci.size)
+                while (matched < limit && movesUci[matched] == line.movesUci[matched]) {
+                    matched++
+                }
+                if (matched >= 2) line to matched else null
+            }
+            .maxByOrNull { it.second }
+            ?.first
+    }
 }

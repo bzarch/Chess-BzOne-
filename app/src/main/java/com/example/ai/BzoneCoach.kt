@@ -143,4 +143,110 @@ object BzoneCoach {
             )
         }
     }
+
+    data class PhaseAccuracySummary(
+        val openingAvgCp: Int,
+        val openingCount: Int,
+        val middleAvgCp: Int,
+        val middleCount: Int,
+        val endgameAvgCp: Int,
+        val endgameCount: Int
+    )
+
+    fun computePhaseBreakdown(items: List<com.example.core.model.MoveAnalysisItem>): PhaseAccuracySummary {
+        val open = items.filter { it.moveIndex <= 12 }
+        val mid = items.filter { it.moveIndex in 13..30 }
+        val end = items.filter { it.moveIndex > 30 }
+        fun avg(list: List<com.example.core.model.MoveAnalysisItem>) =
+            if (list.isEmpty()) 0 else list.sumOf { it.centipawnLoss } / list.size
+        return PhaseAccuracySummary(
+            openingAvgCp = avg(open),
+            openingCount = open.size,
+            middleAvgCp = avg(mid),
+            middleCount = mid.size,
+            endgameAvgCp = avg(end),
+            endgameCount = end.size
+        )
+    }
+
+    /** Produces a grounded bilingual explanation for an analyzed move using real board state and engine CP loss. */
+    fun explainAnalysisMove(
+        item: com.example.core.model.MoveAnalysisItem,
+        beforeState: GameState,
+        afterState: GameState,
+        isIndonesian: Boolean
+    ): String {
+        val hangingAfter = findHangingPieces(afterState, item.mover)
+        val enemyHanging = findHangingPieces(afterState, item.mover.opposite())
+        val alt = item.betterMoveSan
+        val cpText = if (item.centipawnLoss > 0) "${item.centipawnLoss} CP" else "0 CP"
+        val phaseNoteId = when {
+            item.moveIndex <= 12 -> "Di pembukaan"
+            item.moveIndex <= 30 -> "Di middlegame"
+            else -> "Di endgame"
+        }
+        val phaseNoteEn = when {
+            item.moveIndex <= 12 -> "In the opening"
+            item.moveIndex <= 30 -> "In the middlegame"
+            else -> "In the endgame"
+        }
+        return when (item.label) {
+            "Blunder" -> if (isIndonesian) {
+                buildString {
+                    append("$phaseNoteId, ${item.san} kehilangan sekitar $cpText. ")
+                    if (hangingAfter.isNotEmpty()) {
+                        val sq = hangingAfter.first()
+                        val nm = afterState.board[sq]?.type?.displayNameId ?: "bidak"
+                        append("$nm di ${sq.toAlgebraic()} menjadi tidak terlindungi. ")
+                    }
+                    if (alt != null) append("Pilihan lebih aman: $alt.")
+                }
+            } else {
+                buildString {
+                    append("$phaseNoteEn, ${item.san} loses roughly $cpText. ")
+                    if (hangingAfter.isNotEmpty()) {
+                        val sq = hangingAfter.first()
+                        val nm = afterState.board[sq]?.type?.displayNameEn ?: "piece"
+                        append("Your $nm on ${sq.toAlgebraic()} is left undefended. ")
+                    }
+                    if (alt != null) append("Safer option: $alt.")
+                }
+            }
+            "Mistake" -> if (isIndonesian) {
+                "$phaseNoteId, ${item.san} melepaskan tempo/nilai ($cpText)." +
+                    (if (alt != null) " Mesin menyarankan $alt untuk menjaga inisiatif." else "")
+            } else {
+                "$phaseNoteEn, ${item.san} concedes momentum ($cpText)." +
+                    (if (alt != null) " Engine prefers $alt to maintain the initiative." else "")
+            }
+            "Inaccuracy" -> if (isIndonesian) {
+                "${item.san} masih bisa dimainkan, namun kurang akurat ($cpText)." +
+                    (if (alt != null) " Coba pertimbangkan $alt." else "")
+            } else {
+                "${item.san} is playable but slightly inaccurate ($cpText)." +
+                    (if (alt != null) " Consider $alt instead." else "")
+            }
+            "Best" -> when {
+                afterState.status is GameStatus.Checkmate ->
+                    if (isIndonesian) "Langkah terbaik! ${item.san} langsung mengakhiri laga dengan skakmat."
+                    else "Best move! ${item.san} ends the game with checkmate."
+                enemyHanging.isNotEmpty() -> {
+                    val sq = enemyHanging.first()
+                    if (isIndonesian) "Sangat tepat! ${item.san} menciptakan ancaman langsung terhadap ${afterState.board[sq]?.type?.displayNameId ?: "bidak"} di ${sq.toAlgebraic()}."
+                    else "Accurate! ${item.san} directly pressures the ${afterState.board[sq]?.type?.displayNameEn ?: "piece"} on ${sq.toAlgebraic()}."
+                }
+                else ->
+                    if (isIndonesian) "Langkah paling akurat menurut engine lokal (kehilangan $cpText)."
+                    else "Top engine choice locally ($cpText loss)."
+            }
+            else ->
+                if (isIndonesian) {
+                    val base = "${item.san} langkah solid ($cpText)."
+                    if (beforeState.board.size <= 12) "$base Teruskan aktivasi raja dan pion bebas." else base
+                } else {
+                    val base = "${item.san} is a solid move ($cpText)."
+                    if (beforeState.board.size <= 12) "$base Keep activating your king and passed pawns." else base
+                }
+        }
+    }
 }

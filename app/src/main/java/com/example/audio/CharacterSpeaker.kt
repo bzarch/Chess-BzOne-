@@ -279,6 +279,91 @@ fun commentaryLineFor(
     return pool[(seedIndex and 0x7FFFFFFF) % pool.size]
 }
 
+private val personalityIdLines: Map<String, Map<CommentaryEvent, List<String>>> = mapOf(
+    "aggressive" to mapOf(
+        CommentaryEvent.INTRO to listOf("Ayo kita lihat seberapa kuat pertahananmu hari ini.", "Siap? Aku nggak bakal kasih napas panjang."),
+        CommentaryEvent.CHECK to listOf("Skak! Ayo gerak, jangan ragu.", "Tekanan naik! Rajamu mulai terpojok."),
+        CommentaryEvent.CAPTURE to listOf("Satu celah cukup buatku maju.", "Lumayan, ini membuka jalur serang."),
+        CommentaryEvent.ENDGAME_STARTED to listOf("Masuk babak akhir, waktunya tuntaskan."),
+        CommentaryEvent.GAME_WON to listOf("Serangan tadi benar-benar berbuah hasil."),
+        CommentaryEvent.GAME_LOST to listOf("Wah, permainanmu berani juga! Aku suka.")
+    ),
+    "defensive" to mapOf(
+        CommentaryEvent.INTRO to listOf("Tenang saja, mari bermain rapi dan sabar.", "Aku siap menjaga setiap petak penting."),
+        CommentaryEvent.CHECK to listOf("Skak yang tepat waktu. Tetap tenang ya.", "Hmm, ancaman masuk, tapi pertahananku masih rapat."),
+        CommentaryEvent.CAPTURE to listOf("Pertukaran ini membuat posisiku lebih kokoh.", "Aman, struktur tetap terjaga."),
+        CommentaryEvent.CHECK_RESOLVED to listOf("Sip, badainya sudah lewat.", "Raja kembali aman di balik benteng."),
+        CommentaryEvent.GAME_WON to listOf("Kesabaran memang selalu terbayar."),
+        CommentaryEvent.GAME_LOST to listOf("Pertahanan yang bagus dari pihakmu. Salut.")
+    ),
+    "tactical" to mapOf(
+        CommentaryEvent.INTRO to listOf("Hmm, menarik. Aku suka posisi yang penuh kejutan.", "Hati-hati dengan kombinasi tersembunyi ya."),
+        CommentaryEvent.CHECK to listOf("Skak! Sebentar, apakah kamu melihat ancaman berikutnya?", "Lihat baik-baik, taktiknya baru mulai."),
+        CommentaryEvent.CAPTURE to listOf("Oh! Ada peluang bagus di sana.", "Langkah tajam, mari kita hitung lanjutannya."),
+        CommentaryEvent.PROMOTION to listOf("Wah, perubahan drastis di papan!", "Pion kecil itu baru saja mengubah segalanya."),
+        CommentaryEvent.GAME_WON to listOf("Taktik kecil tadi menentukan seluruh laga."),
+        CommentaryEvent.GAME_LOST to listOf("Hmm, menarik. Aku belum memperkirakan langkah itu.")
+    ),
+    "positional" to mapOf(
+        CommentaryEvent.INTRO to listOf("Mari nikmati permainan strategi yang bersih.", "Pusat papan selalu jadi kunci awal."),
+        CommentaryEvent.OPENING_PHASE to listOf("Struktur pembukaan mulai terbentuk dengan rapi.", "Setiap tempo terasa penting di posisi ini."),
+        CommentaryEvent.CASTLE to listOf("Rokade tepat waktu. Raja aman, benteng aktif."),
+        CommentaryEvent.ENDGAME_STARTED to listOf("Sebentar, aku perlu menghitung ulang permainan akhirnya.", "Pion dan aktivitas raja akan jadi penentu sekarang."),
+        CommentaryEvent.GAME_WON to listOf("Rencana jangka panjang berjalan mulus."),
+        CommentaryEvent.GAME_LOST to listOf("Posisi buatanmu lebih rapi kali ini. Kerja bagus.")
+    )
+)
+
+private val personalityEnLines: Map<String, Map<CommentaryEvent, List<String>>> = mapOf(
+    "aggressive" to mapOf(
+        CommentaryEvent.INTRO to listOf("Let us see how your defense holds up today.", "Ready? I am bringing pressure early."),
+        CommentaryEvent.CHECK to listOf("Check! No room to relax now.", "The king is feeling the heat."),
+        CommentaryEvent.CAPTURE to listOf("One opening is all it takes."),
+        CommentaryEvent.GAME_WON to listOf("Relentless pressure paid off."),
+        CommentaryEvent.GAME_LOST to listOf("Bold attack! I respect that game.")
+    ),
+    "defensive" to mapOf(
+        CommentaryEvent.INTRO to listOf("Let us keep it calm, solid, and patient."),
+        CommentaryEvent.CHECK to listOf("Sharp check. Staying composed here."),
+        CommentaryEvent.CHECK_RESOLVED to listOf("Safe again. Back to the plan."),
+        CommentaryEvent.GAME_WON to listOf("Patience wins in the end."),
+        CommentaryEvent.GAME_LOST to listOf("Well played. You cracked my fortress.")
+    ),
+    "tactical" to mapOf(
+        CommentaryEvent.INTRO to listOf("Hmm, interesting. I enjoy tricky positions."),
+        CommentaryEvent.CHECK to listOf("Check! Did you spot the follow-up?"),
+        CommentaryEvent.CAPTURE to listOf("That opens up some sharp lines."),
+        CommentaryEvent.GAME_WON to listOf("One small tactic sealed the match."),
+        CommentaryEvent.GAME_LOST to listOf("Hmm, interesting. I did not anticipate that move.")
+    ),
+    "positional" to mapOf(
+        CommentaryEvent.INTRO to listOf("Let us enjoy a clean strategic battle."),
+        CommentaryEvent.CASTLE to listOf("King tucked away safely. Time to plan."),
+        CommentaryEvent.ENDGAME_STARTED to listOf("Hold on, let me recalculate this endgame carefully."),
+        CommentaryEvent.GAME_WON to listOf("The long-term plan came together."),
+        CommentaryEvent.GAME_LOST to listOf("Your positional control was sharper today.")
+    )
+)
+
+fun personalityDialogueLine(
+    event: CommentaryEvent,
+    personalityKey: String,
+    isIndonesian: Boolean,
+    seedIndex: Int = 0
+): String? {
+    val norm = personalityKey.lowercase()
+    val bucket = when {
+        norm.contains("aggr") || norm.contains("titan") -> "aggressive"
+        norm.contains("def") || norm.contains("shadow") || norm.contains("guard") -> "defensive"
+        norm.contains("tact") || norm.contains("gambit") || norm.contains("anime") -> "tactical"
+        else -> "positional"
+    }
+    val table = if (isIndonesian) personalityIdLines else personalityEnLines
+    val pool = table[bucket]?.get(event) ?: return null
+    if (pool.isEmpty()) return null
+    return pool[(seedIndex and 0x7FFFFFFF) % pool.size]
+}
+
 /**
  * Hardened Android TextToSpeech manager with:
  * - Distinct gender-tuned vocal profiles for Commander & AI Robot

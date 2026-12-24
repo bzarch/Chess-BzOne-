@@ -152,8 +152,10 @@ class BzoneAiEngine(
             return@withContext SearchResult(moves.first(), 0, 1, 1L, 1L, 1000L, listOf(moves.first().toUci()))
         }
 
-        // Opening Book driven by openingDiversity & level
-        if (level.levelIndex >= 2) {
+        // V13.0: Opening Book strictly gated by level calibration so beginners don't play GM theory
+        val cal = level.calibration
+        val useSampling = cal.sampleChancePercent > 0 || cal.blunderChancePercent > 0
+        if (cal.useOpeningBook) {
             val useBookChance = (0.45f + profile.openingDiversity / 200f).coerceIn(0.25f, 0.95f)
             if (rng.nextFloat() < useBookChance) {
                 val bookUci = OpeningBook.findBookMoveUci(visibleState)
@@ -217,8 +219,8 @@ class BzoneAiEngine(
             val candidates = orderMoves(visibleState, moves, preferredRootUci, ply = 0).take(
                 if (state.mode == GameMode.CRAZYHOUSE) 24 else 48
             )
-            // Aspiration window for depth >= 3 when searching single best line
-            val useAspiration = multiPvCount <= 1 && depth >= 3 && abs(bestScore) < MATE_SCORE - 100
+            // Aspiration window only for deterministic single-best-line searches
+            val useAspiration = !useSampling && multiPvCount <= 1 && depth >= 3 && abs(bestScore) < MATE_SCORE - 100
             var windowAlpha = if (useAspiration) (bestScore - 65).coerceAtLeast(-INF) else -INF
             var windowBeta = if (useAspiration) (bestScore + 65).coerceAtMost(INF) else INF
 
@@ -245,7 +247,11 @@ class BzoneAiEngine(
                     val rawScore = if (nextStatus.isTerminal) {
                         terminalScore(nextStatus, visibleState.sideToMove, depth)
                     } else {
-                        -negamax(afterWithCount, depth - 1, -beta, -alpha, profile, weights, ply = 1, allowNull = true)
+                        -negamax(
+                            afterWithCount, depth - 1, -beta, -alpha, profile, weights,
+                            ply = 1, allowNull = !useSampling,
+                            useQuiescence = cal.useQuiescence, qDepthMax = cal.quiescenceDepth
+                        )
                     }
                     // Slight repetition-avoidance nudge based on patience
                     val repeatPenalty = if (ChessEngine.isClassicOr960(visibleState.mode) &&
@@ -259,8 +265,8 @@ class BzoneAiEngine(
                         topScore = score
                         topMove = move
                     }
-                    // Keep alpha open slightly when multiPvCount > 1 so runner-up lines stay accurately scored
-                    if (multiPvCount <= 1 && score > alpha) alpha = score
+                    // V13.0: Keep root alpha open when sampling or Multi-PV so runner-up moves are accurately scored
+                    if (!useSampling && multiPvCount <= 1 && score > alpha) alpha = score
                 }
 
                 // Re-search with full window if aspiration window failed high/low
@@ -287,25 +293,45 @@ class BzoneAiEngine(
             }
         }
 
-        // Human-like candidate selection governed by level noise, creativity, consistency & errorProbability
+        // V13.0: Calibrated probabilistic move selection (decoupled from personality strength leak)
         var chosenMove = bestMove
         var chosenScore = bestScore
-        if (scoredRoot.size > 1) {
+        if (scoredRoot.size > 1 && useSampling) {
             val topScore = scoredRoot.first().second
             val isForcedMate = abs(topScore) >= MATE_SCORE - 50
             if (!isForcedMate) {
-                val effectiveErrorChance = (level.errorChancePercent + (profile.errorProbability / 3))
-                    .coerceIn(0, 55)
-                val consistencyDamp = (100 - profile.consistency) / 100f
-                val effectiveNoise = (level.noiseCentipawns + (profile.creativity * consistencyDamp * 0.9f).toInt())
-                    .coerceAtLeast(0)
-
-                if (effectiveNoise > 0 && rng.nextInt(100) < (effectiveErrorChance + profile.creativity / 4)) {
-                    val pool = scoredRoot.filter { topScore - it.second <= effectiveNoise }.take(5)
-                    if (pool.size > 1) {
-                        val pick = pool[rng.nextInt(pool.size)]
-                        chosenMove = pick.first
-                        chosenScore = pick.second
+                val poolLimit = cal.rootPoolSize.coerceIn(1, scoredRoot.size)
+                val blunderRoll = rng.nextInt(100)
+                if (cal.blunderChancePercent > 0 && blunderRoll < cal.blunderChancePercent) {
+                    // Genuine beginner/novice oversight: pick uniformly from weaker half of candidate pool
+                    val pool = scoredRoot.take(poolLimit)
+                    val startIdx = (pool.size / 3).coerceAtLeast(1).coerceAtMost(pool.lastIndex)
+                    val pick = pool[startIdx + rng.nextInt(pool.size - startIdx)]
+                    chosenMove = pick.first
+                    chosenScore = pick.second
+                } else {
+                    // Slight personality style nudge strictly bounded so beginners stay beginner-level
+                    val creativityNudge = ((profile.creativity - 50) / 10).coerceIn(-4, 6)
+                    val effectiveSampleChance = (cal.sampleChancePercent + creativityNudge).coerceIn(0, 95)
+                    if (rng.nextInt(100) < effectiveSampleChance) {
+                        val pool = scoredRoot.take(poolLimit)
+                        val temp = cal.temperatureCp.coerceAtLeast(12).toDouble()
+                        val weightsArr = DoubleArray(pool.size) { i ->
+                            val diff = (pool[i].second - topScore).coerceAtLeast(-1200).toDouble()
+                            kotlin.math.exp(diff / temp)
+                        }
+                        val sumW = weightsArr.sum()
+                        var target = rng.nextDouble() * sumW
+                        var pickedIdx = 0
+                        for (i in weightsArr.indices) {
+                            target -= weightsArr[i]
+                            if (target <= 0.0) {
+                                pickedIdx = i
+                                break
+                            }
+                        }
+                        chosenMove = pool[pickedIdx].first
+                        chosenScore = pool[pickedIdx].second
                     }
                 }
             }
@@ -488,7 +514,9 @@ class BzoneAiEngine(
         profile: PersonalityProfile,
         weights: EvalWeights,
         ply: Int,
-        allowNull: Boolean = true
+        allowNull: Boolean = true,
+        useQuiescence: Boolean = true,
+        qDepthMax: Int = 3
     ): Int {
         nodes++
         val status = ChessEngine.computeStatus(state)
@@ -503,10 +531,10 @@ class BzoneAiEngine(
         val depth = if (inCheck && ply < 10) depthInit + 1 else depthInit
 
         if (depth <= 0) {
-            return if (state.mode == GameMode.CRAZYHOUSE || state.mode == GameMode.ATOMIC) {
+            return if (!useQuiescence || qDepthMax <= 0 || state.mode == GameMode.CRAZYHOUSE || state.mode == GameMode.ATOMIC) {
                 evaluator.evaluateSideToMove(state, profile, weights)
             } else {
-                quiescence(state, alphaInit, betaInit, profile, weights, qDepth = 3)
+                quiescence(state, alphaInit, betaInit, profile, weights, qDepth = qDepthMax)
             }
         }
 
@@ -537,7 +565,10 @@ class BzoneAiEngine(
                 enPassantTarget = null
             )
             val nmpR = if (depth >= 5) 3 else 2
-            val nullScore = -negamax(nullState, depth - 1 - nmpR, -beta, -beta + 1, profile, weights, ply + 1, allowNull = false)
+            val nullScore = -negamax(
+                nullState, depth - 1 - nmpR, -beta, -beta + 1, profile, weights,
+                ply + 1, allowNull = false, useQuiescence = useQuiescence, qDepthMax = qDepthMax
+            )
             if (nullScore >= beta) return beta
         }
 
@@ -558,14 +589,23 @@ class BzoneAiEngine(
 
             val score = if (moveIdx >= 4 && depth >= 3 && isQuiet && !inCheck && !givesCheck) {
                 // Late Move Reduction (LMR) with automatic full-depth re-search on improvement
-                val reduced = -negamax(after, depth - 2, -alpha - 1, -alpha, profile, weights, ply + 1, allowNull = true)
+                val reduced = -negamax(
+                    after, depth - 2, -alpha - 1, -alpha, profile, weights,
+                    ply + 1, allowNull = true, useQuiescence = useQuiescence, qDepthMax = qDepthMax
+                )
                 if (reduced > alpha) {
-                    -negamax(after, depth - 1, -beta, -alpha, profile, weights, ply + 1, allowNull = true)
+                    -negamax(
+                        after, depth - 1, -beta, -alpha, profile, weights,
+                        ply + 1, allowNull = true, useQuiescence = useQuiescence, qDepthMax = qDepthMax
+                    )
                 } else {
                     reduced
                 }
             } else {
-                -negamax(after, depth - 1, -beta, -alpha, profile, weights, ply + 1, allowNull = true)
+                -negamax(
+                    after, depth - 1, -beta, -alpha, profile, weights,
+                    ply + 1, allowNull = true, useQuiescence = useQuiescence, qDepthMax = qDepthMax
+                )
             }
 
             if (score > best) {

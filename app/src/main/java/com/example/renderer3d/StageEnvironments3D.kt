@@ -33,6 +33,38 @@ fun envPreviewFor(env: StageEnvironment): EnvPreviewPalette = when (env) {
     StageEnvironment.KUIL_SHIBUYA -> EnvPreviewPalette(Color(0xFF2C1E2E), Color(0xFF6A364B), Color(0xFFF9A8D4))
     StageEnvironment.DUNGEON_ANIME -> EnvPreviewPalette(Color(0xFF0B142C), Color(0xFF1B2B5C), Color(0xFF38BDF8))
     StageEnvironment.ISTANA_EMAS -> EnvPreviewPalette(Color(0xFF221A18), Color(0xFF4B3726), Color(0xFFF3C65D))
+    StageEnvironment.KERATON_JAWA -> EnvPreviewPalette(Color(0xFF2A1912), Color(0xFF6B3E26), Color(0xFFEAB308))
+    StageEnvironment.CANDI_PRAMBANAN -> EnvPreviewPalette(Color(0xFF3E2723), Color(0xFF8D4E32), Color(0xFFFB923C))
+    StageEnvironment.BALI_TEMPLE -> EnvPreviewPalette(Color(0xFF1F2B2E), Color(0xFF3B666B), Color(0xFFFBBF24))
+    StageEnvironment.HUTAN_TROPIS -> EnvPreviewPalette(Color(0xFF0E2418), Color(0xFF1E5232), Color(0xFF86EFAC))
+    StageEnvironment.MOUNT_FUJI -> EnvPreviewPalette(Color(0xFF1E2A48), Color(0xFF5A6FA0), Color(0xFFF9A8D4))
+    StageEnvironment.BAMBOO_FOREST -> EnvPreviewPalette(Color(0xFF11241A), Color(0xFF295838), Color(0xFFA3E635))
+    StageEnvironment.MEDIEVAL_CASTLE -> EnvPreviewPalette(Color(0xFF1C1F26), Color(0xFF444A58), Color(0xFFF97316))
+    StageEnvironment.GOTHIC_CATHEDRAL -> EnvPreviewPalette(Color(0xFF121024), Color(0xFF312A56), Color(0xFFC084FC))
+    StageEnvironment.SNOWY_VILLAGE -> EnvPreviewPalette(Color(0xFF1E2E46), Color(0xFF6B8BB0), Color(0xFFE0F2FE))
+    StageEnvironment.NEW_YORK_SKYLINE -> EnvPreviewPalette(Color(0xFF0D1324), Color(0xFF263554), Color(0xFF38BDF8))
+    StageEnvironment.DUBAI_LUXURY -> EnvPreviewPalette(Color(0xFF1A1614), Color(0xFF4A3820), Color(0xFFFCD34D))
+    StageEnvironment.ATLANTIS -> EnvPreviewPalette(Color(0xFF062138), Color(0xFF0E4B68), Color(0xFF2DD4BF))
+    StageEnvironment.SPACE_STATION -> EnvPreviewPalette(Color(0xFF04060E), Color(0xFF111D38), Color(0xFF60A5FA))
+    StageEnvironment.DRAGON_KINGDOM -> EnvPreviewPalette(Color(0xFF1E0B0B), Color(0xFF5C1A12), Color(0xFFFF6B35))
+    StageEnvironment.ANGKRINGAN_MALAM -> EnvPreviewPalette(Color(0xFF181412), Color(0xFF3E2F20), Color(0xFFF59E0B))
+    StageEnvironment.CAFE_INDUSTRIAL -> EnvPreviewPalette(Color(0xFF1B1D20), Color(0xFF3C4046), Color(0xFFFBBF24))
+    StageEnvironment.TERAS_RUMAH -> EnvPreviewPalette(Color(0xFF28342A), Color(0xFF586E58), Color(0xFFEF4444))
+    StageEnvironment.GAZEBO_SAWAH -> EnvPreviewPalette(Color(0xFF2A4032), Color(0xFF5E8A44), Color(0xFFFDE047))
+    StageEnvironment.FOOD_COURT_MALAM -> EnvPreviewPalette(Color(0xFF1A1624), Color(0xFF4C2E3C), Color(0xFFFB923C))
+    StageEnvironment.BASECAMP_KOMUNITAS -> EnvPreviewPalette(Color(0xFF1B2028), Color(0xFF384252), Color(0xFF38BDF8))
+    StageEnvironment.JALAN_KAMPUNG -> EnvPreviewPalette(Color(0xFF4A3628), Color(0xFF9C6E44), Color(0xFFF59E0B))
+    StageEnvironment.GANG_KAMPUNG -> EnvPreviewPalette(Color(0xFF26302B), Color(0xFF5E6F64), Color(0xFFFCD34D))
+    StageEnvironment.SAWAH_PAGI -> EnvPreviewPalette(Color(0xFF426888), Color(0xFF8FB86E), Color(0xFFFEF08A))
+    StageEnvironment.JEMBATAN_DESA -> EnvPreviewPalette(Color(0xFF1E3A44), Color(0xFF457268), Color(0xFF67E8F9))
+    StageEnvironment.BALAI_DESA -> EnvPreviewPalette(Color(0xFF2C2620), Color(0xFF6A5844), Color(0xFFEF4444))
+    StageEnvironment.MALANG_MALAM -> EnvPreviewPalette(Color(0xFF101626), Color(0xFF2A344B), Color(0xFFFBBF24))
+    StageEnvironment.ALUN_ALUN_KOTA -> EnvPreviewPalette(Color(0xFF141E2E), Color(0xFF2E4458), Color(0xFF4ADE80))
+    StageEnvironment.PASAR_MALAM -> EnvPreviewPalette(Color(0xFF1A1228), Color(0xFF4C2248), Color(0xFFF43F5E))
+    StageEnvironment.PASAR_TRADISIONAL -> EnvPreviewPalette(Color(0xFF24201C), Color(0xFF524436), Color(0xFFFB923C))
+    StageEnvironment.STASIUN_KERETA -> EnvPreviewPalette(Color(0xFF121A26), Color(0xFF2E3C52), Color(0xFF34D399))
+    StageEnvironment.PASAR_TAKJIL -> EnvPreviewPalette(Color(0xFF3E2820), Color(0xFF8C5A2C), Color(0xFF22C55E))
+    StageEnvironment.MALAM_TAKBIRAN -> EnvPreviewPalette(Color(0xFF0B1622), Color(0xFF1B3A32), Color(0xFFFACC15))
 }
 
 /**
@@ -86,6 +118,38 @@ internal object StageEnvironments3D {
             StageEnvironment.KUIL_SHIBUYA -> floatArrayOf(0.18f, 0.11f, 0.18f)
             StageEnvironment.DUNGEON_ANIME -> floatArrayOf(0.05f, 0.08f, 0.20f)
             StageEnvironment.ISTANA_EMAS -> floatArrayOf(0.13f, 0.10f, 0.09f)
+            StageEnvironment.KERATON_JAWA -> floatArrayOf(0.18f, 0.11f, 0.07f)
+            StageEnvironment.CANDI_PRAMBANAN -> floatArrayOf(0.46f, 0.25f, 0.18f)
+            StageEnvironment.BALI_TEMPLE -> floatArrayOf(0.16f, 0.24f, 0.28f)
+            StageEnvironment.HUTAN_TROPIS -> floatArrayOf(0.08f, 0.19f, 0.13f)
+            StageEnvironment.MOUNT_FUJI -> floatArrayOf(0.17f, 0.24f, 0.42f)
+            StageEnvironment.BAMBOO_FOREST -> floatArrayOf(0.09f, 0.18f, 0.13f)
+            StageEnvironment.MEDIEVAL_CASTLE -> floatArrayOf(0.11f, 0.12f, 0.16f)
+            StageEnvironment.GOTHIC_CATHEDRAL -> floatArrayOf(0.07f, 0.06f, 0.14f)
+            StageEnvironment.SNOWY_VILLAGE -> floatArrayOf(0.16f, 0.24f, 0.36f)
+            StageEnvironment.NEW_YORK_SKYLINE -> floatArrayOf(0.06f, 0.08f, 0.16f)
+            StageEnvironment.DUBAI_LUXURY -> floatArrayOf(0.12f, 0.10f, 0.10f)
+            StageEnvironment.ATLANTIS -> floatArrayOf(0.03f, 0.16f, 0.28f)
+            StageEnvironment.SPACE_STATION -> floatArrayOf(0.02f, 0.03f, 0.07f)
+            StageEnvironment.DRAGON_KINGDOM -> floatArrayOf(0.14f, 0.04f, 0.04f)
+            StageEnvironment.ANGKRINGAN_MALAM -> floatArrayOf(0.08f, 0.07f, 0.08f)
+            StageEnvironment.CAFE_INDUSTRIAL -> floatArrayOf(0.12f, 0.13f, 0.15f)
+            StageEnvironment.TERAS_RUMAH -> floatArrayOf(0.28f, 0.36f, 0.30f)
+            StageEnvironment.GAZEBO_SAWAH -> floatArrayOf(0.32f, 0.48f, 0.42f)
+            StageEnvironment.FOOD_COURT_MALAM -> floatArrayOf(0.09f, 0.08f, 0.13f)
+            StageEnvironment.BASECAMP_KOMUNITAS -> floatArrayOf(0.10f, 0.12f, 0.16f)
+            StageEnvironment.JALAN_KAMPUNG -> floatArrayOf(0.54f, 0.36f, 0.24f)
+            StageEnvironment.GANG_KAMPUNG -> floatArrayOf(0.20f, 0.24f, 0.22f)
+            StageEnvironment.SAWAH_PAGI -> floatArrayOf(0.46f, 0.66f, 0.80f)
+            StageEnvironment.JEMBATAN_DESA -> floatArrayOf(0.24f, 0.42f, 0.48f)
+            StageEnvironment.BALAI_DESA -> floatArrayOf(0.26f, 0.24f, 0.22f)
+            StageEnvironment.MALANG_MALAM -> floatArrayOf(0.06f, 0.09f, 0.16f)
+            StageEnvironment.ALUN_ALUN_KOTA -> floatArrayOf(0.08f, 0.12f, 0.19f)
+            StageEnvironment.PASAR_MALAM -> floatArrayOf(0.09f, 0.06f, 0.14f)
+            StageEnvironment.PASAR_TRADISIONAL -> floatArrayOf(0.14f, 0.12f, 0.11f)
+            StageEnvironment.STASIUN_KERETA -> floatArrayOf(0.07f, 0.10f, 0.16f)
+            StageEnvironment.PASAR_TAKJIL -> floatArrayOf(0.52f, 0.32f, 0.20f)
+            StageEnvironment.MALAM_TAKBIRAN -> floatArrayOf(0.04f, 0.08f, 0.14f)
         }
         return when (timeOfDay) {
             TimeOfDay.AUTO_VENUE -> base
@@ -124,6 +188,38 @@ internal object StageEnvironments3D {
         StageEnvironment.KUIL_SHIBUYA -> floatArrayOf(0.38f, 0.34f, 0.36f) // Stone path
         StageEnvironment.DUNGEON_ANIME -> floatArrayOf(0.10f, 0.13f, 0.24f) // Arcane slate
         StageEnvironment.ISTANA_EMAS -> floatArrayOf(0.76f, 0.72f, 0.66f) // Marble tile
+        StageEnvironment.KERATON_JAWA -> floatArrayOf(0.36f, 0.22f, 0.14f) // Teak wood
+        StageEnvironment.CANDI_PRAMBANAN -> floatArrayOf(0.30f, 0.26f, 0.24f) // Volcanic stone
+        StageEnvironment.BALI_TEMPLE -> floatArrayOf(0.28f, 0.30f, 0.29f) // Temple basalt
+        StageEnvironment.HUTAN_TROPIS -> floatArrayOf(0.12f, 0.28f, 0.14f) // Forest moss
+        StageEnvironment.MOUNT_FUJI -> floatArrayOf(0.20f, 0.32f, 0.44f) // Mirror lake edge
+        StageEnvironment.BAMBOO_FOREST -> floatArrayOf(0.18f, 0.26f, 0.16f) // Moss & gravel
+        StageEnvironment.MEDIEVAL_CASTLE -> floatArrayOf(0.26f, 0.27f, 0.29f) // Cobble stone
+        StageEnvironment.GOTHIC_CATHEDRAL -> floatArrayOf(0.18f, 0.17f, 0.22f) // Dark slate
+        StageEnvironment.SNOWY_VILLAGE -> floatArrayOf(0.84f, 0.89f, 0.94f) // Snow blanket
+        StageEnvironment.NEW_YORK_SKYLINE -> floatArrayOf(0.14f, 0.16f, 0.22f) // Rooftop deck
+        StageEnvironment.DUBAI_LUXURY -> floatArrayOf(0.22f, 0.20f, 0.18f) // Polished onyx
+        StageEnvironment.ATLANTIS -> floatArrayOf(0.08f, 0.26f, 0.34f) // Ocean floor stone
+        StageEnvironment.SPACE_STATION -> floatArrayOf(0.10f, 0.13f, 0.18f) // Brushed deck plate
+        StageEnvironment.DRAGON_KINGDOM -> floatArrayOf(0.16f, 0.10f, 0.10f) // Obsidian basalt
+        StageEnvironment.ANGKRINGAN_MALAM -> floatArrayOf(0.18f, 0.17f, 0.16f) // Roadside asphalt
+        StageEnvironment.CAFE_INDUSTRIAL -> floatArrayOf(0.26f, 0.26f, 0.28f) // Polished concrete
+        StageEnvironment.TERAS_RUMAH -> floatArrayOf(0.68f, 0.64f, 0.56f) // Porch ceramic tile
+        StageEnvironment.GAZEBO_SAWAH -> floatArrayOf(0.24f, 0.44f, 0.18f) // Rice paddy green
+        StageEnvironment.FOOD_COURT_MALAM -> floatArrayOf(0.22f, 0.20f, 0.20f) // Courtyard paving
+        StageEnvironment.BASECAMP_KOMUNITAS -> floatArrayOf(0.32f, 0.26f, 0.22f) // Warm tile/wood
+        StageEnvironment.JALAN_KAMPUNG -> floatArrayOf(0.24f, 0.23f, 0.22f) // Village road
+        StageEnvironment.GANG_KAMPUNG -> floatArrayOf(0.34f, 0.33f, 0.30f) // Alley paving block
+        StageEnvironment.SAWAH_PAGI -> floatArrayOf(0.28f, 0.52f, 0.20f) // Morning rice field
+        StageEnvironment.JEMBATAN_DESA -> floatArrayOf(0.22f, 0.36f, 0.22f) // Riverbank grass
+        StageEnvironment.BALAI_DESA -> floatArrayOf(0.48f, 0.44f, 0.38f) // Village courtyard
+        StageEnvironment.MALANG_MALAM -> floatArrayOf(0.15f, 0.16f, 0.20f) // Night boulevard
+        StageEnvironment.ALUN_ALUN_KOTA -> floatArrayOf(0.18f, 0.32f, 0.20f) // Square lawn
+        StageEnvironment.PASAR_MALAM -> floatArrayOf(0.18f, 0.16f, 0.18f) // Fairground
+        StageEnvironment.PASAR_TRADISIONAL -> floatArrayOf(0.28f, 0.25f, 0.22f) // Market floor
+        StageEnvironment.STASIUN_KERETA -> floatArrayOf(0.28f, 0.30f, 0.34f) // Station platform
+        StageEnvironment.PASAR_TAKJIL -> floatArrayOf(0.26f, 0.24f, 0.22f) // Evening street
+        StageEnvironment.MALAM_TAKBIRAN -> floatArrayOf(0.16f, 0.20f, 0.18f) // Calm village lane
     }
 
     fun drawEnvironment(
@@ -140,23 +236,29 @@ internal object StageEnvironments3D {
         val tSec = nowNs * 1.0e-9
         val floorRgb = floorColorFor(env, tStyle)
         val floorTexMode = when (env) {
-            StageEnvironment.RUMAH, StageEnvironment.CAFE_KOPI, StageEnvironment.DOJO_JEPANG -> 1f // wood parquet / tatami
-            StageEnvironment.WARKOP_INDO, StageEnvironment.TOURNAMENT, StageEnvironment.ROOFTOP_MALAM, StageEnvironment.AKIHABARA_STREET -> 2f // tile / panel seams
-            StageEnvironment.CYBER_ARENA, StageEnvironment.DUNGEON_ANIME -> 3f // brushed metal / arcane slate
-            StageEnvironment.TAMAN_KOTA, StageEnvironment.POS_RONDA -> 4f // soft woven/grass surface
-            StageEnvironment.CANDI_BOROBUDUR, StageEnvironment.ISTANA_EMAS, StageEnvironment.KUIL_SHIBUYA -> 5f // stone & marble veins
+            StageEnvironment.RUMAH, StageEnvironment.CAFE_KOPI, StageEnvironment.DOJO_JEPANG, StageEnvironment.KERATON_JAWA, StageEnvironment.BASECAMP_KOMUNITAS -> 1f // wood parquet / tatami / teak
+            StageEnvironment.WARKOP_INDO, StageEnvironment.TOURNAMENT, StageEnvironment.ROOFTOP_MALAM, StageEnvironment.AKIHABARA_STREET,
+            StageEnvironment.NEW_YORK_SKYLINE, StageEnvironment.TERAS_RUMAH, StageEnvironment.FOOD_COURT_MALAM, StageEnvironment.PASAR_TRADISIONAL,
+            StageEnvironment.GANG_KAMPUNG, StageEnvironment.BALAI_DESA, StageEnvironment.MALANG_MALAM -> 2f // tile / paving / panel seams
+            StageEnvironment.CYBER_ARENA, StageEnvironment.DUNGEON_ANIME, StageEnvironment.SPACE_STATION, StageEnvironment.DUBAI_LUXURY,
+            StageEnvironment.CAFE_INDUSTRIAL, StageEnvironment.STASIUN_KERETA -> 3f // brushed metal / concrete / platform
+            StageEnvironment.TAMAN_KOTA, StageEnvironment.POS_RONDA, StageEnvironment.HUTAN_TROPIS, StageEnvironment.BAMBOO_FOREST, StageEnvironment.SNOWY_VILLAGE,
+            StageEnvironment.GAZEBO_SAWAH, StageEnvironment.SAWAH_PAGI, StageEnvironment.JEMBATAN_DESA, StageEnvironment.ALUN_ALUN_KOTA -> 4f // organic grass / ricefield
+            StageEnvironment.CANDI_BOROBUDUR, StageEnvironment.ISTANA_EMAS, StageEnvironment.KUIL_SHIBUYA,
+            StageEnvironment.CANDI_PRAMBANAN, StageEnvironment.BALI_TEMPLE, StageEnvironment.MEDIEVAL_CASTLE,
+            StageEnvironment.GOTHIC_CATHEDRAL, StageEnvironment.ATLANTIS, StageEnvironment.DRAGON_KINGDOM -> 5f // stone & marble veins
             else -> 0f
         }
         val floorMetallic = when (env) {
-            StageEnvironment.CYBER_ARENA -> 0.42f
-            StageEnvironment.ISTANA_EMAS, StageEnvironment.DUNGEON_ANIME -> 0.24f
-            StageEnvironment.AKIHABARA_STREET -> 0.18f
+            StageEnvironment.CYBER_ARENA, StageEnvironment.SPACE_STATION -> 0.45f
+            StageEnvironment.ISTANA_EMAS, StageEnvironment.DUNGEON_ANIME, StageEnvironment.DUBAI_LUXURY, StageEnvironment.STASIUN_KERETA -> 0.28f
+            StageEnvironment.AKIHABARA_STREET, StageEnvironment.NEW_YORK_SKYLINE, StageEnvironment.ATLANTIS, StageEnvironment.MALANG_MALAM -> 0.18f
             else -> 0.06f
         }
         val floorShininess = when (env) {
-            StageEnvironment.ISTANA_EMAS, StageEnvironment.CYBER_ARENA, StageEnvironment.DUNGEON_ANIME -> 58f
-            StageEnvironment.RUMAH, StageEnvironment.CAFE_KOPI -> 26f
-            StageEnvironment.AKIHABARA_STREET -> 42f
+            StageEnvironment.ISTANA_EMAS, StageEnvironment.CYBER_ARENA, StageEnvironment.DUNGEON_ANIME, StageEnvironment.DUBAI_LUXURY, StageEnvironment.SPACE_STATION -> 60f
+            StageEnvironment.RUMAH, StageEnvironment.CAFE_KOPI, StageEnvironment.KERATON_JAWA, StageEnvironment.CAFE_INDUSTRIAL -> 28f
+            StageEnvironment.AKIHABARA_STREET, StageEnvironment.NEW_YORK_SKYLINE, StageEnvironment.ATLANTIS, StageEnvironment.MOUNT_FUJI, StageEnvironment.MALANG_MALAM -> 44f
             else -> 12f
         }
         ctx.setMaterial(floorShininess, floorMetallic, floorTexMode)
@@ -199,6 +301,21 @@ internal object StageEnvironments3D {
             StageEnvironment.KUIL_SHIBUYA -> drawSakuraShrine(ctx, p, tSec)
             StageEnvironment.DUNGEON_ANIME -> drawAnimeCrystalHall(ctx, p, tSec)
             StageEnvironment.ISTANA_EMAS -> drawRoyalPalace(ctx, p, tSec)
+            StageEnvironment.KERATON_JAWA -> drawKeratonJawa(ctx, p, tSec)
+            StageEnvironment.CANDI_PRAMBANAN -> drawCandiPrambanan(ctx, p, tSec)
+            StageEnvironment.BALI_TEMPLE -> drawBaliTemple(ctx, p, tSec)
+            StageEnvironment.HUTAN_TROPIS -> drawTropicalJungle(ctx, p, tSec)
+            StageEnvironment.MOUNT_FUJI -> drawMountFuji(ctx, p, tSec)
+            StageEnvironment.BAMBOO_FOREST -> drawBambooForest(ctx, p, tSec)
+            StageEnvironment.MEDIEVAL_CASTLE -> drawMedievalCastle(ctx, p, tSec)
+            StageEnvironment.GOTHIC_CATHEDRAL -> drawGothicCathedral(ctx, p, tSec)
+            StageEnvironment.SNOWY_VILLAGE -> drawSnowyVillage(ctx, p, tSec)
+            StageEnvironment.NEW_YORK_SKYLINE -> drawNewYorkSkyline(ctx, p, tSec)
+            StageEnvironment.DUBAI_LUXURY -> drawDubaiLuxury(ctx, p, tSec)
+            StageEnvironment.ATLANTIS -> drawAtlantis(ctx, p, tSec)
+            StageEnvironment.SPACE_STATION -> drawSpaceStation(ctx, p, tSec)
+            StageEnvironment.DRAGON_KINGDOM -> drawDragonKingdom(ctx, p, tSec)
+            else -> StageIndonesiaEnvironments3D.drawIfSupported(ctx, p, env, tSec)
         }
 
         if (weather != WeatherMode.CLEAR) {
@@ -694,5 +811,249 @@ internal object StageEnvironments3D {
             val flicker = (0.78 + 0.22 * sin(tSec * 2.8 + i * 1.3)).toFloat()
             ctx.draw(p.sphere, x, yTop - sag, z, 0.34f, 0.34f, 0.34f, warmBulb, flicker)
         }
+    }
+
+    // ---- V13.0 World Theme Collection (14 Additional Distinct 3D Venues) ----
+
+    private fun drawKeratonJawa(ctx: HdDrawContext, p: HdPrimitiveLibrary, tSec: Double) {
+        val glow = (0.85 + 0.15 * sin(tSec * 1.8)).toFloat()
+        ctx.setMaterial(26f, 0.12f, 1f)
+        // Carved teak joglo pillars (soko guru)
+        for (px in floatArrayOf(-11.5f, -5.8f, 5.8f, 11.5f)) {
+            ctx.draw(p.cylinder, px, 1.0f, -15.5f, 0.68f, 10.6f, 0.68f, woodDark)
+            ctx.draw(p.box, px, -3.8f, -15.5f, 1.6f, 0.9f, 1.6f, floatArrayOf(0.28f, 0.26f, 0.24f))
+            ctx.draw(p.box, px, 6.2f, -15.5f, 1.4f, 0.5f, 1.4f, goldTrim)
+        }
+        // Layered pyramidal joglo roof & brass hanging lamp
+        ctx.draw(p.box, 0f, 6.8f, -15.5f, 29f, 0.8f, 6.5f, woodWarm)
+        ctx.draw(p.cone, 0f, 9.2f, -15.5f, 16f, 4.2f, 7.5f, floatArrayOf(0.32f, 0.18f, 0.10f))
+        ctx.draw(p.ring, 0f, -4.32f, 0f, 10.8f, 0.05f, 10.8f, goldTrim, 0.62f)
+        ctx.draw(p.sphere, 0f, 5.2f, -11.5f, 0.85f, 0.95f, 0.85f, warmBulb, glow)
+        drawTree(ctx, p, -14.5f, -12.0f, 0.8f, leafDark, leafBright, tSec, 0.4)
+        drawTree(ctx, p, 14.5f, -12.0f, 0.8f, leafDark, leafBright, tSec, 1.2)
+    }
+
+    private fun drawCandiPrambanan(ctx: HdDrawContext, p: HdPrimitiveLibrary, tSec: Double) {
+        val stone = floatArrayOf(0.25f, 0.22f, 0.21f)
+        val stoneHi = floatArrayOf(0.36f, 0.31f, 0.28f)
+        ctx.setMaterial(12f, 0.05f, 5f)
+        // Three iconic towering Hindu temple spires (Trimurti silhouette)
+        val spires = arrayOf(-10.5f to 9.5f, 0f to 13.5f, 10.5f to 9.5f)
+        for ((sx, h) in spires) {
+            ctx.draw(p.box, sx, -3.2f, -21.5f, 5.4f, 2.6f, 5.4f, stone)
+            ctx.draw(p.box, sx, -1.2f, -21.5f, 4.2f, 2.2f, 4.2f, stoneHi)
+            ctx.draw(p.cone, sx, -0.4f + h * 0.45f, -21.5f, 4.2f, h, 4.2f, stone)
+            ctx.draw(p.sphere, sx, -0.4f + h * 0.92f, -21.5f, 0.72f, 1.2f, 0.72f, stoneHi)
+        }
+        val glow = (0.78 + 0.18 * sin(tSec * 1.2)).toFloat()
+        ctx.draw(p.sphere, -4f, 4.6f, -32.0f, 11f, 11f, 1.5f, floatArrayOf(1.0f, 0.56f, 0.24f), glow * 0.8f)
+        ctx.draw(p.ring, 0f, -4.32f, 0f, 11.4f, 0.05f, 11.4f, goldTrim, 0.5f)
+    }
+
+    private fun drawBaliTemple(ctx: HdDrawContext, p: HdPrimitiveLibrary, tSec: Double) {
+        val basalt = floatArrayOf(0.24f, 0.25f, 0.25f)
+        ctx.setMaterial(16f, 0.06f, 5f)
+        // Mirror lotus pond flanking walkway
+        ctx.draw(p.box, 0f, -4.36f, -15.5f, 28f, 0.08f, 10f, floatArrayOf(0.08f, 0.42f, 0.46f))
+        // Iconic Candi Bentar split gate
+        for (s in floatArrayOf(-1f, 1f)) {
+            ctx.draw(p.box, s * 6.8f, -1.2f, -18.0f, 3.6f, 6.2f, 2.6f, basalt)
+            ctx.draw(p.cone, s * 6.8f, 4.2f, -18.0f, 3.4f, 5.2f, 2.4f, basalt)
+            // Ceremonial Balinese Tedung umbrellas
+            ctx.draw(p.cylinder, s * 10.6f, -1.0f, -13.5f, 0.14f, 6.6f, 0.14f, goldTrim)
+            ctx.draw(p.cone, s * 10.6f, 2.4f, -13.5f, 2.8f, 0.85f, 2.8f, if (s < 0) goldTrim else marbleWhite)
+        }
+        drawTree(ctx, p, -14.2f, -10.5f, 0.9f, leafDark, leafBright, tSec, 0.6)
+        drawTree(ctx, p, 14.2f, -10.5f, 0.9f, leafDark, leafBright, tSec, 1.8)
+    }
+
+    private fun drawTropicalJungle(ctx: HdDrawContext, p: HdPrimitiveLibrary, tSec: Double) {
+        val deepGreen = floatArrayOf(0.07f, 0.28f, 0.14f)
+        val limeGreen = floatArrayOf(0.24f, 0.58f, 0.22f)
+        ctx.setMaterial(12f, 0.02f, 4f)
+        val spots = arrayOf(-14f to -13f, -8f to -17f, 0f to -19f, 8f to -17f, 14f to -13f, -15f to -2f, 15f to -2f)
+        spots.forEachIndexed { idx, (tx, tz) ->
+            drawTree(ctx, p, tx, tz, 1.3f + (idx % 2) * 0.35f, deepGreen, limeGreen, tSec, idx * 0.7)
+        }
+        // Subtle sunbeam shafts slanting through canopy
+        val beam = (0.14 + 0.05 * sin(tSec * 1.1)).toFloat()
+        ctx.draw(p.cylinder, -3f, 2.5f, -14f, 2.4f, 16f, 2.4f, floatArrayOf(0.96f, 0.92f, 0.52f), beam, rotZDeg = -18f)
+        ctx.draw(p.cylinder, 4.5f, 2.5f, -16f, 1.8f, 16f, 1.8f, floatArrayOf(0.96f, 0.92f, 0.52f), beam * 0.8f, rotZDeg = -18f)
+    }
+
+    private fun drawMountFuji(ctx: HdDrawContext, p: HdPrimitiveLibrary, tSec: Double) {
+        // Mirror lake horizon behind wooden viewing pier
+        ctx.setMaterial(52f, 0.34f, 0f)
+        ctx.draw(p.box, 0f, -4.36f, -21f, 70f, 0.10f, 20f, floatArrayOf(0.14f, 0.36f, 0.58f))
+        ctx.draw(p.disc, 0f, -4.32f, 0f, 10.8f, 0.08f, 10.8f, woodWarm)
+        // Majestic Fuji cone + snow cap
+        ctx.setMaterial(14f, 0.02f, 0f)
+        ctx.draw(p.cone, 0f, 4.2f, -31.0f, 26f, 17f, 18f, floatArrayOf(0.24f, 0.30f, 0.44f))
+        ctx.draw(p.cone, 0f, 9.6f, -30.5f, 11.2f, 6.8f, 8.2f, floatArrayOf(0.95f, 0.96f, 1.0f))
+        // Framing sakura blossoms
+        drawTree(ctx, p, -13.0f, -11.5f, 1.05f, sakuraPink, floatArrayOf(1.0f, 0.82f, 0.90f), tSec, 0.3)
+        drawTree(ctx, p, 13.0f, -11.5f, 1.05f, sakuraPink, floatArrayOf(1.0f, 0.82f, 0.90f), tSec, 1.5)
+    }
+
+    private fun drawBambooForest(ctx: HdDrawContext, p: HdPrimitiveLibrary, tSec: Double) {
+        val bambooCol = floatArrayOf(0.24f, 0.52f, 0.24f)
+        val bambooLight = floatArrayOf(0.42f, 0.72f, 0.30f)
+        ctx.setMaterial(24f, 0.08f, 0f)
+        // Dense vertical swaying bamboo stalks framing the arena
+        for (i in 0..16) {
+            val angle = -2.6 + i * 0.32
+            val rad = 14.5f + (i % 3) * 2.2f
+            val bx = (cos(angle) * rad).toFloat()
+            val bz = (sin(angle) * rad).toFloat() - 5.0f
+            val sway = (sin(tSec * 1.1 + i * 0.8) * 2.5).toFloat()
+            ctx.draw(p.cylinder, bx, 2.5f, bz, 0.38f + (i % 2) * 0.14f, 14f, 0.38f + (i % 2) * 0.14f, if (i % 2 == 0) bambooCol else bambooLight, rotZDeg = sway)
+        }
+        val glow = (0.85 + 0.15 * sin(tSec * 2.0)).toFloat()
+        for (lx in floatArrayOf(-8.5f, 8.5f)) {
+            ctx.draw(p.cylinder, lx, -2.5f, -12.5f, 0.6f, 3.2f, 0.6f, floatArrayOf(0.44f, 0.44f, 0.42f))
+            ctx.draw(p.box, lx, -0.7f, -12.5f, 0.9f, 0.8f, 0.9f, warmBulb, glow)
+        }
+    }
+
+    private fun drawMedievalCastle(ctx: HdDrawContext, p: HdPrimitiveLibrary, tSec: Double) {
+        val stone = floatArrayOf(0.32f, 0.33f, 0.36f)
+        val darkStone = floatArrayOf(0.20f, 0.21f, 0.24f)
+        ctx.setMaterial(14f, 0.08f, 5f)
+        // Fortress curtain wall & battlements
+        ctx.draw(p.box, 0f, 0.6f, -18.5f, 34f, 10.2f, 2.2f, stone)
+        for (i in -5..5) {
+            ctx.draw(p.box, i * 3.0f, 6.2f, -18.5f, 1.4f, 1.2f, 2.3f, darkStone)
+        }
+        // Corner watchtowers + blazing wall torches
+        val flicker = (0.8 + 0.2 * sin(tSec * 8.0)).toFloat()
+        for (tx in floatArrayOf(-14.5f, 14.5f)) {
+            ctx.draw(p.cylinder, tx, 2.2f, -17.5f, 2.8f, 13.5f, 2.8f, darkStone)
+            ctx.draw(p.cone, tx, 10.6f, -17.5f, 3.5f, 3.6f, 3.5f, redCarpet)
+        }
+        for (bx in floatArrayOf(-7.5f, 7.5f)) {
+            ctx.draw(p.box, bx, 1.8f, -17.2f, 1.8f, 5.4f, 0.14f, redCarpet)
+            ctx.draw(p.sphere, bx, 1.6f, -16.8f, 0.45f, 0.72f, 0.45f, floatArrayOf(1.0f, 0.52f, 0.12f), flicker)
+        }
+    }
+
+    private fun drawGothicCathedral(ctx: HdDrawContext, p: HdPrimitiveLibrary, tSec: Double) {
+        val slate = floatArrayOf(0.18f, 0.17f, 0.24f)
+        val glassCols = arrayOf(purpleNeon, cyanNeon, floatArrayOf(0.98f, 0.62f, 0.24f))
+        ctx.setMaterial(26f, 0.18f, 5f)
+        // Soaring clustered pillars
+        for (px in floatArrayOf(-13f, -7.5f, 7.5f, 13f)) {
+            ctx.draw(p.cylinder, px, 2.4f, -16.5f, 1.2f, 14f, 1.2f, slate)
+        }
+        // Great stained-glass rose window glowing overhead
+        val pulse = (0.76 + 0.24 * sin(tSec * 1.4)).toFloat()
+        ctx.draw(p.torus, 0f, 4.2f, -17.5f, 8.2f, 0.38f, 8.2f, slate, rotXDeg = 90f)
+        ctx.draw(p.disc, 0f, 4.2f, -17.8f, 3.8f, 0.12f, 3.8f, glassCols[0], pulse * 0.75f, rotXDeg = 90f)
+        ctx.draw(p.ring, 0f, 4.2f, -17.6f, 5.2f, 0.12f, 5.2f, glassCols[1], pulse * 0.8f, rotXDeg = 90f)
+        ctx.draw(p.ring, 0f, 4.2f, -17.5f, 2.8f, 0.12f, 2.8f, glassCols[2], pulse * 0.85f, rotXDeg = 90f)
+    }
+
+    private fun drawSnowyVillage(ctx: HdDrawContext, p: HdPrimitiveLibrary, tSec: Double) {
+        val pine = floatArrayOf(0.10f, 0.28f, 0.20f)
+        val snow = floatArrayOf(0.95f, 0.97f, 1.0f)
+        val glow = (0.85 + 0.15 * sin(tSec * 2.2)).toFloat()
+        ctx.setMaterial(12f, 0.02f, 4f)
+        // Cozy wooden alpine cabins with glowing windows & snowy roofs
+        for (cx in floatArrayOf(-11.0f, 11.0f)) {
+            ctx.draw(p.box, cx, -1.8f, -18.5f, 6.4f, 5.2f, 5.2f, woodDark)
+            ctx.draw(p.cone, cx, 2.2f, -18.5f, 7.2f, 3.4f, 6.4f, snow)
+            ctx.draw(p.box, cx, -1.6f, -15.8f, 1.8f, 1.8f, 0.16f, warmBulb, glow)
+        }
+        // Snow-dusted pine trees
+        for (px in floatArrayOf(-16f, -4.5f, 4.5f, 16f)) {
+            ctx.draw(p.cylinder, px, -2.5f, -16.5f, 0.55f, 3.8f, 0.55f, woodDark)
+            ctx.draw(p.cone, px, 0.4f, -16.5f, 3.2f, 4.8f, 3.2f, pine)
+            ctx.draw(p.cone, px, 2.8f, -16.5f, 2.4f, 3.2f, 2.4f, snow)
+        }
+    }
+
+    private fun drawNewYorkSkyline(ctx: HdDrawContext, p: HdPrimitiveLibrary, tSec: Double) {
+        ctx.setMaterial(66f, 0.55f, 2f)
+        ctx.draw(p.box, 0f, -2.8f, -15.0f, 34f, 2.2f, 0.18f, windowGlow, 0.25f)
+        ctx.draw(p.box, 0f, -1.65f, -15.0f, 34f, 0.22f, 0.28f, floatArrayOf(0.78f, 0.82f, 0.88f))
+        val heights = floatArrayOf(16f, 24f, 19f, 28f, 15f, 25f, 21f, 29f, 17f)
+        for (i in heights.indices) {
+            val sx = -20f + i * 5.0f
+            val h = heights[i]
+            val sz = -24f - (i % 3) * 3.0f
+            ctx.draw(p.box, sx, -4.4f + h / 2f, sz, 3.8f, h, 3.2f, floatArrayOf(0.08f, 0.11f, 0.18f))
+            val pulse = (0.72 + 0.28 * sin(tSec * 1.1 + i * 0.6)).toFloat()
+            val winCol = if (i % 2 == 0) floatArrayOf(0.98f, 0.88f, 0.56f) else cyanNeon
+            for (row in 1..(h.toInt() / 4)) {
+                ctx.draw(p.box, sx, -3.0f + row * 3.1f, sz + 1.66f, 2.9f, 0.36f, 0.08f, winCol, pulse * 0.72f)
+            }
+        }
+    }
+
+    private fun drawDubaiLuxury(ctx: HdDrawContext, p: HdPrimitiveLibrary, tSec: Double) {
+        val pulse = (0.80 + 0.20 * sin(tSec * 1.6)).toFloat()
+        ctx.setMaterial(86f, 0.82f, 3f)
+        ctx.draw(p.ring, 0f, -4.32f, 0f, 11.4f, 0.06f, 11.4f, goldTrim, pulse)
+        // Iconic sleek tapered sky-spire silhouette in center rear
+        ctx.draw(p.cone, 0f, 9.0f, -29.0f, 5.4f, 26f, 4.2f, floatArrayOf(0.18f, 0.22f, 0.30f))
+        ctx.draw(p.cylinder, 0f, 14.0f, -28.0f, 0.18f, 16f, 0.18f, goldTrim, pulse)
+        // Twin golden luxury terrace pillars
+        for (tx in floatArrayOf(-11.5f, 11.5f)) {
+            ctx.draw(p.cylinder, tx, 1.5f, -15.5f, 1.2f, 11.5f, 1.2f, floatArrayOf(0.22f, 0.19f, 0.16f))
+            ctx.draw(p.torus, tx, 3.0f, -15.5f, 1.6f, 0.18f, 1.6f, goldTrim, pulse)
+        }
+    }
+
+    private fun drawAtlantis(ctx: HdDrawContext, p: HdPrimitiveLibrary, tSec: Double) {
+        val aqua = floatArrayOf(0.18f, 0.88f, 0.84f)
+        val marble = floatArrayOf(0.58f, 0.76f, 0.80f)
+        val pulse = (0.66 + 0.34 * sin(tSec * 2.0)).toFloat()
+        ctx.setMaterial(44f, 0.32f, 5f)
+        // Sunken fluted temple columns & glowing coral orbs
+        for (px in floatArrayOf(-13f, -7.5f, 7.5f, 13f)) {
+            val h = if (px == -13f || px == 13f) 9.8f else 7.2f
+            ctx.draw(p.cylinder, px, -4.4f + h / 2f, -16.0f, 1.1f, h, 1.1f, marble)
+        }
+        ctx.draw(p.ring, 0f, -4.32f, 0f, 11.8f, 0.06f, 11.8f, aqua, pulse)
+        // Rising ocean bubble orbs
+        for (i in 0 until 8) {
+            val ph = ((tSec * 0.25 + i * 0.13) % 1.0).toFloat()
+            val bx = -12f + i * 3.4f + sin(tSec + i).toFloat() * 0.6f
+            val by = -3.8f + ph * 11.5f
+            ctx.draw(p.sphere, bx, by, -14.5f - (i % 2) * 2f, 0.34f, 0.34f, 0.34f, aqua, 0.56f)
+        }
+    }
+
+    private fun drawSpaceStation(ctx: HdDrawContext, p: HdPrimitiveLibrary, tSec: Double) {
+        val hull = floatArrayOf(0.24f, 0.28f, 0.36f)
+        val blueGlow = floatArrayOf(0.32f, 0.68f, 1.0f)
+        val pulse = (0.76 + 0.24 * sin(tSec * 2.2)).toFloat()
+        ctx.setMaterial(88f, 0.85f, 3f)
+        // Huge glowing blue planet visible through observation bay
+        ctx.draw(p.sphere, 0f, 1.5f, -38.0f, 19.5f, 19.5f, 6.0f, floatArrayOf(0.14f, 0.44f, 0.88f), 0.96f)
+        ctx.draw(p.torus, 0f, 1.5f, -38.0f, 24.5f, 0.22f, 24.5f, blueGlow, 0.52f, rotXDeg = 72f, rotZDeg = 18f)
+        // Station viewport structural struts
+        for (sx in floatArrayOf(-12f, 12f)) {
+            ctx.draw(p.box, sx, 1.8f, -15.5f, 1.8f, 13.5f, 1.8f, hull)
+            ctx.draw(p.box, sx, 1.8f, -14.55f, 0.24f, 11.5f, 0.12f, blueGlow, pulse)
+        }
+        ctx.draw(p.ring, 0f, -4.32f, 0f, 11.8f, 0.06f, 11.8f, blueGlow, pulse)
+    }
+
+    private fun drawDragonKingdom(ctx: HdDrawContext, p: HdPrimitiveLibrary, tSec: Double) {
+        val obsidian = floatArrayOf(0.12f, 0.10f, 0.12f)
+        val magma = floatArrayOf(1.0f, 0.36f, 0.08f)
+        val pulse = (0.68 + 0.32 * sin(tSec * 3.1)).toFloat()
+        ctx.setMaterial(72f, 0.48f, 5f)
+        // Glowing lava ring surrounding the dark obsidian dais
+        ctx.draw(p.ring, 0f, -4.32f, 0f, 11.5f, 0.07f, 11.5f, magma, pulse)
+        ctx.draw(p.ring, 0f, -4.31f, 0f, 15.2f, 0.06f, 15.2f, floatArrayOf(0.95f, 0.62f, 0.14f), pulse * 0.72f)
+        // Jagged volcanic obsidian horns & citadel spires
+        for (i in arrayOf(-14f, -8.5f, 8.5f, 14f)) {
+            ctx.draw(p.cone, i, 1.8f, -17.5f, 3.6f, 12.2f, 3.6f, obsidian, rotZDeg = if (i < 0) -8f else 8f)
+            ctx.draw(p.sphere, i, -3.2f, -15.2f, 1.1f, 0.45f, 1.1f, magma, pulse)
+        }
+        // Central distant volcanic caldera peak
+        ctx.draw(p.cone, 0f, 3.5f, -30.0f, 16f, 14f, 12f, obsidian)
+        ctx.draw(p.sphere, 0f, 9.8f, -29.5f, 3.6f, 1.2f, 2.2f, magma, pulse)
     }
 }

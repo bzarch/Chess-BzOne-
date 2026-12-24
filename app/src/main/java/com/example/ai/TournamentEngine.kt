@@ -11,6 +11,7 @@ enum class ArenaMode(val titleId: String, val descId: String) {
     EXHIBITION("Exhibition", "Duel tunggal dua karakter AI."),
     ROUND_ROBIN("Round Robin", "Semua peserta saling bertemu."),
     KNOCKOUT("Knockout", "Sistem gugur hingga juara."),
+    SWISS_SYSTEM("Swiss System", "Pasangan berdasarkan poin tanpa ulang lawan."),
     CHAMPIONSHIP("Championship", "Turnamen resmi poin tertinggi."),
     STYLE_BATTLE("Style Battle", "Adu gaya agresif vs defensif vs posisional."),
     SELF_PLAY("Self-Play", "AI bertanding melawan dirinya sendiri."),
@@ -73,6 +74,9 @@ object TournamentEngine {
             ArenaMode.KNOCKOUT -> {
                 pairings.addAll(buildKnockoutRoundPairings(1, participants))
             }
+            ArenaMode.SWISS_SYSTEM -> {
+                pairings.addAll(buildSwissRoundPairings(1, participants, emptySet()).first)
+            }
             else -> {
                 var round = 1
                 for (i in participants.indices) {
@@ -87,6 +91,42 @@ object TournamentEngine {
             }
         }
         return pairings
+    }
+
+    /** Generates a Swiss round pairing equal-score players and avoiding rematches; returns (pairings, byeParticipantId). */
+    fun buildSwissRoundPairings(
+        roundNumber: Int,
+        participants: List<ArenaParticipant>,
+        pastOpponents: Set<Pair<String, String>>
+    ): Pair<List<ArenaPairing>, String?> {
+        if (participants.size < 2) return emptyList<ArenaPairing>() to participants.firstOrNull()?.id
+        val sorted = participants.sortedWith(
+            compareByDescending<ArenaParticipant> { it.scorePoints }
+                .thenByDescending { it.elo }
+                .thenBy { it.id }
+        ).toMutableList()
+        val byeId = if (sorted.size % 2 == 1) sorted.removeAt(sorted.lastIndex).id else null
+        val used = mutableSetOf<String>()
+        val out = mutableListOf<ArenaPairing>()
+        for (i in sorted.indices) {
+            val a = sorted[i]
+            if (a.id in used) continue
+            val opponent = sorted.subList(i + 1, sorted.size).firstOrNull { b ->
+                b.id !in used &&
+                    (a.id to b.id) !in pastOpponents &&
+                    (b.id to a.id) !in pastOpponents
+            } ?: sorted.subList(i + 1, sorted.size).firstOrNull { b -> b.id !in used }
+            if (opponent != null) {
+                used.add(a.id)
+                used.add(opponent.id)
+                val swap = (roundNumber % 2 == 0)
+                out.add(
+                    if (swap) ArenaPairing(roundNumber, opponent.id, a.id)
+                    else ArenaPairing(roundNumber, a.id, opponent.id)
+                )
+            }
+        }
+        return out to byeId
     }
 
     /** Generates bracket pairings for a single knockout round (odd entrant receives a bye). */
